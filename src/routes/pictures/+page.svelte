@@ -8,6 +8,7 @@
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
+    import LiquidGlass from "$lib/components/LiquidGlass.svelte";
 
     let mounted = $state(false);
     let pageLoading = $state(true); // New page loading state
@@ -289,16 +290,15 @@
     }
 
     function getExpandScale() {
-        const width = window.innerWidth;
-        if (width < 640) return 1.32;
-        return 1.5; // 20% bigger than previous 1.25
+        // No longer scaling on hover - using glow effect instead
+        return 1;
     }
 
     function getExpandedStyles(index) {
         const transformOrigin = getTransformOrigin(index);
-        const scale = expandedHoverIndex === index ? getExpandScale() : 1;
         const zIndex = itemZIndices[index] || 1;
-        return `transform-origin: ${transformOrigin}; transform: scale(${scale}); z-index: ${zIndex};`;
+        // No scale transform - replaced with subsurface glow effect
+        return `transform-origin: ${transformOrigin}; z-index: ${zIndex}`;
     }
 
     function getImageStyles(index) {
@@ -405,6 +405,34 @@
     }
 </script>
 
+<svelte:head>
+    <!-- Preload critical images for better LCP -->
+    <link
+        rel="preload"
+        as="image"
+        href="/images/game_thumb.webp"
+        fetchpriority="high"
+    />
+    <link
+        rel="preload"
+        as="image"
+        href="/images/gallery_2_thumb.webp"
+        fetchpriority="high"
+    />
+    <link
+        rel="preload"
+        as="image"
+        href="/images/gallery_3_thumb.webp"
+        fetchpriority="high"
+    />
+    <link
+        rel="preload"
+        as="image"
+        href="/images/gallery_4_thumb.webp"
+        fetchpriority="high"
+    />
+</svelte:head>
+
 <!-- Content area -->
 <!-- Sticky Header -->
 {#if showStickyHeader}
@@ -442,7 +470,7 @@
             </div>
         </div>
         <h1
-            class="text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl font-bold bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase text-center w-fit mx-auto"
+            class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase text-center w-fit mx-auto"
             style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
             PICTURES
@@ -477,71 +505,11 @@
                         role="button"
                         tabindex="0"
                     >
-                        <!-- NEW Edge Transparency Overlay (Fades image into background) -->
-                        <div
-                            class="absolute inset-0 z-10 pointer-events-none rounded-full transition-opacity duration-300"
-                            class:opacity-0={hoveredIndex === i ||
+                        <!-- WebGL Liquid Glass Effect -->
+                        <LiquidGlass
+                            imageSrc={photo.src}
+                            isHovered={hoveredIndex === i ||
                                 expandedHoverIndex === i}
-                            style="
-                                background: radial-gradient(circle at center 40%, 
-                                    rgba(0,0,0,0) 0%, 
-                                    rgba(0,0,0,0.1) 50%, 
-                                    rgba(0,0,0,0.45) 80%, 
-                                    rgba(0,0,0,0.9) 100%);
-                                box-shadow: inset 0 -9px 18px 5px rgba(0,0,0,0.9);
-                            "
-                        ></div>
-
-                        <!-- Stroke: visible on hover, including expanded state -->
-                        <div
-                            class="absolute inset-0 pointer-events-none z-20 transition-opacity duration-300 rounded-full"
-                            class:opacity-100={hoveredIndex === i}
-                            class:opacity-0={hoveredIndex !== i}
-                            style="
-                                padding: 1px;
-                                background: conic-gradient(from {$rotationSpring}deg, 
-                                    transparent 0%, 
-                                    rgba(255,255,255,0.5) 45deg, 
-                                    transparent 135deg, 
-                                    rgba(255,255,255,0.5) 225deg, 
-                                    transparent 315deg, 
-                                    transparent 100%) border-box;
-                                -webkit-mask: 
-                                    linear-gradient(#fff 0 0) content-box, 
-                                    linear-gradient(#fff 0 0);
-                                -webkit-mask-composite: xor;
-                                mask-composite: exclude;
-                            "
-                        ></div>
-
-                        <!-- Softened edge vignette overlay (darkening) for expanded state -->
-                        <div
-                            class="absolute inset-0 pointer-events-none z-20 transition-opacity duration-500"
-                            class:opacity-100={expandedHoverIndex === i}
-                            class:opacity-0={expandedHoverIndex !== i}
-                            style="
-                                background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.13) 0%, transparent 60%), 
-                                            radial-gradient(circle at center 40%, transparent 40%, rgba(0,0,0,0.8) 100%);
-                                border-radius: 50%;
-                                box-shadow: inset 0 -8px 40px rgba(0,0,0,0.68);
-                            "
-                        ></div>
-                        {#if !loadedImages.has(i)}
-                            <div
-                                class="absolute inset-0 flex items-center justify-center z-0"
-                            >
-                                <Spinner size="w-8 h-8" />
-                            </div>
-                        {/if}
-                        <img
-                            src={photo.src}
-                            alt={photo.title}
-                            class="photo-image w-full h-full transition-all duration-700"
-                            class:expanded={expandedHoverIndex === i}
-                            class:opacity-0={!loadedImages.has(i)}
-                            class:opacity-100={loadedImages.has(i)}
-                            style={getImageStyles(i)}
-                            onload={(e) => handleImageLoad(i, e)}
                         />
 
                         <!-- Overlay on expansion (positioned bottom) -->
@@ -694,17 +662,21 @@
 <StarField active={isIdle} />
 
 <style>
-    /* Photo Item Styles */
+    /* Photo Item Styles - Apple Liquid Glass */
     .photo-item {
         aspect-ratio: 1 / 1;
         cursor: pointer;
         transition:
-            transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-            box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+            box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1),
             z-index 0s 0.3s;
-        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
+        /* Realistic marble shadow - soft contact shadow + ambient */
+        box-shadow:
+            0 4px 6px rgba(0, 0, 0, 0.3),
+            0 8px 20px rgba(0, 0, 0, 0.25),
+            0 15px 40px rgba(0, 0, 0, 0.15);
         border-radius: 50%;
         position: relative;
+        overflow: hidden;
     }
 
     /* Active hover and expanded/leaving states handle visibility and shadow */
@@ -712,34 +684,23 @@
     .photo-item.is-expanded,
     .photo-item.is-leaving {
         transition:
-            transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-            box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+            box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1),
             z-index 0s 0s;
     }
 
     .photo-item.is-expanded,
-    .photo-item.is-leaving {
-        box-shadow: 0 30px 50px rgba(0, 0, 0, 0.5);
-    }
-    .photo-image {
-        object-fit: cover;
-        filter: brightness(0.8);
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        border-radius: 50%;
-    }
-
-    .photo-item.is-active-hover .photo-image,
-    .photo-item.is-expanded .photo-image {
-        filter: brightness(1);
+    .photo-item.is-active-hover {
+        box-shadow:
+            0 4px 6px rgba(0, 0, 0, 0.4),
+            0 12px 25px rgba(0, 0, 0, 0.35),
+            0 20px 50px rgba(0, 0, 0, 0.2);
     }
 
     .photo-item.is-expanded {
-        z-index: 1000 !important; /* Extremely high during expansion */
-        overflow: visible;
-        box-shadow: 0 30px 50px rgba(0, 0, 0, 0.5);
+        z-index: 1000 !important;
+        overflow: hidden;
     }
 
-    .photo-item.is-expanded .photo-image,
     .photo-item.is-expanded .hover-overlay {
         border-radius: 50%;
     }
