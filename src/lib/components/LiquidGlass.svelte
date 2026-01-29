@@ -1,7 +1,7 @@
 <script>
     import { onMount, onDestroy } from "svelte";
 
-    let { imageSrc = "", isHovered = false } = $props();
+    let { imageSrc = "", isHovered = false, highlightBias = 1, transitionDelay = 0 } = $props();
 
     let container;
     let canvas;
@@ -16,6 +16,7 @@
     let resizeObserver;
     let intersectionObserver;
     let hoverValue = 0;
+    let canvasOpacity = $state(1);
     let isVisible = true;
 
     // Detect if mobile device
@@ -41,6 +42,7 @@
         uniform vec4 iMouse;
         uniform sampler2D iChannel0;
         uniform float iHovered;
+        uniform float iHighlight;
         
         void main() {
             // Flip Y coordinate to fix upside-down image
@@ -60,14 +62,15 @@
             vec3 incident = vec3(0.0, 0.0, -1.0);
             
             // Base effect strength (always visible) + hover boost
-            float baseStrength = 0.7;
-            float hoverBoost = 0.35 * iHovered;
+            float baseStrength = 0.75;
+            float hoverBoost = 0.28 * iHovered;
             float effectStrength = baseStrength + hoverBoost;
             
             // Effect starts at 15% from center
-            float innerRadius = 0.15;
-            float outerRadius = 0.5;
+            float innerRadius = 0.12;
+            float outerRadius = 0.52;
             float edgeFactor = smoothstep(innerRadius, outerRadius, dist);
+            edgeFactor = pow(edgeFactor, 0.6);
             float finalEffect = edgeFactor * effectStrength;
             
             // Spectral Dispersion indices of Refraction (IOR)
@@ -125,12 +128,13 @@
             float angle = atan(toCenter.y, toCenter.x);
             
             // Lighting/shine effect on edges (Fresnel-like)
-            float shine = pow(edgeFactor, 3.0) * 0.28 * effectStrength;
+            float highlightMask = mix(0.2, 1.0, iHighlight);
+            float shine = pow(edgeFactor, 3.0) * 0.22 * effectStrength * highlightMask;
             
             // Yellow tint for shine on hover
             vec3 shineColor = vec3(shine);
-            shineColor.r += shine * 0.4 * iHovered;
-            shineColor.g += shine * 0.3 * iHovered;
+            shineColor.r += shine * 0.32 * iHovered;
+            shineColor.g += shine * 0.22 * iHovered;
             
             // Combine: Refraction + Blur + Shine
             vec4 glassColor = mix(refractedColor, blurColor, 0.4 * edgeFactor);
@@ -147,7 +151,7 @@
             
             // Mask for edges to enhance 3D curvature
             float lightingMask = pow(dist * 2.0, 2.0); 
-            finalColor.rgb += highlight * lightingMask;
+            finalColor.rgb += highlight * lightingMask * highlightMask;
             finalColor.rgb -= shadow * lightingMask;
             
             gl_FragColor = finalColor;
@@ -177,8 +181,10 @@
 
         gl = canvas.getContext("webgl", {
             alpha: true,
+            antialias: true,
             premultipliedAlpha: false,
             preserveDrawingBuffer: true,
+            powerPreference: "high-performance",
         });
 
         if (!gl) {
@@ -221,6 +227,7 @@
             mouse: gl.getUniformLocation(program, "iMouse"),
             texture: gl.getUniformLocation(program, "iChannel0"),
             hovered: gl.getUniformLocation(program, "iHovered"),
+            highlight: gl.getUniformLocation(program, "iHighlight"),
         };
 
         texture = gl.createTexture();
@@ -256,6 +263,10 @@
                 gl.TEXTURE_WRAP_T,
                 gl.CLAMP_TO_EDGE,
             );
+            // Trigger fade in once texture is actually ready
+            setTimeout(() => {
+                canvasOpacity = 1;
+            }, 40);
         };
         img.src = imageSrc;
     }
@@ -275,7 +286,7 @@
 
         // Smooth hover transition (lerp toward target)
         const targetHover = isHovered ? 1.0 : 0.0;
-        hoverValue += (targetHover - hoverValue) * 0.08;
+        hoverValue += (targetHover - hoverValue) * 0.05;
 
         // Skip rendering if not visible (off-screen)
         if (!isVisible) {
@@ -291,6 +302,7 @@
         gl.uniform1f(uniforms.time, currentTime);
         gl.uniform4f(uniforms.mouse, 0, 0, 0, 0);
         gl.uniform1f(uniforms.hovered, hoverValue);
+        gl.uniform1f(uniforms.highlight, highlightBias);
 
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -356,7 +368,12 @@
     // Reactively update texture when imageSrc changes
     $effect(() => {
         if (imageSrc && isInitialized) {
-            loadTexture();
+            // Immediate fade to dim for smooth transition start
+            canvasOpacity = 0.65;
+            // Apply cascading delay before loading new texture
+            setTimeout(() => {
+                loadTexture();
+            }, transitionDelay);
         }
     });
 </script>
@@ -366,7 +383,9 @@
         bind:this={canvas}
         class="liquid-glass-canvas"
         onmousemove={handleMouseMove}
+        style="opacity: {canvasOpacity};"
     ></canvas>
+    <div class="inner-vignette"></div>
 </div>
 
 <style>
@@ -376,11 +395,30 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        position: relative;
+        border-radius: 50%;
+        overflow: hidden;
     }
 
     .liquid-glass-canvas {
         display: block;
         border-radius: 50%;
         overflow: hidden;
+        transition: opacity 1200ms cubic-bezier(0.1, 0.7, 0.2, 0.95);
+    }
+
+    .inner-vignette {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        pointer-events: none;
+        background: radial-gradient(
+            circle at 50% 50%,
+            rgba(0, 0, 0, 0) 45%,
+            rgba(0, 0, 0, 0.4) 58%,
+            rgba(0, 0, 0, 0.75) 74%,
+            rgba(0, 0, 0, 0.95) 100%
+        );
+        mix-blend-mode: multiply;
     }
 </style>

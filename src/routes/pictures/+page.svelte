@@ -8,7 +8,8 @@
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
-    import LiquidGlass from "$lib/components/LiquidGlass.svelte";
+    import SphereLayout from "./SphereLayout.svelte";
+    import { ImageCycler } from "./imageCycler.svelte.js";
 
     let mounted = $state(false);
     let pageLoading = $state(true); // New page loading state
@@ -116,6 +117,9 @@
         },
     ];
 
+    // Image Cycler
+    const cycler = new ImageCycler(photos);
+
     // Hover and expansion state
     let hoveredIndex = $state(-1);
     let hoverTimeout = $state(null);
@@ -148,7 +152,7 @@
         if (!lightboxPhoto && expandedHoverIndex === -1) {
             idleTimer = setTimeout(() => {
                 isIdle = true;
-            }, 15000); // 15 seconds
+            }, 30000); // 30 seconds
         }
     }
 
@@ -196,8 +200,17 @@
         fallback: fade,
     });
 
+    function updateHeaderMetrics() {
+        if (!headerElement) return;
+        const rect = headerElement.getBoundingClientRect();
+        originalHeaderBottom = rect.bottom + window.scrollY;
+    }
+
     onMount(() => {
         setTimeout(() => (mounted = true), 50);
+
+        // Start cycling
+        cycler.start();
 
         // Simulate minimum loading time for effect (and to wait for layout)
         setTimeout(() => {
@@ -205,10 +218,7 @@
         }, 50);
 
         // Get original header position
-        if (headerElement) {
-            const rect = headerElement.getBoundingClientRect();
-            originalHeaderBottom = rect.bottom + window.scrollY;
-        }
+        updateHeaderMetrics();
 
         const handleScroll = () => {
             scrollY = window.scrollY;
@@ -221,15 +231,22 @@
         };
 
         window.addEventListener("scroll", handleScroll, { passive: true });
+        window.addEventListener("resize", updateHeaderMetrics, {
+            passive: true,
+        });
         window.addEventListener("mousemove", resetIdleTimer);
+        window.addEventListener("scroll", resetIdleTimer, { passive: true });
         window.addEventListener("mousedown", resetIdleTimer);
         window.addEventListener("keydown", resetIdleTimer);
 
         resetIdleTimer();
 
         return () => {
+            cycler.stop();
             window.removeEventListener("scroll", handleScroll);
+            window.removeEventListener("resize", updateHeaderMetrics);
             window.removeEventListener("mousemove", resetIdleTimer);
+            window.removeEventListener("scroll", resetIdleTimer);
             window.removeEventListener("mousedown", resetIdleTimer);
             window.removeEventListener("keydown", resetIdleTimer);
             if (idleTimer) clearTimeout(idleTimer);
@@ -250,100 +267,17 @@
         }
     }
 
-    function handleMouseEnter(index) {
-        if (leavingIndex === index) leavingIndex = -1;
-        hoveredIndex = index;
-
-        // Ranking system: Latest hovered is always on top
-        globalZIndex += 1;
-        itemZIndices[index] = globalZIndex;
-
-        // Start 0.1s timeout for hover expansion
-        if (hoverTimeout) clearTimeout(hoverTimeout);
-        hoverTimeout = setTimeout(() => {
-            expandedHoverIndex = index;
-        }, 100);
-    }
-
-    function getTransformOrigin(index) {
-        const isMobile = window.innerWidth < 768;
-        const isTablet = window.innerWidth >= 768 && window.innerWidth < 1024;
-        const cols = isMobile ? 1 : isTablet ? 3 : 5;
-        const rows = Math.ceil(photos.length / cols);
-
-        const col = index % cols;
-        const row = Math.floor(index / cols);
-
-        let x = "center";
-        if (cols > 1) {
-            if (col === 0) x = "left";
-            else if (col === cols - 1) x = "right";
-        }
-
-        let y = "center";
-        if (rows > 1) {
-            if (row === 0) y = "top";
-            else if (row === rows - 1) y = "bottom";
-        }
-
-        return `${x} ${y}`;
-    }
-
-    function getExpandScale() {
-        // No longer scaling on hover - using glow effect instead
-        return 1;
-    }
-
-    function getExpandedStyles(index) {
-        const transformOrigin = getTransformOrigin(index);
-        const zIndex = itemZIndices[index] || 1;
-        // No scale transform - replaced with subsurface glow effect
-        return `transform-origin: ${transformOrigin}; z-index: ${zIndex}`;
-    }
-
-    function getImageStyles(index) {
-        if (expandedHoverIndex !== index) return "";
-        // Removed contain to fix flicker; keeping cover for smooth circular expansion
-        return "";
-    }
-
-    function getOverlayStyles(index) {
-        return "";
-    }
-
-    function handleImageLoad(index, event) {
-        const img = event.currentTarget;
-        const ratio = img.naturalWidth / img.naturalHeight;
-        imageAspectRatios[index] = ratio;
-        loadedImages = new Set(loadedImages).add(index);
-    }
-
-    function handleMouseLeave(index) {
-        if (lightboxPhoto) return; // Prevent closing hover state if lightbox is open
-        if (hoveredIndex === index) {
-            hoveredIndex = -1;
-        }
-        if (expandedHoverIndex === index) {
-            expandedHoverIndex = -1;
-            leavingIndex = index;
-            // Clear leaving index after transition finishes (0.3s)
-            setTimeout(() => {
-                if (leavingIndex === index) leavingIndex = -1;
-            }, 300);
-        }
-        if (hoverTimeout) {
-            clearTimeout(hoverTimeout);
-            hoverTimeout = null;
-        }
-    }
-
     function handleClick(photo, index, event) {
         // Keep hover state open - the grid image stays expanded under the lightbox
         lightboxPhoto = photo;
         lightboxIndex = index;
+        expandedHoverIndex = index;
         lightboxLoading = true;
         isTransitioning = true;
         showLightboxContent = false;
+        isTransitioning = true;
+        showLightboxContent = false;
+        cycler.pause();
         document.body.style.overflow = "hidden"; // Lock page scroll
 
         // Preload image
@@ -379,8 +313,11 @@
         lightboxLoading = false;
         lightboxPhoto = null;
         lightboxIndex = -1;
+        expandedHoverIndex = -1;
         isTransitioning = false;
         transitioningImageRect = null;
+        transitioningImageRect = null;
+        cycler.resume();
         document.body.style.overflow = ""; // Unlock page scroll
 
         // Close the hover state after 0.5s delay when exiting lightbox
@@ -447,10 +384,10 @@
     </div>
 {/if}
 
-<main class="min-h-screen px-0 py-16 bg-black">
+<main class="h-screen px-0 bg-black overflow-hidden flex flex-col">
     <!-- Header with view transition name -->
     <header
-        class="w-full mb-16 text-center px-6 relative"
+        class="w-full mb-10 text-center px-6 pt-12 relative z-30 shrink-0"
         bind:this={headerElement}
     >
         <!-- Top Loader -->
@@ -478,59 +415,30 @@
     </header>
 
     <!-- Content area with view transition -->
-    <div class="max-w-7xl mx-auto" style="view-transition-name: page-content;">
+    <div
+        class="w-full flex-1 relative overflow-hidden z-10"
+        style="view-transition-name: page-content;"
+    >
         {#if mounted}
-            <!-- Photo grid - zero gap -->
-            <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-0">
-                {#each photos as photo, i (photo.src + i)}
-                    <div
-                        class="photo-item group relative"
-                        class:is-active-hover={hoveredIndex === i}
-                        class:is-expanded={expandedHoverIndex === i}
-                        class:is-leaving={leavingIndex === i}
-                        class:is-dimmed={lightboxPhoto && lightboxIndex !== i}
-                        style={getExpandedStyles(i)}
-                        in:fly={{
-                            y: 20,
-                            duration: 400,
-                            delay: 150 + i * 60,
-                            easing: quintOut,
-                        }}
-                        onmouseenter={() => handleMouseEnter(i)}
-                        onmouseleave={() => handleMouseLeave(i)}
-                        onmousemove={handleItemMouseMove}
-                        onclick={(e) => handleClick(photo, i, e)}
-                        onkeydown={(e) =>
-                            e.key === "Enter" && handleClick(photo, i)}
-                        role="button"
-                        tabindex="0"
-                    >
-                        <!-- WebGL Liquid Glass Effect -->
-                        <LiquidGlass
-                            imageSrc={photo.src}
-                            isHovered={hoveredIndex === i ||
-                                expandedHoverIndex === i}
-                        />
-
-                        <!-- Overlay on expansion (positioned bottom) -->
-                        <div
-                            class="absolute inset-0
-                                    hover-overlay
-                                    transition-opacity duration-500
-                                    flex flex-col items-center justify-end text-center p-6 pb-12 z-40"
-                            class:opacity-100={expandedHoverIndex === i}
-                            class:opacity-0={expandedHoverIndex !== i}
-                            style={getOverlayStyles(i)}
-                        >
-                            <h3
-                                class="text-white text-sm md:text-base mb-0.5 font-medium drop-shadow-lg"
-                            >
-                                {photo.title}
-                            </h3>
-                        </div>
-                    </div>
-                {/each}
-            </div>
+            <!-- Sphere Layout -->
+            {#key "layout"}
+                <SphereLayout
+                    images={cycler.currentImages}
+                    mode="triangle"
+                    freezeRotation={lightboxPhoto !== null}
+                    lockedHoverIndex={lightboxPhoto ? lightboxIndex : -1}
+                    onHoverChange={(hovered) => {
+                        if (hovered) cycler.pause();
+                        else if (!lightboxPhoto) cycler.resume();
+                    }}
+                    onScroll={(delta) => cycler.scroll(delta)}
+                    onImageClick={(index) => {
+                        // Current images are [0, 1, 2] from cycler
+                        const photo = cycler.currentImages[index];
+                        handleClick(photo, index);
+                    }}
+                />
+            {/key}
         {/if}
     </div>
 </main>
@@ -662,69 +570,6 @@
 <StarField active={isIdle} />
 
 <style>
-    /* Photo Item Styles - Apple Liquid Glass */
-    .photo-item {
-        aspect-ratio: 1 / 1;
-        cursor: pointer;
-        transition:
-            box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-            z-index 0s 0.3s;
-        /* Realistic marble shadow - soft contact shadow + ambient */
-        box-shadow:
-            0 4px 6px rgba(0, 0, 0, 0.3),
-            0 8px 20px rgba(0, 0, 0, 0.25),
-            0 15px 40px rgba(0, 0, 0, 0.15);
-        border-radius: 50%;
-        position: relative;
-        overflow: hidden;
-    }
-
-    /* Active hover and expanded/leaving states handle visibility and shadow */
-    .photo-item.is-active-hover,
-    .photo-item.is-expanded,
-    .photo-item.is-leaving {
-        transition:
-            box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-            z-index 0s 0s;
-    }
-
-    .photo-item.is-expanded,
-    .photo-item.is-active-hover {
-        box-shadow:
-            0 4px 6px rgba(0, 0, 0, 0.4),
-            0 12px 25px rgba(0, 0, 0, 0.35),
-            0 20px 50px rgba(0, 0, 0, 0.2);
-    }
-
-    .photo-item.is-expanded {
-        z-index: 1000 !important;
-        overflow: hidden;
-    }
-
-    .photo-item.is-expanded .hover-overlay {
-        border-radius: 50%;
-    }
-
-    .photo-item.is-dimmed {
-        opacity: 0.3;
-        transition: opacity 0.3s ease;
-    }
-
-    /* Enhanced dimming with radial gradient effect */
-    .photo-item.is-dimmed::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-            circle at center,
-            transparent 0%,
-            rgba(0, 0, 0, 0.1) 50%,
-            rgba(0, 0, 0, 0.2) 100%
-        );
-        pointer-events: none;
-        z-index: 5;
-    }
-
     /* Sticky Header Styles */
     .sticky-header {
         position: fixed;
