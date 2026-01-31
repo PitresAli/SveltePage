@@ -10,6 +10,7 @@
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
     import SphereLayout from "./SphereLayout.svelte";
     import { ImageCycler } from "./imageCycler.svelte.js";
+    import SettingsPanel from "$lib/components/SettingsPanel.svelte";
 
     let mounted = $state(false);
     let pageLoading = $state(true); // New page loading state
@@ -568,6 +569,7 @@
 {/if}
 
 <StarField active={isIdle} />
+<SettingsPanel />
 
 <style>
     /* Sticky Header Styles */

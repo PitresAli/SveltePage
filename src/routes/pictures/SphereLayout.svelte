@@ -2,6 +2,7 @@
     import { onMount } from "svelte";
     import { spring } from "svelte/motion";
     import LiquidGlass from "$lib/components/LiquidGlass.svelte";
+    import { glassSettings } from "$lib/glassSettings.svelte.js";
 
     let {
         images = [], // Expecting array of 3 image objects: [Small, Medium, Large]
@@ -62,7 +63,7 @@
 
         if (mode === "spiral") {
             // Spiral / Helix Mode (non-overlapping, 5 spheres)
-            const gap = 18;
+            const gap = 18 + glassSettings.values.sphereGap;
             const y1 = 0;
             const y0 = y1 - (r0 + r1 + gap);
             const y2 = y1 + (r1 + r2 + gap);
@@ -83,14 +84,15 @@
         }
 
         // Triangle Mode (Default)
+        const gap = glassSettings.values.sphereGap;
         // Place Circle 0 at origin temporarily: (0, 0)
-        // Place Circle 1 on X axis: (r0 + r1, 0)
+        // Place Circle 1 on X axis: (r0 + r1 + gap, 0)
         const p0 = { x: 0, y: 0 };
-        const p1 = { x: r0 + r1, y: 0 };
+        const p1 = { x: r0 + r1 + gap, y: 0 };
 
-        const d02 = r0 + r2;
-        const d12 = r1 + r2;
-        const d01 = r0 + r1; // Base distance
+        const d02 = r0 + r2 + gap;
+        const d12 = r1 + r2 + gap;
+        const d01 = r0 + r1 + gap; // Base distance
 
         // Intersection of two circles
         // x = (d01^2 - d12^2 + d02^2) / (2 * d01)
@@ -104,8 +106,20 @@
         const cy = (p0.y + p1.y + p2.y) / 3;
 
         // Two outer small spheres touching the main cluster
-        const p3 = circleIntersection(p0, r0 + r3, p2, r2 + r3, "left");
-        const p4 = circleIntersection(p1, r1 + r4, p2, r2 + r4, "right");
+        const p3 = circleIntersection(
+            p0,
+            r0 + r3 + gap,
+            p2,
+            r2 + r3 + gap,
+            "left",
+        );
+        const p4 = circleIntersection(
+            p1,
+            r1 + r4 + gap,
+            p2,
+            r2 + r4 + gap,
+            "right",
+        );
 
         return [
             { x: p0.x - cx, y: p0.y - cy },
@@ -267,7 +281,7 @@
     <div
         class="rotation-group"
         style="
-            transform: translateY(-15vh) scale({layoutScale}) rotate({rotation}deg); 
+            transform: translateY(calc(-4vh - 20px)) scale({layoutScale}) rotate({rotation}deg); 
         "
     >
         {#each positions as pos, i}
@@ -303,6 +317,24 @@
                                 isHovered={hoveredIndex === i}
                                 highlightBias={getHighlightBias(i)}
                                 transitionDelay={getTransitionDelay(i)}
+                                baseStrength={glassSettings.values.baseStrength}
+                                hoverBoost={glassSettings.values.hoverBoost}
+                                innerRadius={glassSettings.values.innerRadius}
+                                outerRadius={glassSettings.values.outerRadius}
+                                baseDispersion={glassSettings.values
+                                    .baseDispersion}
+                                hoverDispersion={glassSettings.values
+                                    .hoverDispersion}
+                                refractionIOR_R={glassSettings.values
+                                    .refractionIOR_R}
+                                refractionIOR_G={glassSettings.values
+                                    .refractionIOR_G}
+                                refractionIOR_B={glassSettings.values
+                                    .refractionIOR_B}
+                                shineStrength={glassSettings.values
+                                    .shineStrength}
+                                lightingIntensity={glassSettings.values
+                                    .lightingIntensity}
                             />
                         </div>
 
@@ -374,8 +406,7 @@
         inset: 0;
         border-radius: 50%;
         padding: 2px;
-        background: 
-            radial-gradient(
+        background: radial-gradient(
                 circle at 50% 50%,
                 transparent 97%,
                 rgba(255, 255, 255, 0.3) 98%,
