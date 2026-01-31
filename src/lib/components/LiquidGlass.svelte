@@ -21,6 +21,8 @@
         refractionIOR_B = 1.154,
         shineStrength = 0.28,
         lightingIntensity = 0.42,
+        // Performance: 'high' | 'medium' | 'low' | 'auto'
+        quality = 'auto',
     } = $props();
 
     let resolvedOuterRadius = $derived(outerRadius ?? maskRadius);
@@ -55,6 +57,19 @@
             navigator.userAgent,
         ) ||
             window.innerWidth < 768);
+
+    // Resolve quality level
+    const resolvedQuality = $derived.by(() => {
+        if (quality === 'auto') return isMobile ? 'low' : 'high';
+        return quality;
+    });
+
+    // Quality presets for shader
+    const qualityPresets = {
+        high: { blurSamples: 8, angleStep: 0.7854, radSteps: 2, chromatic: true },
+        medium: { blurSamples: 4, angleStep: 1.5708, radSteps: 1, chromatic: true },
+        low: { blurSamples: 2, angleStep: 3.14159, radSteps: 1, chromatic: false },
+    };
 
     const vertexShaderSource = `
         attribute vec2 position;
@@ -92,6 +107,7 @@
         uniform float uIOR_B;
         uniform float uShineStrength;
         uniform float uLightingIntensity;
+        uniform float uQuality;
 
         vec2 getTexUV(vec2 uv, vec2 size) {
             float texAspect = size.x / size.y;
@@ -174,14 +190,18 @@
             ) : refrNew;
             vec4 refractedColor = mix(refrOld, refrNew, uImageMix);
             
-            // Blur sampling for "frosted" look
+            // Blur sampling for "frosted" look - optimized with quality-based sampling
             float dispersion = mix(uBaseDispersion, uHoverDispersion, iHovered) * uTransition;
             vec4 blurColor = vec4(0.0);
-            if (finalEffect > 0.01) {
+            if (finalEffect > 0.01 && uQuality > 0.0) {
                 float sampleRadius = dispersion * edgeFactor / iResolution.x;
                 float total = 0.0;
-                for (float angle = 0.0; angle < 6.28318; angle += 1.5708) { 
-                    for (float rad = 1.0; rad <= 2.0; rad += 1.0) { 
+                float angleStep = uQuality > 1.5 ? 0.7854 : (uQuality > 0.5 ? 1.5708 : 3.14159);
+                float maxRad = uQuality > 1.5 ? 2.0 : 1.0;
+                for (float angle = 0.0; angle < 6.28318; angle += 0.7854) {
+                    if (angle > 0.0 && angleStep > 0.7854 + 0.01 && mod(angle, angleStep) > 0.01) continue;
+                    for (float rad = 1.0; rad <= 2.0; rad += 1.0) {
+                        if (rad > maxRad) continue;
                         vec2 off = vec2(cos(angle), sin(angle)) * sampleRadius * rad;
                         
                         vec4 bNew = vec4(
@@ -201,7 +221,7 @@
                         total += 1.0;
                     }
                 }
-                blurColor /= total;
+                if (total > 0.0) blurColor /= total;
             }
             
             // Get original clear image for center
@@ -325,6 +345,7 @@
             hasOld: gl.getUniformLocation(program, "uHasOld"),
             textureSize: gl.getUniformLocation(program, "uTextureSize"),
             textureSizeOld: gl.getUniformLocation(program, "uTextureSizeOld"),
+            quality: gl.getUniformLocation(program, "uQuality"),
         };
 
         texture = gl.createTexture();
@@ -433,6 +454,9 @@
         gl.uniform1f(uniforms.iorB, refractionIOR_B);
         gl.uniform1f(uniforms.shineStrength, shineStrength);
         gl.uniform1f(uniforms.lightingIntensity, lightingIntensity);
+        // Quality: 0=off, 1=low, 2=medium, 3=high
+        const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
+        gl.uniform1f(uniforms.quality, qualityValue);
         const minDim = Math.min(canvas.width, canvas.height) || 1;
         const maskOffset = maskRadiusPxOffset / minDim;
         const effectiveMaskRadius = Math.min(0.5, maskRadius + maskOffset);

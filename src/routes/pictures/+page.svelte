@@ -8,6 +8,7 @@
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
+    import GallerySkeleton from "$lib/components/loaders/GallerySkeleton.svelte";
     import SphereLayout from "./SphereLayout.svelte";
     import { ImageCycler } from "./imageCycler.svelte.js";
     import SettingsPanel from "$lib/components/SettingsPanel.svelte";
@@ -420,7 +421,7 @@
         class="w-full flex-1 relative overflow-hidden z-10"
         style="view-transition-name: page-content;"
     >
-        {#if mounted}
+        {#if mounted && !pageLoading}
             <!-- Sphere Layout -->
             {#key "layout"}
                 <SphereLayout
@@ -440,6 +441,8 @@
                     }}
                 />
             {/key}
+        {:else}
+            <GallerySkeleton count={photos.length} />
         {/if}
     </div>
 </main>

@@ -7,6 +7,7 @@
     import RadialProjectCarousel from "$lib/components/RadialProjectCarousel.svelte";
     import ProjectCoverControls from "$lib/components/ProjectCoverControls.svelte";
     import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
+    import ProjectsSkeleton from "$lib/components/loaders/ProjectsSkeleton.svelte";
 
     // Get initial index from sessionStorage (for return navigation) - defined early for use in initialization
     function getStoredIndex() {
@@ -151,6 +152,10 @@
                 {initialIndex}
             />
         {/key}
+    {:else}
+        <div class="skeleton-container">
+            <ProjectsSkeleton count={MyProjects.length} />
+        </div>
     {/if}
 
     <!-- Spotlight project info panel -->
@@ -499,5 +504,14 @@
         .project-description {
             font-size: 1.19rem;
         }
+    }
+
+    .skeleton-container {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10;
     }
 </style>
