@@ -1,3 +1,4 @@
+import { browser } from "$app/environment";
 
 const STORAGE_KEY = "glass-effect-settings";
 
@@ -20,7 +21,7 @@ function createGlassSettings() {
     let settings = $state(defaultSettings);
 
     // Try to load from localStorage on browser side
-    if (typeof window !== "undefined") {
+    if (browser) {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
             try {
@@ -34,7 +35,7 @@ function createGlassSettings() {
 
     $effect.root(() => {
         $effect(() => {
-            if (typeof window !== "undefined") {
+            if (browser) {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
             }
         });

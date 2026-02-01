@@ -1,6 +1,7 @@
 <script>
     import { onMount, onDestroy } from "svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
+    import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let {
         imageSrc = "",
@@ -28,17 +29,12 @@
     let canvasOpacity = $state(0);
     let isVisible = true;
 
-    // Detect if mobile device
-    const isMobile =
-        typeof window !== "undefined" &&
-        (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-            navigator.userAgent,
-        ) ||
-            window.innerWidth < 768);
+    // Use centralized mobile performance detection
+    const isMobile = mobilePerformance.isMobile;
 
-    // Resolve quality level
+    // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
-        if (quality === 'auto') return isMobile ? 'low' : 'high';
+        if (quality === 'auto') return mobilePerformance.recommendedQuality;
         return quality;
     });
 
@@ -344,10 +340,8 @@
         const rect = container.getBoundingClientRect();
         const size = Math.min(rect.width, rect.height);
 
-        // Limit DPI on mobile for better performance
-        const dpr = isMobile
-            ? Math.min(window.devicePixelRatio, 1.5)
-            : window.devicePixelRatio;
+        // Limit DPI on mobile for better performance using centralized setting
+        const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
         canvas.width = size * dpr;
         canvas.height = size * dpr;

@@ -1,0 +1,19 @@
+# Render.com Blueprint
+# Deploy this SvelteKit portfolio with one click
+
+services:
+  - type: web
+    name: sveltepage-portfolio
+    runtime: node
+    region: frankfurt  # Change to: oregon, singapore, ohio, or virginia if needed
+    plan: free  # Options: free, starter, standard, pro
+    buildCommand: npm install && npm run build
+    startCommand: node build
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: EMAIL_API_KEY
+        sync: false  # Set this manually in Render dashboard for security
+      - key: EMAIL_TO
+        value: alipitres@gmail.com

@@ -1,0 +1,84 @@
+import { browser } from '$app/environment';
+
+/**
+ * Mobile performance detection and settings
+ * Automatically detects device type and applies appropriate settings
+ */
+
+function createMobilePerformance() {
+    // Detect mobile device (safe for SSR)
+    let isMobileDevice = $state(
+        browser &&
+        (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+            navigator.userAgent,
+        ) || window.innerWidth < 768)
+    );
+
+    // Detect low-end device based on hardware concurrency and memory
+    const isLowEnd = $state(
+        browser &&
+        (navigator.hardwareConcurrency <= 4 ||
+         (navigator.deviceMemory && navigator.deviceMemory <= 4))
+    );
+
+    // Detect reduced motion preference
+    const prefersReducedMotion = $state(
+        browser &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    );
+
+    // Detect touch capability
+    const hasTouch = $state(
+        browser &&
+        ('ontouchstart' in window || navigator.maxTouchPoints > 0)
+    );
+
+    // isMobile is now purely automatic (no override)
+    const isMobile = $derived.by(() => isMobileDevice);
+
+    // Calculate recommended WebGL quality based on device capabilities
+    const recommendedQuality = $derived.by(() => {
+        if (prefersReducedMotion) return 'low';
+        if (isLowEnd) return 'low';
+        if (isMobile) return 'medium';
+        return 'high';
+    });
+
+    // Calculate recommended DPR limit
+    const maxDPR = $derived.by(() => {
+        if (isLowEnd) return 1;
+        if (isMobile) return 1.5;
+        return browser ? window.devicePixelRatio : 2;
+    });
+
+    // Screen size breakpoints (reactive)
+    const screenSize = $derived.by(() => {
+        if (!browser) return 'desktop';
+        const width = window.innerWidth;
+        if (width < 480) return 'small-mobile';
+        if (width < 768) return 'mobile';
+        if (width < 1024) return 'tablet';
+        return 'desktop';
+    });
+
+    // Update mobile detection on resize (only in browser)
+    if (browser) {
+        window.addEventListener('resize', () => {
+            isMobileDevice = window.innerWidth < 768 || 
+                /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        });
+    }
+
+    return {
+        get isMobile() { return isMobile; },
+        get isMobileDevice() { return isMobileDevice; },
+        get isLowEnd() { return isLowEnd; },
+        get prefersReducedMotion() { return prefersReducedMotion; },
+        get hasTouch() { return hasTouch; },
+        get recommendedQuality() { return recommendedQuality; },
+        get maxDPR() { return maxDPR; },
+        get screenSize() { return screenSize; },
+    };
+}
+
+export const mobilePerformance = createMobilePerformance();

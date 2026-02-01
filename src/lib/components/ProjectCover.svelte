@@ -22,7 +22,7 @@
     let isMovingToSpotlight = $state(false);
     let rotation = $state(0);
     let rotationTimeout;
-    
+
     // Drag-to-spin (DJ turntable) state
     let isDragging = $state(false);
     let dragStartX = 0;
@@ -45,16 +45,17 @@
     let hueFilter = $derived(
         hueRotate !== 0 ? `hue-rotate(${hueRotate}deg)` : "none",
     );
-    
+
     // Combined CSS filter from settings
-    let combinedFilter = $derived(() => {
+    let combinedFilter = $derived.by(() => {
         const s = projectCoverSettings;
         let filters = [];
         if (s.brightness !== 1) filters.push(`brightness(${s.brightness})`);
         if (s.contrast !== 1) filters.push(`contrast(${s.contrast})`);
         if (s.saturation !== 1) filters.push(`saturate(${s.saturation})`);
-        if (hueRotate !== 0 || s.hue !== 0) filters.push(`hue-rotate(${hueRotate + s.hue}deg)`);
-        return filters.length > 0 ? filters.join(' ') : 'none';
+        if (hueRotate !== 0 || s.hue !== 0)
+            filters.push(`hue-rotate(${hueRotate + s.hue}deg)`);
+        return filters.length > 0 ? filters.join(" ") : "none";
     });
 
     // Capture video frame to data URL
@@ -97,15 +98,15 @@
     // Play forward video when becoming spotlight
     async function playForward() {
         if (!videoForward) return;
-        
+
         // Stop any reverse playback immediately
         if (videoReverse) {
             videoReverse.pause();
         }
-        
+
         // If transition was already complete, don't restart
         if (isTransitionComplete) return;
-        
+
         isExpanded = true;
         isTransitionComplete = false;
         showGlassOverlay = false;
@@ -135,7 +136,7 @@
     // Play reverse video when losing spotlight
     async function playReverse() {
         if (!videoForward || !videoReverse) return;
-        
+
         isExpanded = false;
         showGlassOverlay = false;
         isTransitionComplete = false;
@@ -165,12 +166,12 @@
             resetToStart();
         }
     }
-    
+
     // Called when reverse video finishes - reset everything to initial state
     function handleReverseEnded() {
         resetToStart();
     }
-    
+
     // Reset videos to initial state
     function resetToStart() {
         if (videoForward) {
@@ -202,7 +203,7 @@
     let rotationAnimationId;
     const FRICTION = 0.985; // How quickly momentum decays (closer to 1 = slower decay)
     const MIN_VELOCITY = 0.01; // Stop spinning below this threshold
-    
+
     function startRotation() {
         if (rotationAnimationId) return;
 
@@ -210,18 +211,21 @@
             // Apply base rotation speed plus any momentum from dragging
             const baseSpeed = projectCoverSettings.rotationSpeed;
             rotation += baseSpeed + rotationVelocity;
-            
+
             // Apply friction to momentum when not dragging
             if (!isDragging && Math.abs(rotationVelocity) > MIN_VELOCITY) {
                 rotationVelocity *= FRICTION;
-            } else if (!isDragging && Math.abs(rotationVelocity) <= MIN_VELOCITY) {
+            } else if (
+                !isDragging &&
+                Math.abs(rotationVelocity) <= MIN_VELOCITY
+            ) {
                 rotationVelocity = 0;
             }
-            
+
             // Normalize rotation
             if (rotation >= 360) rotation -= 360;
             if (rotation < 0) rotation += 360;
-            
+
             rotationAnimationId = requestAnimationFrame(animate);
         }
         rotationAnimationId = requestAnimationFrame(animate);
@@ -235,68 +239,70 @@
         rotation = 0;
         rotationVelocity = 0;
     }
-    
+
     // Drag-to-spin handlers (DJ turntable effect)
     function handleDragStart(e) {
         if (!isSpotlight || !isTransitionComplete) return;
-        
+
         e.preventDefault();
         isDragging = true;
-        
+
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        
+
         dragStartX = clientX;
         dragStartY = clientY;
         lastDragX = clientX;
         lastDragY = clientY;
         lastDragTime = performance.now();
-        
+
         // Add global listeners for drag
-        window.addEventListener('mousemove', handleDragMove);
-        window.addEventListener('mouseup', handleDragEnd);
-        window.addEventListener('touchmove', handleDragMove, { passive: false });
-        window.addEventListener('touchend', handleDragEnd);
+        window.addEventListener("mousemove", handleDragMove);
+        window.addEventListener("mouseup", handleDragEnd);
+        window.addEventListener("touchmove", handleDragMove, {
+            passive: false,
+        });
+        window.addEventListener("touchend", handleDragEnd);
     }
-    
+
     function handleDragMove(e) {
         if (!isDragging) return;
-        
+
         e.preventDefault();
-        
+
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        
+
         // Calculate drag delta (using horizontal movement primarily)
         const deltaX = clientX - lastDragX;
         const deltaY = clientY - lastDragY;
         const now = performance.now();
         const deltaTime = Math.max(now - lastDragTime, 1); // Prevent division by zero
-        
+
         // Convert drag distance to rotation velocity
         // Horizontal drag = primary rotation, vertical adds some influence
-        const dragDistance = deltaX + (deltaY * 0.3);
+        const dragDistance = deltaX + deltaY * 0.3;
         const instantVelocity = (dragDistance * 0.5) / (deltaTime / 16); // Normalize to ~60fps
-        
+
         // Apply drag directly to velocity for immediate response
         rotationVelocity = instantVelocity;
-        
+
         lastDragX = clientX;
         lastDragY = clientY;
         lastDragTime = now;
     }
-    
+
     function handleDragEnd(e) {
         if (!isDragging) return;
-        
+
         isDragging = false;
-        
+
         // Remove global listeners
-        window.removeEventListener('mousemove', handleDragMove);
-        window.removeEventListener('mouseup', handleDragEnd);
-        window.removeEventListener('touchmove', handleDragMove);
-        window.removeEventListener('touchend', handleDragEnd);
-        
+        window.removeEventListener("mousemove", handleDragMove);
+        window.removeEventListener("mouseup", handleDragEnd);
+        window.removeEventListener("touchmove", handleDragMove);
+        window.removeEventListener("touchend", handleDragEnd);
+
         // Velocity is already set from last drag move, momentum will carry through
     }
 
@@ -322,7 +328,7 @@
             isTransitionComplete = true;
             showGlassOverlay = true;
             startRotation();
-            
+
             // Seek video to end frame
             if (videoForward) {
                 videoForward.load();
@@ -335,24 +341,31 @@
                 if (videoForward.readyState >= 2) {
                     seekToEnd();
                 } else {
-                    videoForward.addEventListener("loadeddata", seekToEnd, { once: true });
+                    videoForward.addEventListener("loadeddata", seekToEnd, {
+                        once: true,
+                    });
                 }
             }
             return; // Skip normal initialization
         }
-        
+
         // Preload both videos immediately for smooth transitions
         if (videoForward) {
             // Force load the forward video
             videoForward.load();
-            
+
             const initForward = () => {
                 videoForward.currentTime = 0;
                 const captureFirstFrame = () => {
                     firstFrame = captureFrame(videoForward);
-                    videoForward.removeEventListener('seeked', captureFirstFrame);
+                    videoForward.removeEventListener(
+                        "seeked",
+                        captureFirstFrame,
+                    );
                 };
-                videoForward.addEventListener('seeked', captureFirstFrame, { once: true });
+                videoForward.addEventListener("seeked", captureFirstFrame, {
+                    once: true,
+                });
             };
             if (videoForward.readyState >= 2) {
                 initForward();
@@ -366,7 +379,7 @@
         if (videoReverse) {
             // Force load the reverse video
             videoReverse.load();
-            
+
             const initRev = () => {
                 videoReverse.currentTime = videoReverse.duration;
                 videoReverse.removeEventListener("loadedmetadata", initRev);
@@ -386,12 +399,12 @@
 
     // Track previous spotlight state for transitions
     let prevSpotlight = $state(false);
-    
+
     // Main effect: handle spotlight changes - trigger video based on spotlight, not hover
     $effect(() => {
         const currentIsSpotlight = isSpotlight;
         const wasSpotlightBefore = prevSpotlight;
-        
+
         if (currentIsSpotlight && !wasSpotlightBefore) {
             // GAINED spotlight - play forward (small delay for position transition)
             // But skip if we started in expanded state (returning from detail)
@@ -402,7 +415,8 @@
             } else {
                 isMovingToSpotlight = false;
                 setTimeout(() => {
-                    if (isSpotlight) { // Check still spotlight after delay
+                    if (isSpotlight) {
+                        // Check still spotlight after delay
                         playForward();
                     }
                 }, 100);
@@ -419,7 +433,7 @@
                 playReverse();
             }
         }
-        
+
         // Update tracker
         prevSpotlight = currentIsSpotlight;
     });
@@ -455,7 +469,7 @@
         style="--rotation: {rotation}deg;"
     >
         <!-- Video container -->
-        <div class="video-container" style="filter: {combinedFilter()};">
+        <div class="video-container" style="filter: {combinedFilter};">
             <!-- svelte-ignore a11y_media_has_caption -->
             <video
                 bind:this={videoForward}
@@ -478,7 +492,6 @@
                 onended={handleReverseEnded}
             ></video>
         </div>
-
     </div>
 </button>
 
@@ -491,8 +504,10 @@
         padding: 0;
         transform-origin: center center;
         transition:
-            width var(--transition-duration, 0.25s) cubic-bezier(0.25, 0.1, 0.25, 1),
-            height var(--transition-duration, 0.25s) cubic-bezier(0.25, 0.1, 0.25, 1);
+            width var(--transition-duration, 0.25s)
+                cubic-bezier(0.25, 0.1, 0.25, 1),
+            height var(--transition-duration, 0.25s)
+                cubic-bezier(0.25, 0.1, 0.25, 1);
         width: var(--cover-width, 500px);
         height: var(--collapsed-height, 137.5px);
         overflow: visible;
@@ -507,7 +522,7 @@
         height: var(--expanded-height, 750px);
         cursor: grab; /* Show grab cursor when spinnable */
     }
-    
+
     .project-cover.dragging {
         cursor: grabbing; /* Show grabbing cursor while dragging */
     }

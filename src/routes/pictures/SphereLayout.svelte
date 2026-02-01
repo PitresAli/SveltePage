@@ -3,6 +3,7 @@
     import { spring } from "svelte/motion";
     import LiquidGlass from "$lib/components/LiquidGlass.svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
+    import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let {
         images = [], // Expecting array of 3 image objects: [Small, Medium, Large]
@@ -14,9 +15,37 @@
         lockedHoverIndex = -1,
     } = $props();
 
+    // Mobile detection
+    let isMobile = $derived(mobilePerformance.isMobile);
+    let hasTouch = $derived(mobilePerformance.hasTouch);
+    let screenSize = $derived(mobilePerformance.screenSize);
+
+    // Touch state for swipe navigation
+    let touchStartX = $state(0);
+    let touchStartY = $state(0);
+    let touchStartTime = $state(0);
+
     // Configuration
-    // Base radii for 5 spheres (3 main + 2 small outer)
-    const BASE_RADI = [86, 115, 158, 58, 58];
+    // Base radii for 5 spheres (3 main + 2 small outer) - responsive
+    const DESKTOP_RADI = [86, 115, 158, 58, 58];
+    const TABLET_RADI = [68, 92, 126, 46, 46];
+    const MOBILE_RADI = [52, 70, 96, 36, 36];
+    const SMALL_MOBILE_RADI = [42, 56, 78, 28, 28];
+
+    // Responsive base radii based on screen size
+    let BASE_RADI = $derived.by(() => {
+        switch (screenSize) {
+            case 'small-mobile':
+                return SMALL_MOBILE_RADI;
+            case 'mobile':
+                return MOBILE_RADI;
+            case 'tablet':
+                return TABLET_RADI;
+            default:
+                return DESKTOP_RADI;
+        }
+    });
+
     // Scale factor for the whole group
     let scale = $state(1);
 
@@ -201,6 +230,60 @@
         return () => observer.disconnect();
     });
 
+    // Update spring when BASE_RADI changes (responsive resize)
+    $effect(() => {
+        // Only update if not hovering
+        if (hoveredIndex === -1 && lockedHoverIndex === -1) {
+            radii.set(BASE_RADI);
+        }
+    });
+
+    // Touch handlers for mobile swipe navigation
+    function handleTouchStart(e) {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchStartTime = Date.now();
+    }
+
+    function handleTouchMove(e) {
+        // Allow default scrolling on mobile
+    }
+
+    function handleTouchEnd(e) {
+        if (!touchStartX || !touchStartY) return;
+        
+        const touch = e.changedTouches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        const deltaTime = Date.now() - touchStartTime;
+        
+        // Detect swipe (min 50px, max 300ms)
+        const isSwipe = Math.abs(deltaX) > 50 && deltaTime < 300;
+        const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY);
+        
+        if (isSwipe && isHorizontal) {
+            // Swipe detected - navigate images
+            onScroll(deltaX > 0 ? -100 : 100); // negative = prev, positive = next
+        }
+        
+        touchStartX = 0;
+        touchStartY = 0;
+        touchStartTime = 0;
+    }
+
+    // Handle tap on sphere for mobile (replaces hover)
+    function handleSphereInteraction(i, event) {
+        if (hasTouch) {
+            // On touch devices, tap directly opens the image
+            onImageClick(i);
+        } else {
+            // Desktop: normal click behavior
+            onImageClick(i);
+        }
+    }
+
     // Mouse Edge Effect (Reactive Stroke)
     let activeMouse = $state({ x: 0, y: 0, cx: 0, cy: 0 });
 
@@ -268,14 +351,25 @@
 
 <div
     class="sphere-layout-container"
+    class:touch-device={hasTouch}
     bind:this={containerEl}
     onwheel={(e) => {
         e.preventDefault();
         onScroll(e.deltaY);
     }}
+    ontouchstart={handleTouchStart}
+    ontouchmove={handleTouchMove}
+    ontouchend={handleTouchEnd}
     onmousemove={handleMouseMove}
     role="presentation"
 >
+    <!-- Mobile swipe hint -->
+    {#if hasTouch && !freezeRotation}
+        <div class="mobile-hint">
+            <span class="hint-text">Swipe to browse • Tap to view</span>
+        </div>
+    {/if}
+
     <!-- Centered rotating group -->
     <!-- Move up by ~15vh -->
     <div

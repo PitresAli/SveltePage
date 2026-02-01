@@ -1,5 +1,6 @@
 <script>
     import { onMount, onDestroy } from "svelte";
+    import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let {
         imageSrc = "",
@@ -50,21 +51,16 @@
     let canvasOpacity = $state(1);
     let isVisible = true;
 
-    // Detect if mobile device
-    const isMobile =
-        typeof window !== "undefined" &&
-        (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-            navigator.userAgent,
-        ) ||
-            window.innerWidth < 768);
+    // Use centralized mobile performance detection
+    const isMobile = mobilePerformance.isMobile;
 
-    // Resolve quality level
+    // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
-        if (quality === 'auto') return isMobile ? 'low' : 'high';
+        if (quality === 'auto') return mobilePerformance.recommendedQuality;
         return quality;
     });
 
-    // Quality presets for shader
+    // Quality presets for shader (reduced sampling for mobile)
     const qualityPresets = {
         high: { blurSamples: 8, angleStep: 0.7854, radSteps: 2, chromatic: true },
         medium: { blurSamples: 4, angleStep: 1.5708, radSteps: 1, chromatic: true },
@@ -496,10 +492,8 @@
         // Force square canvas using smallest dimension
         const size = Math.min(rect.width, rect.height);
 
-        // Limit DPI on mobile for better performance
-        const dpr = isMobile
-            ? Math.min(window.devicePixelRatio, 1.5)
-            : window.devicePixelRatio;
+        // Limit DPI on mobile for better performance using centralized setting
+        const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
         const pixelSize = Math.round(size * dpr);
         canvas.width = pixelSize;
