@@ -63,6 +63,19 @@
     function handleSpotlightHover(isHovering) {
         showInfo = isHovering;
     }
+    // Create combined projects list with BGCD background fillers
+    const originalProjects = MyProjects.slice(0, 5);
+    const bgcdProjects = Array(15)
+        .fill(null)
+        .map((_, i) => ({
+            title: `BGCD ${i}`,
+            description: "",
+            year: "",
+            isBgcd: true,
+            image: "/images/BGCD.png",
+            hueRotate: 0,
+        }));
+    const allProjects = [...originalProjects, ...bgcdProjects];
 </script>
 
 <svelte:head>
@@ -103,10 +116,11 @@
     {#if ready}
         {#key carouselKey}
             <ExperimentalRadialCarousel
-                projects={MyProjects}
+                projects={allProjects}
                 onSpotlightChange={handleSpotlightChange}
                 onSpotlightHover={handleSpotlightHover}
                 initialIndex={0}
+                spotlightLimit={originalProjects.length}
             />
         {/key}
     {/if}

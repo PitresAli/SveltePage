@@ -5,13 +5,13 @@ const STORAGE_KEY = "projectCoverSettings";
 
 const defaultSettings = {
     // Playback
-    playbackSpeed: 4.5,
-    reverseSpeed: 5.3,
+    playbackSpeed: 3.7,
+    reverseSpeed: 7.9,
 
     // Color/tone
-    brightness: 1.0,
-    contrast: 1.28,
-    saturation: 1.01,
+    brightness: 0.97,
+    contrast: 1.64,
+    saturation: 0.92,
     vibrance: 1.0,
     hue: 0,
     gamma: 1.0,
@@ -20,18 +20,27 @@ const defaultSettings = {
 
     // Motion / layout (base values for desktop)
     rotationSpeed: 0.16,
-    expandedHeight: 490,
-    collapsedHeight: 165,
-    coverWidth: 370,
+    expandedHeight: 620,
+    collapsedHeight: 150,
+    coverWidth: 400,
     transitionDuration: 1.0,
 
     // Glow
-    glowOpacity: 0.2,
-    glowBlur: 30,
+    glowOpacity: 0.25,
+    glowBlur: 0,
 
     // Spacing (degrees)
-    coverSpacing: 23.5,
-    coverSpacingExpanded: 5.0,
+    coverSpacing: 8,
+    coverSpacingExpanded: 25.5,
+
+    // Arc settings
+    arcRadiusMultiplier: 0.3,
+    arcCenterXMultiplier: 0.2,
+
+    // Animation / Physics
+    scrollSmoothing: 0.3, // replaces SCROLL_SPEED
+    carouselDuration: 1.7, // for item movement
+    spotlightScale: 1.15, // Extra scale for spotlight item
 
     showControls: false,
 };
@@ -40,7 +49,7 @@ const defaultSettings = {
 function getResponsiveDimensions(baseSettings, windowWidth) {
     const isMobile = windowWidth < 768;
     const isSmallMobile = windowWidth < 480;
-    
+
     if (isSmallMobile) {
         return {
             ...baseSettings,
@@ -49,6 +58,7 @@ function getResponsiveDimensions(baseSettings, windowWidth) {
             collapsedHeight: 120,
             coverSpacing: 28,
             coverSpacingExpanded: 6,
+            arcCenterXMultiplier: -0.2, // Move more right on small mobile
         };
     } else if (isMobile) {
         return {
@@ -58,9 +68,10 @@ function getResponsiveDimensions(baseSettings, windowWidth) {
             collapsedHeight: 140,
             coverSpacing: 26,
             coverSpacingExpanded: 5.5,
+            arcCenterXMultiplier: -0.25, // Default mobile
         };
     }
-    
+
     return baseSettings;
 }
 
@@ -142,6 +153,16 @@ function createProjectCoverSettings() {
         set coverSpacing(v) { settings.coverSpacing = v; save(); },
         get coverSpacingExpanded() { return settings.coverSpacingExpanded; },
         set coverSpacingExpanded(v) { settings.coverSpacingExpanded = v; save(); },
+        get arcRadiusMultiplier() { return settings.arcRadiusMultiplier; },
+        set arcRadiusMultiplier(v) { settings.arcRadiusMultiplier = v; save(); },
+        get arcCenterXMultiplier() { return settings.arcCenterXMultiplier; },
+        set arcCenterXMultiplier(v) { settings.arcCenterXMultiplier = v; save(); },
+        get scrollSmoothing() { return settings.scrollSmoothing; },
+        set scrollSmoothing(v) { settings.scrollSmoothing = v; save(); },
+        get carouselDuration() { return settings.carouselDuration; },
+        set carouselDuration(v) { settings.carouselDuration = v; save(); },
+        get spotlightScale() { return settings.spotlightScale; },
+        set spotlightScale(v) { settings.spotlightScale = v; save(); },
         get showControls() { return settings.showControls; },
         set showControls(v) { settings.showControls = v; save(); },
         reset,

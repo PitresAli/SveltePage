@@ -9,14 +9,26 @@
         startExpanded = false, // Start in expanded/complete state (returning from detail)
         angle = 0,
         onclick = null,
+        onExpandedChange = null, // Callback when cover expands/collapses
         transitionName = "",
     } = $props();
 
-    let videoForward;
-    let videoReverse;
+    // Check if this is a BGCD background tile
+    let isBgcd = $derived(project?.isBgcd === true);
+
+    let videoForward = $state();
+    let videoReverse = $state();
     let isExpanded = $state(false); // Now based on spotlight, not hover
-    let isTransitionComplete = $state(startExpanded && isSpotlight); // Start true if returning from detail
-    let showGlassOverlay = $state(startExpanded && isSpotlight); // Start true if returning from detail
+    let isTransitionComplete = $state(false);
+    let showGlassOverlay = $state(false);
+
+    // Handle initial state from props
+    $effect(() => {
+        if (startExpanded && isSpotlight) {
+            isTransitionComplete = true;
+            showGlassOverlay = true;
+        }
+    });
     let lastFrameImage = $state(""); // Last frame of video as static image
     let firstFrame = $state(""); // First frame for project page
     let isMovingToSpotlight = $state(false);
@@ -56,6 +68,14 @@
         if (hueRotate !== 0 || s.hue !== 0)
             filters.push(`hue-rotate(${hueRotate + s.hue}deg)`);
         return filters.length > 0 ? filters.join(" ") : "none";
+    });
+
+    // Notify parent when expanded state changes
+    $effect(() => {
+        if (onExpandedChange && !isBgcd) {
+            const expanded = isExpanded || isTransitionComplete;
+            onExpandedChange(expanded);
+        }
     });
 
     // Capture video frame to data URL
@@ -395,10 +415,12 @@
     onDestroy(() => {
         if (rotationTimeout) clearTimeout(rotationTimeout);
         if (rotationAnimationId) cancelAnimationFrame(rotationAnimationId);
+        if (pendingSpotlightTimeout) clearTimeout(pendingSpotlightTimeout);
     });
 
     // Track previous spotlight state for transitions
     let prevSpotlight = $state(false);
+    let pendingSpotlightTimeout = null;
 
     // Main effect: handle spotlight changes - trigger video based on spotlight, not hover
     $effect(() => {
@@ -406,22 +428,38 @@
         const wasSpotlightBefore = prevSpotlight;
 
         if (currentIsSpotlight && !wasSpotlightBefore) {
+            // Clear any pending timeout from previous rapid changes
+            if (pendingSpotlightTimeout) {
+                clearTimeout(pendingSpotlightTimeout);
+                pendingSpotlightTimeout = null;
+            }
+
             // GAINED spotlight - play forward (small delay for position transition)
             // But skip if we started in expanded state (returning from detail)
             if (isTransitionComplete) {
                 // Already in complete state, just ensure rotation is running
                 isMovingToSpotlight = false;
                 if (!rotationAnimationId) startRotation();
+                prevSpotlight = true; // Update immediately
             } else {
                 isMovingToSpotlight = false;
-                setTimeout(() => {
+                // Only update prevSpotlight after we actually start the transition
+                pendingSpotlightTimeout = setTimeout(() => {
                     if (isSpotlight) {
                         // Check still spotlight after delay
                         playForward();
+                        prevSpotlight = true; // Update after starting transition
                     }
+                    pendingSpotlightTimeout = null;
                 }, 100);
             }
         } else if (!currentIsSpotlight && wasSpotlightBefore) {
+            // Clear any pending timeout - we're losing spotlight before transition started
+            if (pendingSpotlightTimeout) {
+                clearTimeout(pendingSpotlightTimeout);
+                pendingSpotlightTimeout = null;
+            }
+
             // LOST spotlight
             if (isFrozen) {
                 // Frozen state - don't reverse, just pause where we are
@@ -432,10 +470,16 @@
                 // Normal state - play reverse
                 playReverse();
             }
+            
+            // Update tracker immediately when losing spotlight
+            prevSpotlight = false;
+        } else if (!currentIsSpotlight && !wasSpotlightBefore) {
+            // Not spotlight and wasn't before - clear any pending timeouts
+            if (pendingSpotlightTimeout) {
+                clearTimeout(pendingSpotlightTimeout);
+                pendingSpotlightTimeout = null;
+            }
         }
-
-        // Update tracker
-        prevSpotlight = currentIsSpotlight;
     });
 </script>
 
@@ -459,40 +503,51 @@
     onmousedown={handleDragStart}
     ontouchstart={handleDragStart}
 >
-    <!-- Glow effect underneath -->
-    <div class="cover-glow"></div>
-
-    <!-- Rotating content container -->
-    <div
-        class="rotating-content"
-        class:rotating={rotation > 0}
-        style="--rotation: {rotation}deg;"
-    >
-        <!-- Video container -->
-        <div class="video-container" style="filter: {combinedFilter};">
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-                bind:this={videoForward}
-                src={videoSrc}
-                muted
-                playsinline
-                preload="auto"
-                class="cover-video forward"
-                onended={handleForwardEnded}
-            ></video>
-
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-                bind:this={videoReverse}
-                src={videoReverseSrc}
-                muted
-                playsinline
-                preload="auto"
-                class="cover-video reverse"
-                onended={handleReverseEnded}
-            ></video>
+    {#if isBgcd}
+        <!-- BGCD Background Tile - Static Image -->
+        <div class="bgcd-content">
+            <img
+                src={project.image || "/images/BGCD.png"}
+                alt=""
+                class="bgcd-image"
+            />
         </div>
-    </div>
+    {:else}
+        <!-- Glow effect underneath -->
+        <div class="cover-glow"></div>
+
+        <!-- Rotating content container -->
+        <div
+            class="rotating-content"
+            class:rotating={rotation > 0}
+            style="--rotation: {rotation}deg;"
+        >
+            <!-- Video container -->
+            <div class="video-container" style="filter: {combinedFilter};">
+                <!-- svelte-ignore a11y_media_has_caption -->
+                <video
+                    bind:this={videoForward}
+                    src={videoSrc}
+                    muted
+                    playsinline
+                    preload="auto"
+                    class="cover-video forward"
+                    onended={handleForwardEnded}
+                ></video>
+
+                <!-- svelte-ignore a11y_media_has_caption -->
+                <video
+                    bind:this={videoReverse}
+                    src={videoReverseSrc}
+                    muted
+                    playsinline
+                    preload="auto"
+                    class="cover-video reverse"
+                    onended={handleReverseEnded}
+                ></video>
+            </div>
+        </div>
+    {/if}
 </button>
 
 <style>
@@ -505,9 +560,9 @@
         transform-origin: center center;
         transition:
             width var(--transition-duration, 0.25s)
-                cubic-bezier(0.25, 0.1, 0.25, 1),
+                cubic-bezier(0.33, 1, 0.68, 1),
             height var(--transition-duration, 0.25s)
-                cubic-bezier(0.25, 0.1, 0.25, 1);
+                cubic-bezier(0.33, 1, 0.68, 1);
         width: var(--cover-width, 500px);
         height: var(--collapsed-height, 137.5px);
         overflow: visible;
@@ -532,7 +587,7 @@
         position: absolute;
         inset: 0;
         transform: rotate(var(--rotation, 0deg));
-        transition: transform 0.6s cubic-bezier(0.25, 0.1, 0.25, 1);
+        transition: transform 0.8s cubic-bezier(0.33, 1, 0.68, 1);
         transform-origin: center center;
     }
 
@@ -588,5 +643,32 @@
 
     .cover-video.reverse {
         opacity: 0;
+    }
+
+    /* BGCD Background Tile Styles */
+    .bgcd-content {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    }
+
+    .bgcd-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.5;
+        filter: grayscale(0.2);
+    }
+
+    /* BGCD tiles should not use pointer-events:none on the button itself if set via :has */
+    .project-cover:has(.bgcd-content) {
+        cursor: default;
+    }
+
+    .bgcd-content {
+        pointer-events: none;
     }
 </style>

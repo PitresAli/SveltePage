@@ -9,6 +9,7 @@
         onSpotlightChange = null,
         onSpotlightHover = null,
         initialIndex = 0,
+        spotlightLimit = projects.length, // Limit how far we can scroll
     } = $props();
 
     // Radial array configuration
@@ -100,8 +101,11 @@
         const newTarget = targetScrollOffset + delta;
 
         // Clamp to valid range (0 to n-1) - NOT infinite
-        const n = projects.length;
-        targetScrollOffset = Math.max(0, Math.min(n - 1, newTarget));
+        // Clamp to valid range (0 to spotlightLimit - 1)
+        targetScrollOffset = Math.max(
+            0,
+            Math.min(spotlightLimit - 1, newTarget),
+        );
 
         // Start animation if not already running
         if (!isAnimating) {
@@ -157,12 +161,15 @@
             }
             goto(`/projects/${encodeURIComponent(project.title)}`);
         } else {
-            // Non-spotlight clicked - move it to spotlight (direct, no wrapping)
-            targetScrollOffset = index;
+            // Non-spotlight clicked
+            // Only allow scrolling to it if it's within the limit
+            if (index < spotlightLimit) {
+                targetScrollOffset = index;
 
-            if (!isAnimating) {
-                isAnimating = true;
-                animateScroll();
+                if (!isAnimating) {
+                    isAnimating = true;
+                    animateScroll();
+                }
             }
         }
     }

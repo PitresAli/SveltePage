@@ -21,7 +21,7 @@
         }
         return 0;
     }
-    
+
     // Check if we should start in expanded state (BEFORE first render)
     function shouldStartExpanded() {
         if (!browser || typeof sessionStorage === "undefined") return false;
@@ -39,7 +39,7 @@
     let isFrozen = $state(false); // Freeze state when navigating to project detail
     let initialIndex = $state(storedInitialIndex);
     let startExpanded = $state(storedStartExpanded);
-    
+
     // Also initialize spotlightIndex and spotlightProject from stored value
     $effect.pre(() => {
         if (browser && startExpanded) {
@@ -48,6 +48,43 @@
             spotlightProject = MyProjects[storedIdx];
         }
     });
+
+    // Create combined projects array with BGCD tiles flanking the real projects
+    // Layout: 7 BGCD left | 5 real projects | 7 BGCD right
+    const bgcdLeft = Array(7)
+        .fill(null)
+        .map((_, i) => ({
+            title: `BGCD-L${i}`,
+            description: "",
+            year: "",
+            isBgcd: true,
+            image: "/images/BGCD.png",
+            hueRotate: 0,
+            glowColor: "transparent",
+        }));
+
+    const bgcdRight = Array(7)
+        .fill(null)
+        .map((_, i) => ({
+            title: `BGCD-R${i}`,
+            description: "",
+            year: "",
+            isBgcd: true,
+            image: "/images/BGCD.png",
+            hueRotate: 0,
+            glowColor: "transparent",
+        }));
+
+    // Real projects are at indices 7-11 (5 projects)
+    const realProjects = MyProjects.slice(0, 5);
+    const allProjects = [...bgcdLeft, ...realProjects, ...bgcdRight];
+
+    // Spotlight limits: only indices 7-11 (the 5 real projects) can be spotlighted
+    const SPOTLIGHT_START = 7;
+    const SPOTLIGHT_LIMIT = 5;
+
+    // Adjust initial index to account for BGCD offset
+    let adjustedInitialIndex = $derived(storedInitialIndex + SPOTLIGHT_START);
 
     // Freeze state when navigating TO a project detail page
     beforeNavigate(({ to }) => {
@@ -78,7 +115,7 @@
         if (wasFromDetail || wasFrozen) {
             // Restore spotlight to the same project
             const storedIdx = getStoredIndex();
-            
+
             if (storedIdx !== spotlightIndex) {
                 spotlightIndex = storedIdx;
                 spotlightProject = MyProjects[storedIdx];
@@ -113,11 +150,19 @@
     });
 
     function handleSpotlightChange(project, index) {
+        // Skip BGCD tiles - don't update spotlight info for them
+        if (project?.isBgcd) return;
+
         spotlightProject = project;
-        spotlightIndex = index;
+        // Adjust index to account for BGCD offset
+        const realIndex = index - SPOTLIGHT_START;
+        spotlightIndex = realIndex;
         // Store in sessionStorage for back navigation, but don't change URL
         if (typeof sessionStorage !== "undefined") {
-            sessionStorage.setItem("projectSpotlightIndex", index.toString());
+            sessionStorage.setItem(
+                "projectSpotlightIndex",
+                realIndex.toString(),
+            );
         }
     }
 </script>
@@ -145,11 +190,13 @@
     {#if ready}
         {#key carouselKey}
             <RadialProjectCarousel
-                projects={MyProjects}
+                projects={allProjects}
                 onSpotlightChange={handleSpotlightChange}
                 {isFrozen}
                 {startExpanded}
-                {initialIndex}
+                initialIndex={adjustedInitialIndex}
+                spotlightStart={SPOTLIGHT_START}
+                spotlightLimit={SPOTLIGHT_LIMIT}
             />
         {/key}
     {:else}
@@ -417,17 +464,17 @@
         color: white;
         border-color: rgba(255, 255, 255, 0.4);
     }
-    
+
     /* Mobile breakpoints */
     @media (max-width: 768px) {
         .page-header {
             top: 32px;
         }
-        
+
         .page-header h1 {
             font-size: clamp(1.25rem, 8vw, 2.5rem);
         }
-        
+
         .spotlight-info {
             position: fixed;
             bottom: 0;
@@ -439,7 +486,7 @@
             padding: 0 16px 16px;
             animation: fadeInInfoMobile 0.3s ease-out forwards;
         }
-        
+
         @keyframes fadeInInfoMobile {
             from {
                 opacity: 0;
@@ -450,7 +497,7 @@
                 transform: translateY(0);
             }
         }
-        
+
         .info-content {
             padding: 20px;
             max-height: 40vh;
@@ -459,48 +506,48 @@
             backdrop-filter: blur(12px);
             border-radius: 12px;
         }
-        
+
         .project-title {
             font-size: 2.31rem;
         }
-        
+
         .project-description {
             font-size: 1.25rem;
             line-height: 1.6;
         }
-        
+
         .settings-toggle {
             bottom: 16px;
             right: 16px;
             width: 40px;
             height: 40px;
         }
-        
+
         .back-button-container {
             top: 32px;
             left: 16px;
             transform: none;
         }
     }
-    
+
     @media (max-width: 480px) {
         .page-header {
             top: 24px;
         }
-        
+
         .info-content {
             padding: 16px;
             max-height: 35vh;
         }
-        
+
         .project-title {
             font-size: 1.98rem;
         }
-        
+
         .project-year {
             font-size: 1.12rem;
         }
-        
+
         .project-description {
             font-size: 1.19rem;
         }

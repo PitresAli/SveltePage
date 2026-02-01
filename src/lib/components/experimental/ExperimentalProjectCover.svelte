@@ -11,8 +11,8 @@
         distanceFromSpotlight = 0,
     } = $props();
 
-    let videoForward;
-    let videoReverse;
+    let videoForward = $state();
+    let videoReverse = $state();
     let isHovering = $state(false);
     let isTransitionComplete = $state(false);
     let isMovingToSpotlight = $state(false);
@@ -229,6 +229,7 @@
     class="project-cover"
     class:spotlight={isSpotlight}
     class:expanded={isHovering || isTransitionComplete}
+    class:bgcd={project.isBgcd}
     style="
         --glow-color: {glowColor};
         --angle: {angle}deg;
@@ -238,48 +239,54 @@
     onmouseenter={handleMouseEnter}
     onmouseleave={handleMouseLeave}
 >
-    <!-- Glow effect underneath -->
-    <div class="cover-glow"></div>
-
-    <!-- Rotating content container -->
-    <div
-        class="rotating-content"
-        class:rotating={rotation > 0}
-        style="--rotation: {rotation}deg;"
-    >
-        <!-- Video container -->
-        <div class="video-container" style="filter: {hueFilter};">
-            <!-- Static Placeholder for Instant Load -->
-            <img
-                src={SRC_PLACEHOLDER}
-                alt=""
-                class="placeholder"
-                class:hidden={videoReady}
-            />
-
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-                bind:this={videoForward}
-                src={SRC_FORWARD}
-                muted
-                playsinline
-                preload="auto"
-                class="cover-video forward"
-                onended={handleForwardEnded}
-                oncanplay={handleForwardCanPlay}
-            ></video>
-
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-                bind:this={videoReverse}
-                src={SRC_REVERSE}
-                muted
-                playsinline
-                preload="auto"
-                class="cover-video reverse"
-            ></video>
+    {#if project.isBgcd}
+        <div class="bgcd-content">
+            <img src={project.image} alt="" class="bgcd-image" />
         </div>
-    </div>
+    {:else}
+        <!-- Glow effect underneath -->
+        <div class="cover-glow"></div>
+
+        <!-- Rotating content container -->
+        <div
+            class="rotating-content"
+            class:rotating={rotation > 0}
+            style="--rotation: {rotation}deg;"
+        >
+            <!-- Video container -->
+            <div class="video-container" style="filter: {hueFilter};">
+                <!-- Static Placeholder for Instant Load -->
+                <img
+                    src={SRC_PLACEHOLDER}
+                    alt=""
+                    class="placeholder"
+                    class:hidden={videoReady}
+                />
+
+                <!-- svelte-ignore a11y_media_has_caption -->
+                <video
+                    bind:this={videoForward}
+                    src={SRC_FORWARD}
+                    muted
+                    playsinline
+                    preload="auto"
+                    class="cover-video forward"
+                    onended={handleForwardEnded}
+                    oncanplay={handleForwardCanPlay}
+                ></video>
+
+                <!-- svelte-ignore a11y_media_has_caption -->
+                <video
+                    bind:this={videoReverse}
+                    src={SRC_REVERSE}
+                    muted
+                    playsinline
+                    preload="auto"
+                    class="cover-video reverse"
+                ></video>
+            </div>
+        </div>
+    {/if}
 </button>
 
 <style>
@@ -296,6 +303,26 @@
         width: 500px;
         height: 137.5px;
         overflow: visible;
+    }
+
+    .project-cover.bgcd {
+        cursor: default;
+        pointer-events: none; /* Make non-interactive */
+    }
+
+    .bgcd-content {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .bgcd-image {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0.6; /* Dim slightly to indicate background status */
     }
 
     .project-cover.spotlight {

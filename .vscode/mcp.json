@@ -5,6 +5,14 @@
       "headers": {
         "Authorization": "Bearer rnd_6dv7aOKnaWNv31ApxT0gm979WmlB"
       }
+    },
+    "vercel": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "vercel-mcp",
+        "VERCEL_API_KEY=<KQuNWWImRTkhIewqiwRvW7gE>"
+      ]
     }
   }
 }
