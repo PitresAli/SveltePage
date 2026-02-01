@@ -1,11 +1,11 @@
-import adapter from '@sveltejs/adapter-node';
+import adapter from '@sveltejs/adapter-auto';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	kit: {
-		// Using Node adapter for Render.com deployment
+		// Using auto adapter for compatibility across platforms (Vercel, Render, etc.)
 		adapter: adapter(),
-		
+
 		// Content Security Policy for enhanced security
 		csp: {
 			directives: {
