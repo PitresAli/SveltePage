@@ -15,7 +15,10 @@
   import { onNavigate } from "$app/navigation";
   import "../app.css";
 
+  import { injectAnalytics } from "@vercel/analytics/sveltekit";
   import { eclipseState } from "$lib/state.svelte.js";
+
+  injectAnalytics();
 
   let { children } = $props();
 
