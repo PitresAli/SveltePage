@@ -81,7 +81,7 @@
         heroSrc: "/images/projects/projects/noid/hero.webp",
         // Contextual story pieces from thesis
         intro: "Thesis Project — S4C Class",
-        tagline: "A humanoid is not merely a machine. It is a mirror.",
+        tagline: "Intent, finally liberated from effort.",
         designValues: [
             "Products as artwork",
             "Futuristic form",
@@ -92,97 +92,97 @@
             "NOID is a masterclass in 'Synthetic Nature' — an exploration of humanoid form that rejects biological imitation in favor of deliberate, high-fidelity abstraction. Drawing inspiration from the fluid curves of Porsche’s automotive heritage and the minimalist materiality of modern high-tech ecosystems, NOID is designed to bridge the gap between industrial utility and premium product design. It represents a future where robots are not just tools, but iconic architectural elements of the domestic and professional landscape.",
         groups: [
             {
-                title: "Concept & Vision",
-                note: "Sculpted through the lens of 'Material Minimalism,' the silhouette prioritizes aerodynamic efficiency and emotional neutrality, avoiding the uncanny valley by embracing its robotic identity.",
+                title: "Form in Context",
+                note: "A silhouette defined by restraint. NOID rejects biological mimicry to embrace a singular, architectural identity that seamlessly integrates into both commercial and private landscapes.",
                 images: [
                     {
                         src: "/images/projects/projects/noid/group1/Obr%C3%A1zek1.webp",
-                        desc: "Initial form studies — carving volume out of void to find a balanced, non-threatening posture.",
+                        desc: "Domestic and Commercial presence. NOID at work in high-end retail, demonstrating refined interaction in social spaces.",
                         bgColor: "#fff4df",
                     },
                     {
                         src: "/images/projects/projects/noid/group1/Obr%C3%A1zek2.webp",
-                        desc: "The sensor array: a single, horizontal aperture that replaces the complexity of human eyes with a focused, cinematic interface.",
+                        desc: "Empathetic precision. Navigating the delicate requirements of healthcare and personal assistance with silent, high-finesse awareness.",
                         bgColor: "#dee3f7",
                     },
                     {
                         src: "/images/projects/projects/noid/group1/PlakatRobotaNoid_optimized.webp",
-                        desc: "Final stance visualization — a study in weight distribution and the aesthetic tension of 'standing still while ready to move.'",
+                        desc: "The final celebratory stance. A study in obsidian finish and kinetic potential—where machine form meets high-product aesthetic.",
                         bgColor: "#030003",
                     },
                 ],
             },
             {
-                title: "Manipulation & Kinetic Integrity",
-                note: "Engineered for high-finesse interaction. Each limb is a harmony of 11+ degrees of freedom, utilizing tendon-driven pulleys for a silent, organic range of motion.",
+                title: "Kinetic Integrity",
+                note: "The anatomy of precision. Every component is a harmony of pulleys and sculpted surfaces, engineered for silent, organic motion.",
                 images: [
                     {
                         src: "/images/projects/projects/noid/group2/HandPictureHD3.webp",
-                        desc: "The manipulator: torsion-spring joints and high-friction tactile pads designed for the 'Soft Grip' protocol.",
+                        desc: "Tactile intelligence. Multi-segmented manipulators with high-friction pads, designed for the 'Soft Grip' protocol.",
                         bgColor: "#eee5e1",
                     },
                     {
                         src: "/images/projects/projects/noid/group2/Insideglassheadcover.webp",
-                        desc: "Internal optical clearance check — verifying sensor field-of-view through the glass housing.",
+                        desc: "The cognitive window. A close-up of the sensor housing (The Face)—a cinematic interface that distills complex data into human-legible intent.",
                         bgColor: "#e6ebf0",
                     },
                     {
                         src: "/images/projects/projects/noid/group2/Feet31.webp",
-                        desc: "Bipedal architecture: articulated toe-joints and ankle dampening that mimic the shock absorption of mammalian gait.",
+                        desc: "Foundation of mobility. Aerodynamic, bipedal architecture with articulated joints designed for a stable, mammalian gait.",
                         bgColor: "#fff6fb",
                     },
                 ],
             },
             {
-                title: "Technical Evolution",
-                note: "A rigorous journey from sub-D modeling in ZBrush to precision hard-surface engineering in C4D. Over 12 million polygons refined into a seamless, manufacturing-ready shell.",
+                title: "The Architecture of Intelligence",
+                note: "Iterative sculpting. From the first digital stroke to physical fact—revealing the hard-surface engineering behind the form.",
                 images: [
                     {
                         src: "/images/projects/projects/noid/group3/NacrtyHrudniku.webp",
-                        desc: "Internal chassis layout — optimizing the center of gravity while integrating silent ventilation along the dorsal spine.",
+                        desc: "Thoracic volume studies. Defining the primary sensor housing and thermal management corridors.",
                         bgColor: "#f7f2f5",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/PrvniNactryHrudniku.webp",
-                        desc: "Early chest volume sketches — establishing the primary sensor housing geometry.",
+                        desc: "Developmental anchors. Establishing the visual weight and primary geometry of the upper chassis.",
                         bgColor: "#f5f5f5",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/RobotPoseFirst.webp",
-                        desc: "Initial mobility range testing — defining the minimum viable actuation limits.",
+                        desc: "Defining the posture. Full-body kinematic analysis to ensure a non-threatening, balanced presence.",
                         bgColor: "#f0f0f0",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/ChestinterationBeforeLast.webp",
-                        desc: "Thoracic cage reinforcement iteration — increasing structural rigidity without adding mass.",
+                        desc: "Chest shell iteration. Optimizing structural rigidity while reducing mass through topological refinement.",
                         bgColor: "#f2f2f7",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/BackinterationBeforeLast.webp",
-                        desc: "Dorsal ventilation topology study — thermal airflow optimization.",
+                        desc: "Dorsal ventilation. Sculpting the ventilation corridors along the spine to ensure silent thermal dissipation.",
                         bgColor: "#f4f4f4",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/VariantyHlavRobota.webp",
-                        desc: "Iterative head-unit design — testing different acoustic transparency for the side-mounted speaker grilles.",
+                        desc: "Face unit variants. Iterating on the acoustic and optical transparency of the head-mounted grilles.",
                         bgColor: "#f9f5f7",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/Obr%C3%A1zek12.webp",
-                        desc: "Joint-limit analysis — ensuring the skeleton respects both physical boundaries and the aesthetic flow of the casing.",
+                        desc: "Joint boundary analysis. Ensuring the internal mechanics respect the flow and clearance of the external shell.",
                         bgColor: "#f5eff2",
                     },
                     {
                         src: "/images/projects/projects/noid/group3/RobotPoseFinal.webp",
-                        desc: "Finalized kinematic posture capability — verifying full range of motion against casing interference.",
+                        desc: "Kinematic capability. Verifying the final range of motion against the finalized high-fidelity casing.",
                         bgColor: "#eeeeee",
                     },
                 ],
             },
             {
-                title: "Mechanical Choreography",
+                title: "The Pulse of the Machine",
                 description:
-                    "Witness the internal clockwork. Hybrid actuation systems combining high-torque radial motors with high-speed linear pistons for a dual-power profile.",
+                    "The internal clockwork, revealed. High-torque radial motors meeting linear pistons in a dual-power profile of absolute precision.",
                 videos: [
                     {
                         src: "/videos/projects/noid/group4/Mechanism.mp4",
@@ -432,12 +432,14 @@
 
         const containerRect = scrollContainer.getBoundingClientRect();
         const viewportCenter = containerRect.top + containerRect.height / 2;
+        const isNarrowView = innerWidth < 1300;
 
         let closestCard = null;
         let minDistance = Infinity;
 
         targetCards.forEach((card) => {
             const rect = card.getBoundingClientRect();
+            // Use center distance for finding closest card regardless of mode
             const cardCenter = rect.top + rect.height / 2;
             const distance = Math.abs(cardCenter - viewportCenter);
 
@@ -454,9 +456,28 @@
             minDistance < containerRect.height * 0.35 &&
             minDistance > 5
         ) {
-            const rect = closestCard.getBoundingClientRect();
-            const cardCenter = rect.top + rect.height / 2;
-            const offset = cardCenter - viewportCenter;
+            let offset = 0;
+
+            if (isNarrowView) {
+                // Mobile/Tablet: Snap top of card to below the sticky pill
+                const groupText = closestCard
+                    .closest(".image-group")
+                    ?.querySelector(".group-text");
+                const pillHeight = groupText ? groupText.offsetHeight : 80;
+                // Calculate overhead: Header (~80px) + Gap (20px) + Pill Height + Gap (20px)
+                // Note: headerHeight var is bound to the actual header element height
+                const overhead = (headerHeight || 80) + 20 + pillHeight + 20;
+
+                const rect = closestCard.getBoundingClientRect();
+                // Target is ensuring rect.top is at 'overhead' position relative to viewport top
+                // Since scrollY adds to current position: targetScroll = scrollY + (rect.top - overhead)
+                offset = rect.top - overhead;
+            } else {
+                // Desktop: Center snap
+                const rect = closestCard.getBoundingClientRect();
+                const cardCenter = rect.top + rect.height / 2;
+                offset = cardCenter - viewportCenter;
+            }
 
             isSnapping = true;
             const targetScroll = scrollY + offset;
@@ -1293,6 +1314,11 @@
 
     .back-btn-wrapper {
         filter: brightness(0) contrast(6.5);
+        transition: filter 0.6s ease;
+    }
+
+    .page-container.dark-mode .back-btn-wrapper {
+        filter: invert(1) brightness(1.5);
     }
 
     .project-logo {
@@ -1437,13 +1463,17 @@
 
     .intro-tagline {
         font-family: "Italiana", serif;
-        font-size: clamp(2rem, 5.2vw, 3.25rem); /* Scaled by ~1.3x */
-        font-weight: 400; /* Reduced from 600 */
+        font-size: clamp(2.1rem, 5.46vw, 3.41rem); /* Increased by 5% */
+        font-weight: 460; /* Adjusted to ~15% increase from 400 */
         color: #111;
-        line-height: 1.1; /* Reduced from 1.4 by ~20% + old adjustment */
-        margin: 15px 0 -80px; /* Reduced top margin from 30px */
+        line-height: 1.1;
+        margin: 15px 0 -80px;
         position: relative;
         z-index: 20;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+        -webkit-text-stroke: 0.25px currentColor; /* Bolster thin strokes */
     }
 
     /* ============ HERO SECTION ============ */
@@ -2101,17 +2131,17 @@
 
         .image-card,
         .video-card {
-            border-radius: 24px;
+            border-radius: 36px;
             max-height: 80vh;
         }
 
         .card-content-clipper {
-            border-radius: 24px;
+            border-radius: 36px;
         }
 
         .image-card::before,
         .video-card::before {
-            border-radius: 27px;
+            border-radius: 39px;
         }
 
         .group-text h2 {
@@ -2199,7 +2229,8 @@
 
         .intro-tagline {
             font-size: 2.5rem; /* Increased size for impact */
-            margin-bottom: -10px;
+            margin: 15px auto -10px;
+            max-width: 80%;
         }
 
         .group-text {
@@ -2227,11 +2258,11 @@
 
         .image-card,
         .video-card {
-            border-radius: 20px;
+            /* radius inherited from 768px query (36px) */
         }
 
         .card-content-clipper {
-            border-radius: 20px;
+            /* radius inherited from 768px query (36px) */
         }
 
         .video-pill {
@@ -2252,8 +2283,11 @@
         }
 
         /* Relaxed hero image crop: 20% left + 20% right = center 60% visible */
+        /* To make 60% fill 100% width, image must be 166.66% wide */
         .hero-image {
             clip-path: inset(0 20% 0 20%);
+            width: 166.66%;
+            max-width: none;
         }
     }
 
