@@ -2197,8 +2197,8 @@
         }
 
         .intro-tagline {
-            font-size: 2.25rem; /* 50% increase from 1.5rem (24px → 36px) */
-            margin-bottom: -20px; /* Reduced negative margin for more breathing room */
+            font-size: 2.5rem; /* Increased size for impact */
+            margin-bottom: -10px;
         }
 
         .group-text {
@@ -2208,7 +2208,7 @@
         }
 
         .hero-section {
-            margin-top: -20px; /* Reduced negative margin for more space above */
+            margin-top: 20px; /* Added gap between top elements and hero */
         }
 
         .intro-label {
@@ -2250,9 +2250,9 @@
             font-size: 10px;
         }
 
-        /* Aggressive hero image crop: 25% left + 25% right = center 50% visible */
+        /* Relaxed hero image crop: 20% left + 20% right = center 60% visible */
         .hero-image {
-            clip-path: inset(0 25% 0 25%);
+            clip-path: inset(0 20% 0 20%);
         }
     }
 
