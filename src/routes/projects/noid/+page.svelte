@@ -2183,7 +2183,8 @@
     }
 
     /* Extra small devices */
-    @media (max-width: 480px) {
+    /* Extra small devices and narrow windows */
+    @media (max-width: 550px) {
         .page-header {
             padding: 10px 12px;
         }
