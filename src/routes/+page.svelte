@@ -6,7 +6,7 @@
     import { fontState } from "./+layout.svelte";
     import CornerButton from "$lib/components/CornerButton.svelte";
     import { eclipseState } from "$lib/state.svelte.js";
-
+    import HomeSkeleton from "$lib/components/loaders/HomeSkeleton.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
 
     let isImageLoaded = $state(false);
@@ -287,6 +287,13 @@
             out:fade={{ duration: 500 }}
         >
             <BackLinkLoader />
+        </div>
+    {/if}
+
+    <!-- Skeleton while loading -->
+    {#if !isImageLoaded}
+        <div transition:fade={{ duration: 300 }}>
+            <HomeSkeleton />
         </div>
     {/if}
 

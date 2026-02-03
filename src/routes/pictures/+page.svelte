@@ -8,11 +8,25 @@
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
+    import GallerySkeleton from "$lib/components/loaders/GallerySkeleton.svelte";
     import SphereLayout from "./SphereLayout.svelte";
     import { ImageCycler } from "./imageCycler.svelte.js";
+    import SettingsPanel from "$lib/components/SettingsPanel.svelte";
+    import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let mounted = $state(false);
     let pageLoading = $state(true); // New page loading state
+
+    // Mobile detection
+    let isMobile = $derived(mobilePerformance.isMobile);
+    let hasTouch = $derived(mobilePerformance.hasTouch);
+    let screenSize = $derived(mobilePerformance.screenSize);
+
+    // Touch/swipe state for lightbox navigation
+    let touchStartX = $state(0);
+    let touchStartY = $state(0);
+    let touchDeltaX = $state(0);
+    let isSwiping = $state(false);
 
     // Scroll state for sticky header (from Projects page)
     let scrollY = $state(0);
@@ -340,6 +354,105 @@
             hoverTimeout = null;
         }
     }
+
+    // Touch handlers for lightbox swipe navigation
+    function handleLightboxTouchStart(e) {
+        if (!lightboxPhoto) return;
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchDeltaX = 0;
+        isSwiping = false;
+    }
+
+    function handleLightboxTouchMove(e) {
+        if (!lightboxPhoto || !touchStartX) return;
+        const touch = e.touches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        
+        // Only trigger horizontal swipe if movement is primarily horizontal
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
+            isSwiping = true;
+            touchDeltaX = deltaX;
+            e.preventDefault(); // Prevent scroll
+        }
+    }
+
+    function handleLightboxTouchEnd(e) {
+        if (!lightboxPhoto || !isSwiping) {
+            touchStartX = 0;
+            touchStartY = 0;
+            touchDeltaX = 0;
+            isSwiping = false;
+            return;
+        }
+
+        const threshold = 50; // Minimum swipe distance
+        
+        if (touchDeltaX > threshold) {
+            // Swipe right - previous image
+            navigateLightbox(-1);
+        } else if (touchDeltaX < -threshold) {
+            // Swipe left - next image
+            navigateLightbox(1);
+        }
+        
+        touchStartX = 0;
+        touchStartY = 0;
+        touchDeltaX = 0;
+        isSwiping = false;
+    }
+
+    // Navigate between images in lightbox
+    function navigateLightbox(direction) {
+        const currentImages = cycler.currentImages;
+        if (!currentImages || currentImages.length === 0) return;
+
+        // Move the cycler
+        if (direction > 0) {
+            cycler.next();
+        } else {
+            cycler.prev();
+        }
+
+        // Update lightbox to show the center image (index 1 in the 5-image array)
+        const newImages = cycler.currentImages;
+        const centerIndex = Math.min(1, newImages.length - 1);
+        const newPhoto = newImages[centerIndex];
+        
+        if (newPhoto) {
+            lightboxLoading = true;
+            lightboxPhoto = newPhoto;
+            lightboxIndex = centerIndex;
+            
+            // Preload new image
+            const img = new Image();
+            img.src = newPhoto.fullSrc;
+            img.onload = () => {
+                lightboxLoading = false;
+            };
+            img.onerror = () => {
+                lightboxLoading = false;
+            };
+        }
+    }
+
+    // Keyboard navigation for lightbox
+    function handleLightboxKeydown(e) {
+        if (!lightboxPhoto) return;
+        
+        if (e.key === 'ArrowLeft') {
+            navigateLightbox(-1);
+            e.preventDefault();
+        } else if (e.key === 'ArrowRight') {
+            navigateLightbox(1);
+            e.preventDefault();
+        } else if (e.key === 'Escape') {
+            closeLightbox();
+            e.preventDefault();
+        }
+    }
 </script>
 
 <svelte:head>
@@ -419,7 +532,7 @@
         class="w-full flex-1 relative overflow-hidden z-10"
         style="view-transition-name: page-content;"
     >
-        {#if mounted}
+        {#if mounted && !pageLoading}
             <!-- Sphere Layout -->
             {#key "layout"}
                 <SphereLayout
@@ -439,6 +552,8 @@
                     }}
                 />
             {/key}
+        {:else}
+            <GallerySkeleton count={photos.length} />
         {/if}
     </div>
 </main>
@@ -448,9 +563,10 @@
     <div
         class="lightbox-overlay fixed inset-0 z-[200]"
         onclick={closeLightbox}
-        onkeydown={(e) =>
-            (e.key === "Enter" || e.key === " " || e.key === "Escape") &&
-            closeLightbox()}
+        onkeydown={handleLightboxKeydown}
+        ontouchstart={handleLightboxTouchStart}
+        ontouchmove={handleLightboxTouchMove}
+        ontouchend={handleLightboxTouchEnd}
         role="button"
         tabindex="0"
         in:fade={{ duration: 300 }}
@@ -458,11 +574,37 @@
     >
         <!-- Background is now on the overlay itself -->
 
-        <!-- Close button with gradient above -->
+        <!-- Mobile swipe indicators -->
+        {#if hasTouch && showLightboxContent}
+            <div class="swipe-hint">
+                <span class="swipe-arrow left">‹</span>
+                <span class="swipe-text">Swipe to navigate</span>
+                <span class="swipe-arrow right">›</span>
+            </div>
+        {/if}
+
+        <!-- Desktop navigation arrows -->
+        {#if !hasTouch && showLightboxContent}
+            <button
+                class="nav-arrow nav-arrow-left"
+                onclick={(e) => { e.stopPropagation(); navigateLightbox(-1); }}
+                aria-label="Previous image"
+            >
+                ‹
+            </button>
+            <button
+                class="nav-arrow nav-arrow-right"
+                onclick={(e) => { e.stopPropagation(); navigateLightbox(1); }}
+                aria-label="Next image"
+            >
+                ›
+            </button>
+        {/if}
 
         <!-- Main image with transition -->
         <div
             class="lightbox-content-wrapper flex flex-col items-center justify-center min-h-full p-4 md:p-8"
+            style="transform: translateX({isSwiping ? touchDeltaX * 0.3 : 0}px);"
         >
             <div
                 class="lightbox-content flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 max-w-[95vw] lg:max-w-7xl mx-auto"
@@ -568,6 +710,7 @@
 {/if}
 
 <StarField active={isIdle} />
+<SettingsPanel />
 
 <style>
     /* Sticky Header Styles */
@@ -690,5 +833,123 @@
         border-radius: inherit;
         transform: translateZ(0); /* Stabilize subpixels */
         backface-visibility: hidden;
+    }
+
+    /* Mobile: smaller lightbox image for better fit */
+    @media (max-width: 640px) {
+        .lightbox-image {
+            max-height: 60vh;
+            max-width: 92vw;
+        }
+    }
+
+    /* Navigation arrows for desktop */
+    .nav-arrow {
+        position: fixed;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 210;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: white;
+        font-size: 3rem;
+        width: 60px;
+        height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        backdrop-filter: blur(10px);
+        border-radius: 8px;
+    }
+
+    .nav-arrow:hover {
+        background: rgba(255, 255, 255, 0.2);
+        transform: translateY(-50%) scale(1.05);
+    }
+
+    .nav-arrow-left {
+        left: 20px;
+    }
+
+    .nav-arrow-right {
+        right: 20px;
+    }
+
+    /* Swipe hint for mobile */
+    .swipe-hint {
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 210;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 30px;
+        backdrop-filter: blur(10px);
+        animation: fadeInHint 0.5s ease 0.8s both;
+    }
+
+    .swipe-text {
+        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.6);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+    }
+
+    .swipe-arrow {
+        font-size: 1.25rem;
+        color: rgba(255, 255, 255, 0.5);
+        animation: swipeArrowPulse 2s ease-in-out infinite;
+    }
+
+    .swipe-arrow.left {
+        animation-delay: 0s;
+    }
+
+    .swipe-arrow.right {
+        animation-delay: 1s;
+    }
+
+    @keyframes fadeInHint {
+        from {
+            opacity: 0;
+            transform: translateX(-50%) translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    }
+
+    @keyframes swipeArrowPulse {
+        0%, 100% {
+            opacity: 0.5;
+            transform: translateX(0);
+        }
+        50% {
+            opacity: 1;
+            transform: translateX(-3px);
+        }
+    }
+
+    .swipe-arrow.right {
+        animation-name: swipeArrowPulseRight;
+    }
+
+    @keyframes swipeArrowPulseRight {
+        0%, 100% {
+            opacity: 0.5;
+            transform: translateX(0);
+        }
+        50% {
+            opacity: 1;
+            transform: translateX(3px);
+        }
     }
 </style>

@@ -3,6 +3,7 @@
     import { quintOut } from "svelte/easing";
     import { onMount } from "svelte";
     import BackButton from "$lib/components/BackButton.svelte";
+    import WorkSkeleton from "$lib/components/loaders/WorkSkeleton.svelte";
 
     let mounted = $state(false);
 
@@ -52,8 +53,15 @@
 </script>
 
 <main class="min-h-screen bg-black px-6 py-16">
+    <!-- Skeleton while loading -->
+    {#if !mounted}
+        <div transition:fade={{ duration: 300 }}>
+            <WorkSkeleton experienceCount={experiences.length} skillCount={skills.length} />
+        </div>
+    {/if}
+
     <!-- Header with view transition name -->
-    <header class="w-full mb-16 text-center">
+    <header class="w-full mb-16 text-center" class:opacity-0={!mounted}>
         <BackButton />
         <h1
             class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold bg-gradient-to-t from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase text-center w-fit mx-auto"

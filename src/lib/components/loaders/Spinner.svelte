@@ -1,6 +1,5 @@
 <script>
-    export let size = "w-8 h-8";
-    export let color = "text-white";
+    let { size = "w-8 h-8", color = "text-white" } = $props();
 </script>
 
 <div

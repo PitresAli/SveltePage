@@ -1,0 +1,1339 @@
+<script>
+    import { onMount, onDestroy } from "svelte";
+    import { browser } from "$app/environment";
+    import { fade, fly, scale } from "svelte/transition";
+    import { cubicOut, quintOut } from "svelte/easing";
+    import BackButton from "$lib/components/BackButton.svelte";
+
+    // ============ STATE ============
+    let mounted = $state(false);
+    let pageReady = $state(false);
+
+    // Video states
+    let videoRef = $state(null);
+    let isVideoFullscreen = $state(true);
+    let isVideoPlaying = $state(false);
+    let videoProgress = $state(0);
+    let videoDuration = $state(0);
+    let videoCurrentTime = $state(0);
+    let showControls = $state(false); // Start hidden
+    let showVideoPlayer = $state(false); // Hide entire player initially
+    let controlsTimeout = $state(null);
+    let isScrubbing = $state(false);
+    let videoEnded = $state(false);
+    let videoLoaded = $state(false);
+
+    // Lightbox states (for hero and group images)
+    let lightboxImage = $state(null);
+    let lightboxLoading = $state(false);
+
+    // Mouse activity
+    let mouseTimeout = $state(null);
+    let lastMouseMove = $state(Date.now());
+
+    // Scroll states
+    let scrollY = $state(0);
+    let scrollContainer = $state(null);
+    let showBackToTop = $state(false);
+    let activeIndices = $state({}); // Track active image index per group
+    // Track playing state for group videos (by source URL)
+    let playingVideos = $state(new Set());
+
+    // ============ DATA ============
+    const projectData = {
+        title: "NOID",
+        subtitle: "Robotic Humanoid Design",
+        year: "2024",
+        description:
+            "A fully articulated humanoid robot design featuring advanced mechanical systems and futuristic aesthetics.",
+        videoSrc: "/videos/projects/noid/FinalRender.webm",
+        videoFallback: "/videos/projects/noid/FinalRender.mp4",
+        logoSrc: "/assets/projects/noid/Logo.svg",
+        heroSrc: "/images/projects/projects/noid/hero.webp",
+        groups: [
+            {
+                title: "Concept & Vision",
+                images: [
+                    {
+                        src: "/images/projects/projects/noid/group1/Obr%C3%A1zek1.webp",
+                        desc: "Initial silhouette sketches exploring form and proportion.",
+                    },
+                    {
+                        src: "/images/projects/projects/noid/group1/Obr%C3%A1zek2.webp",
+                        desc: "Refining the head and sensor array integration.",
+                    },
+                    {
+                        src: "/images/projects/projects/noid/group1/PlakatRobotaNoid.webp",
+                        desc: "Final concept poster demonstrating the robot's stance.",
+                    },
+                ],
+            },
+            {
+                title: "Component Design",
+                images: [
+                    {
+                        src: "/images/projects/projects/noid/group2/HandPictureHD3.webp",
+                        desc: "Mechanical hand assembly with 24 degrees of freedom.",
+                    },
+                    {
+                        src: "/images/projects/projects/noid/group2/Feet31.webp",
+                        desc: "Advanced bipedal stabilization system for varied terrain.",
+                    },
+                ],
+            },
+            {
+                title: "Technical Development",
+                images: [
+                    {
+                        src: "/images/projects/projects/noid/group3/NacrtyHrudniku.webp",
+                        desc: "Internal skeletal structure and actuator placement.",
+                    },
+                    {
+                        src: "/images/projects/projects/noid/group3/VariantyHlavRobota.webp",
+                        desc: "Iterative designs for the facial interface and optical array.",
+                    },
+                    {
+                        src: "/images/projects/projects/noid/group3/Obr%C3%A1zek12.webp",
+                        desc: "Wireframe models detailing joint articulation limits.",
+                    },
+                    {
+                        src: "/images/projects/projects/noid/group3/Screenshot%202025-01-26%20160544.webp",
+                        desc: "Simulated stress tests on the load-bearing frame.",
+                    },
+                ],
+            },
+            {
+                title: "Mechanism Videos",
+                description:
+                    "Video demonstrations of the robot's mechanical systems and articulation capabilities.",
+                videos: [
+                    "/videos/projects/noid/group4/Mechanism.mp4",
+                    "/videos/projects/noid/group4/Mechanism2.mp4",
+                    "/videos/projects/noid/group4/Untitled%20video%20-%20Made%20with%20Clipchamp.mp4",
+                ],
+            },
+        ],
+    };
+
+    // ============ VIDEO CONTROLS ============
+    function handleVideoTimeUpdate() {
+        if (!videoRef || isScrubbing) return;
+        videoCurrentTime = videoRef.currentTime;
+        videoDuration = videoRef.duration || 0;
+        videoProgress =
+            videoDuration > 0 ? (videoCurrentTime / videoDuration) * 100 : 0;
+    }
+
+    function handleVideoEnded() {
+        videoEnded = true;
+        isVideoPlaying = false;
+        isVideoFullscreen = false;
+    }
+
+    function handleVideoLoaded() {
+        videoLoaded = true;
+        videoDuration = videoRef?.duration || 0;
+    }
+
+    function togglePlay() {
+        if (!videoRef) return;
+        if (isVideoPlaying) {
+            videoRef.pause();
+        } else {
+            videoRef.play();
+            videoEnded = false;
+        }
+        isVideoPlaying = !isVideoPlaying;
+    }
+
+    function handleScrubStart(e) {
+        isScrubbing = true;
+        updateScrubPosition(e);
+    }
+
+    function handleScrubMove(e) {
+        if (!isScrubbing) return;
+        updateScrubPosition(e);
+    }
+
+    function handleScrubEnd() {
+        isScrubbing = false;
+    }
+
+    function updateScrubPosition(e) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = Math.max(
+            0,
+            Math.min(1, (e.clientX - rect.left) / rect.width),
+        );
+        if (videoRef && videoDuration > 0) {
+            videoRef.currentTime = x * videoDuration;
+            videoProgress = x * 100;
+            videoCurrentTime = x * videoDuration;
+
+            // If user scrubs to end, trigger transition to pill
+            if (x >= 0.98) {
+                handleVideoEnded();
+            }
+        }
+    }
+
+    function toggleFullscreen() {
+        if (isVideoFullscreen) {
+            isVideoFullscreen = false;
+        } else {
+            isVideoFullscreen = true;
+            if (videoRef && videoEnded) {
+                videoRef.currentTime = 0;
+                videoEnded = false;
+            }
+        }
+    }
+
+    function exitFullscreen() {
+        isVideoFullscreen = false;
+    }
+
+    function formatTime(seconds) {
+        if (!seconds || isNaN(seconds)) return "0:00";
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${secs.toString().padStart(2, "0")}`;
+    }
+
+    // Show/hide controls based on mouse activity
+    function handleMouseActivity() {
+        showControls = true;
+        showVideoPlayer = true; // Show player on any mouse/scroll activity
+        lastMouseMove = Date.now();
+
+        if (controlsTimeout) clearTimeout(controlsTimeout);
+        controlsTimeout = setTimeout(() => {
+            if (isVideoPlaying && isVideoFullscreen) {
+                showControls = false;
+            }
+        }, 2500);
+    }
+
+    // ============ LIGHTBOX (Hero Image) ============
+    function openHeroLightbox() {
+        lightboxLoading = true;
+        lightboxImage = projectData.heroSrc;
+
+        const img = new Image();
+        img.src = projectData.heroSrc;
+        img.onload = () => {
+            lightboxLoading = false;
+        };
+        img.onerror = () => {
+            lightboxLoading = false;
+        };
+    }
+
+    function closeLightbox() {
+        lightboxImage = null;
+        lightboxLoading = false;
+    }
+
+    function handleLightboxKeydown(e) {
+        if (!lightboxImage) return;
+        if (e.key === "Escape") {
+            closeLightbox();
+            e.preventDefault();
+        }
+    }
+
+    // ============ IMAGE LIGHTBOX (Group Images) ============
+    function handleImageClick(imageSrc, e) {
+        lightboxImage = imageSrc;
+        lightboxLoading = true;
+
+        const img = new Image();
+        img.src = imageSrc;
+        img.onload = () => {
+            lightboxLoading = false;
+        };
+    }
+
+    // Handle group video click (play/pause toggle)
+    // Handle group video click (play/pause toggle)
+    function handleGroupVideoClick(videoSrc, e) {
+        // e.currentTarget is the container, we find the video inside
+        const video = e.currentTarget.querySelector("video");
+        if (!video) return;
+
+        if (video.paused) {
+            video.play();
+            playingVideos.add(videoSrc);
+            // Force reactivity
+            playingVideos = new Set(playingVideos);
+        } else {
+            video.pause();
+            playingVideos.delete(videoSrc);
+            playingVideos = new Set(playingVideos);
+        }
+    }
+
+    function handleGroupVideoEnded(videoSrc) {
+        playingVideos.delete(videoSrc);
+        playingVideos = new Set(playingVideos);
+    }
+
+    // ============ SCROLL ============
+    function handleScroll(e) {
+        scrollY = e.target.scrollTop;
+        const scrollHeight = e.target.scrollHeight;
+        const clientHeight = e.target.clientHeight;
+
+        // Hide fullscreen video on scroll
+        if (scrollY > 50 && isVideoFullscreen) {
+            isVideoFullscreen = false;
+        }
+
+        // Show back to top when near bottom
+        showBackToTop = scrollY > scrollHeight - clientHeight - 200;
+        handleMouseActivity();
+    }
+
+    function scrollToTop() {
+        scrollContainer?.scrollTo({
+            top: 0,
+            behavior: "smooth",
+        });
+    }
+
+    // ============ LIFECYCLE ============
+    onMount(() => {
+        mounted = true;
+
+        // Delay to show video fullscreen initially
+        setTimeout(() => {
+            pageReady = true;
+            if (videoRef) {
+                videoRef.play().catch(() => {
+                    // Autoplay blocked, user needs to click
+                    isVideoPlaying = false;
+                });
+                isVideoPlaying = true;
+            }
+        }, 100);
+
+        // Global mouse move listener for controls
+        const handleGlobalMouse = () => handleMouseActivity();
+        window.addEventListener("mousemove", handleGlobalMouse);
+        window.addEventListener("keydown", handleLightboxKeydown);
+
+        // Observer for image descriptions
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        const gIdx =
+                            entry.target.getAttribute("data-group-index");
+                        const iIdx =
+                            entry.target.getAttribute("data-image-index");
+                        if (gIdx !== null && iIdx !== null) {
+                            activeIndices[gIdx] = parseInt(iIdx, 10);
+                        }
+                    }
+                });
+            },
+            {
+                root: scrollContainer,
+                threshold: 0.6, // Change text when image is mostly visible
+                rootMargin: "-20% 0px -20% 0px", // Focus on middle of screen
+            },
+        );
+
+        document.querySelectorAll(".image-card").forEach((card) => {
+            observer.observe(card);
+        });
+
+        return () => {
+            window.removeEventListener("mousemove", handleGlobalMouse);
+            window.removeEventListener("keydown", handleLightboxKeydown);
+            if (controlsTimeout) clearTimeout(controlsTimeout);
+        };
+    });
+</script>
+
+<svelte:head>
+    <title>NOID - Robot Project</title>
+    <meta
+        name="description"
+        content="NOID - A fully articulated humanoid robot design project"
+    />
+</svelte:head>
+
+<!-- Main Page Container -->
+<div class="page-container" bind:this={scrollContainer} onscroll={handleScroll}>
+    <!-- Fullscreen Video Overlay -->
+    {#if isVideoFullscreen && pageReady}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+            class="video-fullscreen-overlay"
+            onmousemove={handleMouseActivity}
+            transition:fade={{ duration: 400 }}
+        >
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video
+                bind:this={videoRef}
+                class="fullscreen-video"
+                src={projectData.videoSrc}
+                playsinline
+                muted
+                autoplay
+                ontimeupdate={handleVideoTimeUpdate}
+                onended={handleVideoEnded}
+                onloadedmetadata={handleVideoLoaded}
+            >
+                <source src={projectData.videoSrc} type="video/webm" />
+                <source src={projectData.videoFallback} type="video/mp4" />
+            </video>
+
+            <!-- Video Controls - Pill Style -->
+            <div class="video-controls-pill" class:visible={showControls}>
+                <!-- Play/Pause -->
+                <button
+                    class="control-btn-pill"
+                    onclick={togglePlay}
+                    aria-label={isVideoPlaying ? "Pause" : "Play"}
+                >
+                    {#if isVideoPlaying}
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="4" width="4" height="16" rx="1" />
+                            <rect x="14" y="4" width="4" height="16" rx="1" />
+                        </svg>
+                    {:else}
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z" />
+                        </svg>
+                    {/if}
+                </button>
+
+                <!-- Progress Bar -->
+                <div
+                    class="progress-bar-pill"
+                    onmousedown={handleScrubStart}
+                    onmousemove={handleScrubMove}
+                    onmouseup={handleScrubEnd}
+                    onmouseleave={handleScrubEnd}
+                    role="slider"
+                    aria-valuenow={videoProgress}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    tabindex="0"
+                >
+                    <div class="progress-bg-pill"></div>
+                    <div
+                        class="progress-fill-pill"
+                        style="width: {videoProgress}%"
+                    ></div>
+                    <div
+                        class="progress-handle-pill"
+                        style="left: {videoProgress}%"
+                    ></div>
+                </div>
+
+                <!-- Time Display -->
+                <span class="time-display-pill">
+                    {formatTime(videoCurrentTime)}
+                </span>
+
+                <!-- Exit Fullscreen (combined skip) -->
+                <button
+                    class="control-btn-pill"
+                    onclick={exitFullscreen}
+                    aria-label="Exit Fullscreen"
+                >
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path
+                            d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"
+                        />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    {/if}
+
+    <!-- Header Section - Only Back Button scrolls with page -->
+    <header class="page-header">
+        <div class="header-content">
+            <div class="back-btn-wrapper">
+                <BackButton href="/projects" />
+            </div>
+            <img
+                src={projectData.logoSrc}
+                alt="NOID Logo"
+                class="project-logo"
+            />
+        </div>
+    </header>
+
+    <!-- Video Pill (Minimized State) - Fixed at top -->
+    {#if !isVideoFullscreen && videoLoaded}
+        <div
+            class="video-pill-container"
+            transition:scale={{ duration: 400, easing: cubicOut }}
+        >
+            <button
+                class="video-pill"
+                onclick={toggleFullscreen}
+                aria-label="Expand video to fullscreen"
+            >
+                <!-- svelte-ignore a11y_media_has_caption -->
+                <video
+                    src={projectData.videoSrc}
+                    class="pill-video"
+                    muted
+                    loop
+                    playsinline
+                    autoplay
+                >
+                    <source src={projectData.videoSrc} type="video/webm" />
+                </video>
+                <div class="pill-inner-shadow"></div>
+                <div class="pill-overlay">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        class="expand-icon"
+                    >
+                        <path
+                            d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"
+                        />
+                    </svg>
+                </div>
+            </button>
+        </div>
+    {/if}
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Hero Image Section -->
+        <section class="hero-section">
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="hero-image-wrapper" onclick={openHeroLightbox}>
+                <img
+                    src={projectData.heroSrc}
+                    alt="NOID Hero"
+                    class="hero-image"
+                />
+                <div class="hero-text">
+                    <h1>NOID</h1>
+                    <p>Placement text</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Image Groups -->
+        {#each projectData.groups as group, groupIndex}
+            <section class="image-group">
+                <div class="group-content">
+                    <div class="group-media" class:videos={group.videos}>
+                        {#if group.images}
+                            {#each group.images as image, imgIndex}
+                                <div
+                                    class="image-card"
+                                    data-group-index={groupIndex}
+                                    data-image-index={imgIndex}
+                                    onclick={(e) =>
+                                        handleImageClick(image.src, e)}
+                                    role="button"
+                                    tabindex="0"
+                                >
+                                    <img
+                                        src={image.src}
+                                        alt="{group.title} - Image {imgIndex +
+                                            1}"
+                                        class="card-image"
+                                    />
+                                </div>
+                            {/each}
+                        {:else if group.videos}
+                            {#each group.videos as videoSrc, vidIndex}
+                                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                                <div
+                                    class="video-card"
+                                    onclick={(e) =>
+                                        handleGroupVideoClick(videoSrc, e)}
+                                >
+                                    <!-- svelte-ignore a11y_media_has_caption -->
+                                    <video
+                                        src={videoSrc}
+                                        class="card-video"
+                                        playsinline
+                                        preload="metadata"
+                                    >
+                                        <source
+                                            src={videoSrc}
+                                            type="video/mp4"
+                                        />
+                                    </video>
+                                    <div
+                                        class="video-click-overlay"
+                                        class:playing={playingVideos.has(
+                                            videoSrc,
+                                        )}
+                                    >
+                                        {#if playingVideos.has(videoSrc)}
+                                            <div class="group-pause-icon">
+                                                <svg
+                                                    viewBox="0 0 24 24"
+                                                    fill="currentColor"
+                                                >
+                                                    <rect
+                                                        x="6"
+                                                        y="4"
+                                                        width="4"
+                                                        height="16"
+                                                        rx="1"
+                                                    />
+                                                    <rect
+                                                        x="14"
+                                                        y="4"
+                                                        width="4"
+                                                        height="16"
+                                                        rx="1"
+                                                    />
+                                                </svg>
+                                            </div>
+                                        {:else}
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="currentColor"
+                                                class="play-pause-icon"
+                                            >
+                                                <path d="M8 5v14l11-7z" />
+                                            </svg>
+                                        {/if}
+                                    </div>
+                                </div>
+                            {/each}
+                        {/if}
+                    </div>
+                    <div class="group-text">
+                        <h2>{group.title}</h2>
+                        <p>
+                            {group.images
+                                ? group.images[activeIndices[groupIndex] || 0]
+                                      .desc
+                                : group.description}
+                        </p>
+                    </div>
+                </div>
+            </section>
+        {/each}
+
+        <!-- Back to Top Button - Centered, inline at bottom -->
+        <button
+            class="back-to-top"
+            onclick={scrollToTop}
+            aria-label="Back to top"
+        >
+            <svg
+                viewBox="0 0 100 30"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <polyline points="10,25 50,5 90,25" />
+            </svg>
+        </button>
+    </main>
+
+    <!-- Hero Lightbox -->
+    {#if lightboxImage}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+            class="lightbox-overlay"
+            onclick={closeLightbox}
+            transition:fade={{ duration: 300 }}
+        >
+            <div class="lightbox-content" onclick={(e) => e.stopPropagation()}>
+                {#if lightboxLoading}
+                    <div class="lightbox-loading">Loading...</div>
+                {/if}
+                <img
+                    src={lightboxImage}
+                    alt="NOID Hero - Full View"
+                    class="lightbox-image"
+                    class:loaded={!lightboxLoading}
+                />
+            </div>
+            <button
+                class="lightbox-close"
+                onclick={closeLightbox}
+                aria-label="Close"
+            >
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                    />
+                </svg>
+            </button>
+        </div>
+    {/if}
+
+    <!-- Zoom Overlay (for group images) -->
+
+    <!-- Bottom Gradient -->
+    <div class="bottom-gradient"></div>
+</div>
+
+<style>
+    /* ============ BASE STYLES ============ */
+    .page-container {
+        position: fixed;
+        inset: 0;
+        background: #ffffff;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overflow-x: hidden;
+        /* Global smooth scroll handling */
+    }
+
+    :global(html) {
+        scroll-behavior: smooth;
+    }
+
+    /* ============ FULLSCREEN VIDEO ============ */
+    .video-fullscreen-overlay {
+        position: fixed;
+        inset: 0;
+        background: #000;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fullscreen-video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        background: #000;
+    }
+
+    /* Video Controls - Pill Style */
+    .video-controls-pill {
+        position: absolute;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 16px;
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 50px;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        pointer-events: none;
+    }
+
+    .video-controls-pill.visible {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .control-btn-pill {
+        width: 48px;
+        height: 48px;
+        background: transparent;
+        border: none;
+        color: #111;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        transition: background 0.2s;
+    }
+
+    .control-btn-pill:hover {
+        background: rgba(0, 0, 0, 0.08);
+    }
+
+    .control-btn-pill svg {
+        width: 28px;
+        height: 28px;
+    }
+
+    .progress-bar-pill {
+        width: 200px;
+        height: 20px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        position: relative;
+    }
+
+    .progress-bg-pill {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: rgba(0, 0, 0, 0.15);
+        border-radius: 2px;
+    }
+
+    .progress-fill-pill {
+        position: absolute;
+        left: 0;
+        height: 4px;
+        background: #111;
+        border-radius: 2px;
+        transition: width 0.1s linear;
+    }
+
+    .progress-handle-pill {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        background: #111;
+        border-radius: 50%;
+        transform: translateX(-50%);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .time-display-pill {
+        color: #333;
+        font-size: 12px;
+        font-family: "Inter", system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+        min-width: 40px;
+    }
+
+    /* ============ HEADER ============ */
+    .page-header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(20px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+        padding: 20px 32px;
+    }
+
+    .page-header::after {
+        content: "";
+        position: absolute;
+        bottom: -60px;
+        left: 0;
+        right: 0;
+        height: 60px;
+        background: linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(255, 255, 255, 0) 100%
+        );
+        pointer-events: none;
+    }
+
+    .header-content {
+        max-width: 1400px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 48px;
+    }
+
+    .back-btn-wrapper {
+        filter: brightness(0) contrast(6.5);
+    }
+
+    .project-logo {
+        height: 53px;
+        width: auto;
+        filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.1));
+    }
+
+    /* ============ VIDEO PILL ============ */
+    .video-pill-container {
+        position: absolute;
+        top: 135px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 90;
+    }
+
+    .video-pill {
+        width: 165px;
+        height: 80px;
+        border-radius: 40px;
+        overflow: hidden;
+        background: #000;
+        border: none;
+        cursor: pointer;
+        position: relative;
+        box-shadow:
+            0 8px 32px rgba(0, 0, 0, 0.25),
+            0 0 40px 10px rgba(255, 255, 255, 0.3);
+        transition:
+            transform 0.3s ease,
+            box-shadow 0.3s ease;
+    }
+
+    .video-pill::before {
+        content: "";
+        position: absolute;
+        inset: -20px;
+        background: radial-gradient(
+            ellipse at center,
+            transparent 40%,
+            white 70%
+        );
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    .video-pill:hover {
+        transform: scale(1.05);
+        box-shadow:
+            0 12px 40px rgba(0, 0, 0, 0.3),
+            0 0 50px 15px rgba(255, 255, 255, 0.4);
+    }
+
+    .pill-video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .pill-inner-shadow {
+        position: absolute;
+        inset: 0;
+        box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.25);
+        border-radius: 40px;
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .pill-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.2s;
+        z-index: 3;
+    }
+
+    .video-pill:hover .pill-overlay {
+        opacity: 1;
+    }
+
+    .expand-icon {
+        width: 28px;
+        height: 28px;
+        color: #fff;
+    }
+
+    /* ============ MAIN CONTENT ============ */
+    .main-content {
+        padding-top: 120px;
+        padding-bottom: 100px;
+    }
+
+    /* ============ HERO SECTION ============ */
+    .hero-section {
+        width: 100%;
+        margin-bottom: 100px;
+    }
+
+    .hero-image-wrapper {
+        position: relative;
+        width: 100%;
+        cursor: pointer;
+        overflow: hidden;
+    }
+
+    .hero-image {
+        width: 100%;
+        height: auto;
+        display: block;
+        transition: transform 0.5s ease;
+    }
+
+    .hero-image-wrapper:hover .hero-image {
+        transform: none;
+    }
+
+    .hero-text {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        top: calc(40% - 800px);
+        left: calc(48px + 60px);
+        text-align: left;
+        pointer-events: none;
+    }
+
+    .hero-text h1 {
+        font-family: "Italiana", serif;
+        font-size: 5.25rem;
+        font-weight: 700;
+        color: #111;
+        margin: 0;
+        letter-spacing: -0.02em;
+        text-shadow: 0 2px 20px rgba(255, 255, 255, 0.8);
+    }
+
+    .hero-text p {
+        font-size: 1.8rem;
+        color: #444;
+        margin: 12px 0 0;
+        font-weight: 400;
+        text-shadow: 0 2px 10px rgba(255, 255, 255, 0.9);
+    }
+
+    /* ============ IMAGE GROUPS ============ */
+    .image-group {
+        max-width: 1400px;
+        margin: 0 auto 150px;
+        padding: 0 32px;
+    }
+
+    .group-content {
+        display: flex;
+        gap: 80px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .group-media {
+        flex: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        margin-bottom: 80px;
+    }
+
+    .group-media.videos {
+        flex-direction: column;
+    }
+
+    .group-text {
+        flex: 0 0 280px;
+        position: sticky;
+        top: 120px;
+        padding-top: 20px;
+    }
+
+    .group-text h2 {
+        font-family: "Italiana", serif;
+        font-size: 2.5rem;
+        font-weight: 600;
+        color: #111;
+        margin: 0 0 16px;
+    }
+
+    .group-text p {
+        font-size: 1.4rem;
+        color: #555;
+        margin: 0;
+        line-height: 1.7;
+    }
+
+    .image-card {
+        position: relative;
+        border-radius: 44px; /* More 'Apple-style' squircle look */
+        overflow: hidden;
+        cursor: zoom-in;
+        background: #f5f5f5;
+        transition:
+            transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+            box-shadow 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+        flex: 0 0 auto;
+        max-width: 100%;
+        flex: 0 0 auto;
+        max-width: 100%;
+        border: 1.5px solid rgba(215, 210, 212, 0.35);
+    }
+
+    .image-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 20px;
+        box-shadow: inset 0 0 30px rgba(255, 255, 255, 0.6);
+        pointer-events: none;
+    }
+
+    .image-card:hover {
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Unused .image-card.zoomed removed */
+
+    .card-image {
+        width: 100%;
+        height: auto;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.15s ease-out;
+    }
+
+    .video-card {
+        position: relative;
+        border-radius: 40px;
+        overflow: hidden;
+        background: #000;
+        width: 100%;
+        max-width: 800px;
+        border: 1.5px solid rgba(215, 210, 212, 0.35);
+    }
+
+    .card-video {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    .video-click-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.3);
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        cursor: pointer;
+    }
+
+    .video-card:hover .video-click-overlay {
+        opacity: 1;
+    }
+
+    /* Keep overlay visible when paused is unlikely, but when playing we hide it unless hovered */
+    .video-click-overlay.playing {
+        opacity: 0;
+    }
+    .video-card:hover .video-click-overlay.playing {
+        opacity: 1;
+    }
+
+    .play-pause-icon {
+        width: 84px;
+        height: 84px;
+        color: white;
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(8px);
+        padding: 16px;
+        border-radius: 32px;
+        filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.2));
+    }
+
+    .group-pause-icon {
+        width: 84px;
+        height: 84px;
+        color: white;
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(8px);
+        padding: 20px;
+        border-radius: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.2));
+    }
+
+    /* ============ LIGHTBOX ============ */
+    .lightbox-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.95);
+        backdrop-filter: blur(20px);
+        z-index: 2000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .lightbox-content {
+        position: relative;
+        max-width: 95vw;
+        max-height: 95vh;
+        cursor: default;
+    }
+
+    .lightbox-image {
+        max-width: 95vw;
+        max-height: 95vh;
+        width: auto;
+        height: auto;
+        display: block;
+        border-radius: 8px;
+        opacity: 0;
+        transition: opacity 0.3s;
+    }
+
+    .lightbox-image.loaded {
+        opacity: 1;
+    }
+
+    .lightbox-loading {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        color: white;
+        font-size: 14px;
+    }
+
+    .lightbox-close {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        width: 48px;
+        height: 48px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 50%;
+        color: white;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+
+    .lightbox-close:hover {
+        background: rgba(255, 255, 255, 0.2);
+    }
+
+    .lightbox-close svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    /* ============ ZOOM OVERLAY ============ */
+
+    /* ============ BACK TO TOP ============ */
+    .back-to-top {
+        position: static;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 98%;
+        max-width: none;
+        margin: 20px auto 10px;
+        padding: 8px 0;
+        background: transparent;
+        color: #bbb;
+        border: none;
+        cursor: pointer;
+        transform: scale(1);
+        transition:
+            color 0.3s ease,
+            transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .back-to-top:hover {
+        color: #888;
+        transform: scale(
+            1.02
+        ); /* Slight scale UP as requested by "scales back down is wrong" */
+    }
+
+    .back-to-top svg {
+        width: 100%;
+        max-width: 600px;
+        height: 24px;
+    }
+
+    /* ============ BOTTOM GRADIENT REMOVED ============ */
+    .bottom-gradient {
+        display: none;
+    }
+
+    /* ============ RESPONSIVE ============ */
+    @media (max-width: 1024px) {
+        .group-content {
+            flex-direction: column;
+        }
+
+        .group-text {
+            flex: none;
+            position: static;
+            order: -1;
+            margin-bottom: 32px;
+        }
+
+        .group-media {
+            transform: scale(1);
+            margin-bottom: 0;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .header-content {
+            gap: 24px;
+            padding: 16px;
+        }
+
+        .project-logo {
+            height: 40px;
+        }
+
+        .hero-text {
+            top: 30%;
+            right: 24px;
+        }
+
+        .hero-text h1 {
+            font-size: 2rem;
+        }
+
+        .hero-text p {
+            font-size: 1rem;
+        }
+
+        .video-pill {
+            width: 142px;
+            height: 80px;
+        }
+
+        .image-group {
+            padding: 0 16px;
+            margin-bottom: 60px;
+        }
+
+        .group-text h2 {
+            font-size: 1.5rem;
+        }
+
+        .group-text p {
+            font-size: 1rem;
+        }
+
+        .back-to-top {
+            bottom: 24px;
+            right: 24px;
+            width: 50px;
+            height: 40px;
+        }
+
+        .video-controls-pill {
+            padding: 6px 12px;
+            gap: 8px;
+        }
+
+        .progress-bar-pill {
+            width: 120px;
+        }
+    }
+</style>
