@@ -446,20 +446,28 @@
                                 hoverBoost={glassSettings.values.hoverBoost}
                                 innerRadius={glassSettings.values.innerRadius}
                                 outerRadius={glassSettings.values.outerRadius}
-                                baseDispersion={glassSettings.values
-                                    .baseDispersion}
-                                hoverDispersion={glassSettings.values
-                                    .hoverDispersion}
-                                refractionIOR_R={glassSettings.values
-                                    .refractionIOR_R}
-                                refractionIOR_G={glassSettings.values
-                                    .refractionIOR_G}
-                                refractionIOR_B={glassSettings.values
-                                    .refractionIOR_B}
-                                shineStrength={glassSettings.values
-                                    .shineStrength}
-                                lightingIntensity={glassSettings.values
-                                    .lightingIntensity}
+                                baseDispersion={glassSettings.values.baseDispersion}
+                                hoverDispersion={glassSettings.values.hoverDispersion}
+                                refractionIOR_R={glassSettings.values.refractionIOR_R}
+                                refractionIOR_G={glassSettings.values.refractionIOR_G}
+                                refractionIOR_B={glassSettings.values.refractionIOR_B}
+                                shineStrength={glassSettings.values.shineStrength}
+                                lightingIntensity={glassSettings.values.lightingIntensity}
+                                refThickness={glassSettings.values.refThickness}
+                                refFactor={glassSettings.values.refFactor}
+                                dispersionR={glassSettings.values.dispersionR}
+                                dispersionG={glassSettings.values.dispersionG}
+                                dispersionB={glassSettings.values.dispersionB}
+                                blurRadius={glassSettings.values.blurRadius}
+                                fresnelRange={glassSettings.values.fresnelRange}
+                                fresnelHardness={glassSettings.values.fresnelHardness}
+                                fresnelFactor={glassSettings.values.fresnelFactor}
+                                glareAngle={glassSettings.values.glareAngle}
+                                glareFactor={glassSettings.values.glareFactor}
+                                glareConvergence={glassSettings.values.glareConvergence}
+                                glareRange={glassSettings.values.glareRange}
+                                glareHardness={glassSettings.values.glareHardness}
+                                tintColor={[glassSettings.values.tintR, glassSettings.values.tintG, glassSettings.values.tintB, glassSettings.values.tintA]}
                             />
                         </div>
 

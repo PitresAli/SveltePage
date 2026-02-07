@@ -55,7 +55,33 @@
         lastLayoutKey = layoutKey;
 
         const minDim = Math.min(w, h);
-        const baseRadius = minDim * 0.223;
+
+        // Determine constraint factors based on device/width
+        const isMobileLayout = mobilePerformance.isMobile || w < 768;
+
+        // Target ideal base radius (increased by ~40% for mobile as requested)
+        // Mobile: 0.27 -> ~0.38
+        // Desktop: 0.22 (unchanged)
+        const idealRadiusMult = isMobileLayout ? 0.38 : 0.22;
+        let baseRadius = minDim * idealRadiusMult;
+
+        // Dynamic Sizing: Prevent overcrowding
+        // Calculate max radius if we want spheres to cover at most 60% of screen area
+        const totalArea = w * h;
+        const maxCoverage = 0.6; // 60% coverage max
+        const count = displayImages.length;
+        if (count > 0) {
+            const maxDensityRadius = Math.sqrt(
+                (totalArea * maxCoverage) / (count * Math.PI),
+            );
+            // If ideal radius would cause overcrowding, shrink it
+            if (baseRadius > maxDensityRadius) {
+                baseRadius = maxDensityRadius;
+            }
+        }
+
+        // Shared Overlap Setting: 10% allowed overlap for tighter packing
+        const overlapAllowed = 0.1;
 
         const spheres = [];
         const totalImages = displayImages.length;
@@ -78,6 +104,17 @@
             });
         }
 
+        // Mobile: looser boundaries (especially vertical), stricter collision
+        // Desktop: strict boundaries, allow some artistic overlap
+        const paddingX = isMobileLayout ? 0.6 : 1.0;
+        const paddingY = isMobileLayout ? 0.2 : 1.0; // Allow filling top/bottom on mobile
+        const clampFactor = isMobileLayout ? 0.5 : 0.9;
+
+        // Header repulsion settings
+        const headerRepelX = w / 2;
+        const headerRepelY = isMobileLayout ? 40 : 60; // Approximate header UI Y position
+        const headerRepelRadius = isMobileLayout ? 150 : 200; // Radius to keep clear
+
         // Run force-directed simulation (Reduce steps on mobile for speed)
         const steps = mobilePerformance.isMobile ? 15 : PHYSICS_STEPS;
         for (let step = 0; step < steps; step++) {
@@ -87,8 +124,23 @@
                 // Force 1: Attraction to center (Gravity)
                 const dxCenter = w / 2 - a.x;
                 const dyCenter = h / 2 - a.y;
-                a.x += dxCenter * CENTER_PULL;
-                a.y += dyCenter * CENTER_PULL;
+                a.x += dxCenter * (CENTER_PULL * 1.5);
+                a.y += dyCenter * (CENTER_PULL * 1.5);
+
+                // Force 4: Header Clearance (Repel from top center UI area)
+                const dxHeader = a.x - headerRepelX;
+                const dyHeader = a.y - headerRepelY;
+                const distHeader = Math.sqrt(
+                    dxHeader * dxHeader + dyHeader * dyHeader,
+                );
+
+                if (distHeader < headerRepelRadius && distHeader > 0) {
+                    const repelStrength =
+                        (headerRepelRadius - distHeader) / headerRepelRadius;
+                    const force = repelStrength * 0.8; // Strong repulsion
+                    a.x += (dxHeader / distHeader) * force * a.radius * 0.1;
+                    a.y += (dyHeader / distHeader) * force * a.radius * 0.1;
+                }
 
                 // Force 2: Repulsion from other spheres (Collision)
                 for (let j = 0; j < spheres.length; j++) {
@@ -100,7 +152,7 @@
                     const dist = Math.sqrt(dx * dx + dy * dy);
 
                     const minDist =
-                        (a.radius + b.radius) * (1 - OVERLAP_ALLOWED);
+                        (a.radius + b.radius) * (1 - overlapAllowed);
 
                     if (dist < minDist && dist > 0) {
                         const overlap = minDist - dist;
@@ -113,19 +165,46 @@
                     }
                 }
 
-                // Force 3: Boundary containment
-                const padding = a.radius * 0.6;
-                if (a.x < padding) a.x += (padding - a.x) * 0.1;
-                if (a.x > w - padding) a.x -= (a.x - (w - padding)) * 0.1;
-                if (a.y < padding) a.y += (padding - a.y) * 0.1;
-                if (a.y > h - padding) a.y -= (a.y - (h - padding)) * 0.1;
+                // Force 3: Boundary containment (Dynamic based on layout)
+                const pX = a.radius * paddingX;
+                const pY = a.radius * paddingY;
+
+                if (a.x < pX) a.x += (pX - a.x) * 0.1;
+                if (a.x > w - pX) a.x -= (a.x - (w - pX)) * 0.1;
+                if (a.y < pY) a.y += (pY - a.y) * 0.1;
+                if (a.y > h - pY) a.y -= (a.y - (h - pY)) * 0.1;
             }
         }
 
+        // Post-Simulation: Global Centering (Drift entire cluster to center)
+        let avgX = 0;
+        let avgY = 0;
+        spheres.forEach((s) => {
+            avgX += s.x;
+            avgY += s.y;
+        });
+        avgX /= spheres.length;
+        avgY /= spheres.length;
+
+        const driftX = w / 2 - avgX;
+        const driftY = h / 2 - avgY;
+
+        spheres.forEach((s) => {
+            s.x += driftX;
+            s.y += driftY;
+        });
+
         // Final pass: ensure strict bounds
         spheres.forEach((s) => {
-            s.x = Math.max(s.radius * 0.2, Math.min(w - s.radius * 0.2, s.x));
-            s.y = Math.max(s.radius * 0.2, Math.min(h - s.radius * 0.2, s.y));
+            const minX = s.radius * clampFactor;
+            const maxX = w - s.radius * clampFactor;
+            // Mobile vertical clamp is very loose (0.2) to match padding
+            const clampY = isMobileLayout ? 0.2 : clampFactor;
+            const minY = s.radius * clampY;
+            const maxY = h - s.radius * clampY;
+
+            s.x = Math.max(minX, Math.min(maxX, s.x));
+            s.y = Math.max(minY, Math.min(maxY, s.y));
         });
 
         sphereData = spheres;
@@ -225,10 +304,6 @@
     ontouchend={handleTouchEnd}
     role="presentation"
 >
-    <div class="mobile-hint">
-        <span class="hint-text">Swipe to browse • Tap to view</span>
-    </div>
-
     {#each sphereData as sphere, i}
         <div
             class="sphere-item"
@@ -268,6 +343,26 @@
                     refractionIOR_B={glassSettings.values.refractionIOR_B}
                     shineStrength={glassSettings.values.shineStrength}
                     lightingIntensity={glassSettings.values.lightingIntensity}
+                    refThickness={glassSettings.values.refThickness}
+                    refFactor={glassSettings.values.refFactor}
+                    dispersionR={glassSettings.values.dispersionR}
+                    dispersionG={glassSettings.values.dispersionG}
+                    dispersionB={glassSettings.values.dispersionB}
+                    blurRadius={glassSettings.values.blurRadius}
+                    fresnelRange={glassSettings.values.fresnelRange}
+                    fresnelHardness={glassSettings.values.fresnelHardness}
+                    fresnelFactor={glassSettings.values.fresnelFactor}
+                    glareAngle={glassSettings.values.glareAngle}
+                    glareFactor={glassSettings.values.glareFactor}
+                    glareConvergence={glassSettings.values.glareConvergence}
+                    glareRange={glassSettings.values.glareRange}
+                    glareHardness={glassSettings.values.glareHardness}
+                    tintColor={[
+                        glassSettings.values.tintR,
+                        glassSettings.values.tintG,
+                        glassSettings.values.tintB,
+                        glassSettings.values.tintA,
+                    ]}
                 />
             </div>
 
@@ -275,14 +370,14 @@
                 class="edge-highlight"
                 class:is-hovered={previewIndex === sphere.index}
             ></div>
-
-            {#if previewIndex === sphere.index}
-                <div class="preview-indicator">
-                    <span>Tap to view</span>
-                </div>
-            {/if}
         </div>
     {/each}
+
+    {#if previewIndex !== -1}
+        <div class="preview-indicator">
+            <span>Tap to view</span>
+        </div>
+    {/if}
 </div>
 
 <style>
@@ -292,34 +387,6 @@
         position: relative;
         overflow: hidden;
         touch-action: pan-y;
-    }
-
-    .mobile-hint {
-        position: absolute;
-        bottom: 12px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 9999;
-        pointer-events: none;
-        animation: hintFadeOut 4s ease forwards;
-    }
-
-    .hint-text {
-        font-size: 0.7rem;
-        color: rgba(255, 255, 255, 0.45);
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        white-space: nowrap;
-    }
-
-    @keyframes hintFadeOut {
-        0%,
-        60% {
-            opacity: 1;
-        }
-        100% {
-            opacity: 0;
-        }
     }
 
     .sphere-item {
@@ -387,36 +454,23 @@
     }
 
     .preview-indicator {
-        position: absolute;
-        bottom: -24px;
+        position: fixed;
+        bottom: 30px;
         left: 50%;
         transform: translateX(-50%);
-        z-index: 110;
+        z-index: 30000;
         pointer-events: none;
-        animation: previewPulse 1.5s ease-in-out infinite;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(2px);
+        padding: 8px 16px;
+        border-radius: 20px;
     }
 
     .preview-indicator span {
-        font-size: 0.6rem;
-        color: rgba(255, 255, 255, 0.7);
+        font-size: 1rem;
+        color: rgba(255, 255, 255, 1);
         text-transform: uppercase;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.15em;
         white-space: nowrap;
-        background: rgba(0, 0, 0, 0.6);
-        padding: 2px 8px;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-    }
-
-    @keyframes previewPulse {
-        0%,
-        100% {
-            opacity: 0.7;
-            transform: translateX(-50%) scale(1);
-        }
-        50% {
-            opacity: 1;
-            transform: translateX(-50%) scale(1.05);
-        }
     }
 </style>

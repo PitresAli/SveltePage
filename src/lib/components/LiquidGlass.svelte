@@ -1,6 +1,9 @@
 <script>
     import { onMount, onDestroy } from "svelte";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
+    import { MultiPassRenderer } from "$lib/webgl/MultiPassRenderer.js";
+    import { computeGaussianKernel } from "$lib/webgl/gaussianKernel.js";
+    import { vertexShader, blurVShader, blurHShader, mainFragmentShader } from "$lib/webgl/shaders.js";
 
     let {
         imageSrc = "",
@@ -10,32 +13,63 @@
         // Glass shape control
         maskRadius = 0.5,
         maskRadiusPxOffset = 0,
+        // Legacy props (still accepted for backward compat, mapped internally)
         innerRadius = 0.15,
         outerRadius = null,
-        // Effect tuning (defaults from liquid-glass-prism.md)
-        baseStrength = 0.7,
-        hoverBoost = 0.35,
-        baseDispersion = 2.1,
-        hoverDispersion = 4.2,
-        refractionIOR_R = 1.105,
-        refractionIOR_G = 1.126,
-        refractionIOR_B = 1.154,
+        // Refraction (Snell's law)
+        refThickness = 60.0,
+        refFactor = 1.4,
+        // Chromatic dispersion per-channel offsets
+        dispersionR = -0.02,
+        dispersionG = 0.0,
+        dispersionB = 0.02,
+        // Blur dispersion
+        baseDispersion = 2.7,
+        hoverDispersion = 0.0,
+        blurRadius = 20,
+        // Legacy IOR props (accepted but mapped to dispersion offsets)
+        refractionIOR_R = null,
+        refractionIOR_G = null,
+        refractionIOR_B = null,
+        // Legacy strength props (mapped to refThickness/refFactor)
+        baseStrength = null,
+        hoverBoost = null,
+        // Fresnel reflection
+        fresnelRange = 30.0,
+        fresnelHardness = 0.2,
+        fresnelFactor = 0.5,
+        // Glare
+        glareAngle = 0.0,
+        glareFactor = 0.3,
+        glareConvergence = 0.5,
+        glareRange = 40.0,
+        glareHardness = 0.15,
+        // Shine & lighting (kept for compatibility)
         shineStrength = 0.28,
         lightingIntensity = 0.42,
+        // Tint (RGBA, A controls opacity)
+        tintColor = [1, 1, 1, 0],
         // Performance: 'high' | 'medium' | 'low' | 'auto'
         quality = 'auto',
     } = $props();
 
-    let resolvedOuterRadius = $derived(outerRadius ?? maskRadius);
+    // Map legacy IOR props to dispersion offsets if provided
+    const effectiveDispR = $derived(dispersionR);
+    const effectiveDispG = $derived(dispersionG);
+    const effectiveDispB = $derived(dispersionB);
+
+    // Map legacy baseStrength/hoverBoost to refThickness if provided
+    const effectiveRefThickness = $derived(refThickness);
+    const effectiveRefFactor = $derived(refFactor);
 
     let container;
     let canvas;
+    /** @type {MultiPassRenderer|null} */
+    let renderer = null;
     let gl;
-    let program;
     let texture;
     let textureOld;
     let animationId;
-    let uniforms = {};
     let startTime;
     let img;
     let textureSize = { width: 1, height: 1 };
@@ -50,9 +84,9 @@
     let hasOldTexture = false;
     let canvasOpacity = $state(1);
     let isVisible = true;
-
-    // Use centralized mobile performance detection
-    const isMobile = mobilePerformance.isMobile;
+    let blurWeights = null;
+    let lastCanvasSize = 0;
+    let isAnimating = false;
 
     // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
@@ -60,293 +94,50 @@
         return quality;
     });
 
-    // Quality presets for shader (reduced sampling for mobile)
-    const qualityPresets = {
-        high: { blurSamples: 8, angleStep: 0.7854, radSteps: 2, chromatic: true },
-        medium: { blurSamples: 4, angleStep: 1.5708, radSteps: 1, chromatic: true },
-        low: { blurSamples: 2, angleStep: 3.14159, radSteps: 1, chromatic: false },
-    };
+    // Blur radius scales with quality
+    const effectiveBlurRadius = $derived.by(() => {
+        if (resolvedQuality === 'low') return Math.min(blurRadius, 8);
+        if (resolvedQuality === 'medium') return Math.min(blurRadius, 16);
+        return blurRadius;
+    });
 
-    const vertexShaderSource = `
-        attribute vec2 position;
-        void main() {
-            gl_Position = vec4(position, 0.0, 1.0);
-        }
-    `;
-
-    const fragmentShaderSource = `
-        precision mediump float;
-        
-        uniform vec3 iResolution;
-        uniform float iTime;
-        uniform vec4 iMouse;
-        uniform sampler2D iChannel0;
-        uniform sampler2D iChannel1;
-        uniform float iHovered;
-        uniform float iHighlight;
-        
-        // Dynamic Uniforms
-        uniform float uBaseStrength;
-        uniform float uHoverBoost;
-        uniform float uInnerRadius;
-        uniform float uOuterRadius;
-        uniform float uMaskRadius;
-        uniform float uTransition;
-        uniform float uImageMix;
-        uniform float uHasOld;
-        uniform vec2 uTextureSize;
-        uniform vec2 uTextureSizeOld;
-        uniform float uBaseDispersion;
-        uniform float uHoverDispersion;
-        uniform float uIOR_R;
-        uniform float uIOR_G;
-        uniform float uIOR_B;
-        uniform float uShineStrength;
-        uniform float uLightingIntensity;
-        uniform float uQuality;
-
-        vec2 getTexUV(vec2 uv, vec2 size) {
-            if (size.x <= 0.0 || size.y <= 0.0) return uv;
-            float texAspect = size.x / size.y;
-            vec2 tUV = uv;
-            if (texAspect > 1.0) {
-                tUV.x = (uv.x - 0.5) / texAspect + 0.5;
-            } else {
-                tUV.y = (uv.y - 0.5) * texAspect + 0.5;
-            }
-            return tUV;
-        }
-
-        void main() {
-            // Canvas is ALWAYS square (enforced by handleResize)
-            // UV in [0,1] x [0,1] square space
-            vec2 uv = vec2(gl_FragCoord.x, iResolution.y - gl_FragCoord.y) / iResolution.xy;
-            
-            // Center of the circle in square UV space
-            vec2 center = vec2(0.5, 0.5);
-            vec2 toCenter = uv - center;
-            float dist = length(toCenter);
-
-            // Early discard outside mask radius (circle clipping)
-            if (dist > uMaskRadius) {
-                discard;
-            }
-            
-            vec2 texUVNew = getTexUV(uv, uTextureSize);
-            vec2 texUVOld = getTexUV(uv, uTextureSizeOld);
-            
-            // Calculate 3D surface normal for the sphere
-            float radius = uMaskRadius;
-            float z = sqrt(max(0.0, radius*radius - dist*dist));
-            vec3 normal = normalize(vec3(toCenter, z));
-            
-            // Incident light vector (straight on)
-            vec3 incident = vec3(0.0, 0.0, -1.0);
-            
-            // Base effect strength (always visible) + hover boost
-            float effectStrength = (uBaseStrength + uHoverBoost * iHovered) * uTransition;
-            
-            float edgeFactor = smoothstep(uInnerRadius, uOuterRadius, dist);
-            edgeFactor = pow(edgeFactor, 0.6);
-            float finalEffect = edgeFactor * effectStrength;
-            
-            // Spectral Dispersion indices of Refraction (IOR)
-            vec3 refractR = refract(incident, normal, 1.0 / mix(1.0, uIOR_R, finalEffect));
-            vec3 refractG = refract(incident, normal, 1.0 / mix(1.0, uIOR_G, finalEffect));
-            vec3 refractB = refract(incident, normal, 1.0 / mix(1.0, uIOR_B, finalEffect));
-            
-            // Map refracted vectors to texture UVs
-            vec2 oR = refractR.xy * 0.5;
-            vec2 oG = refractG.xy * 0.5;
-            vec2 oB = refractB.xy * 0.5;
-            
-            // Aspect correction for refracted offsets
-            float aspectNew = uTextureSize.x / uTextureSize.y;
-            float aspectOld = uTextureSizeOld.x / uTextureSizeOld.y;
-            
-            vec2 oR_N = oR; vec2 oG_N = oG; vec2 oB_N = oB;
-            if (aspectNew > 1.0) { oR_N.x /= aspectNew; oG_N.x /= aspectNew; oB_N.x /= aspectNew; }
-            else { oR_N.y *= aspectNew; oG_N.y *= aspectNew; oB_N.y *= aspectNew; }
-
-            vec2 oR_O = oR; vec2 oG_O = oG; vec2 oB_O = oB;
-            if (aspectOld > 1.0) { oR_O.x /= aspectOld; oG_O.x /= aspectOld; oB_O.x /= aspectOld; }
-            else { oR_O.y *= aspectOld; oG_O.y *= aspectOld; oB_O.y *= aspectOld; }
-
-            // Sample Refracted
-            vec4 refrNew = vec4(
-                texture2D(iChannel0, texUVNew + oR_N).r,
-                texture2D(iChannel0, texUVNew + oG_N).g,
-                texture2D(iChannel0, texUVNew + oB_N).b,
-                1.0
-            );
-            vec4 refrOld = uHasOld > 0.5 ? vec4(
-                texture2D(iChannel1, texUVOld + oR_O).r,
-                texture2D(iChannel1, texUVOld + oG_O).g,
-                texture2D(iChannel1, texUVOld + oB_O).b,
-                1.0
-            ) : refrNew;
-            vec4 refractedColor = mix(refrOld, refrNew, uImageMix);
-            
-            // Blur sampling for "frosted" look - optimized with quality-based sampling
-            float dispersion = mix(uBaseDispersion, uHoverDispersion, iHovered) * uTransition;
-            vec4 blurColor = vec4(0.0);
-            if (finalEffect > 0.01 && uQuality > 0.0) {
-                float sampleRadius = dispersion * edgeFactor / iResolution.x;
-                float total = 0.0;
-                float angleStep = uQuality > 1.5 ? 0.7854 : (uQuality > 0.5 ? 1.5708 : 3.14159);
-                float maxRad = uQuality > 1.5 ? 2.0 : 1.0;
-                for (float angle = 0.0; angle < 6.28318; angle += 0.7854) {
-                    if (angle > 0.0 && angleStep > 0.7854 + 0.01 && mod(angle, angleStep) > 0.01) continue;
-                    for (float rad = 1.0; rad <= 2.0; rad += 1.0) {
-                        if (rad > maxRad) continue;
-                        vec2 off = vec2(cos(angle), sin(angle)) * sampleRadius * rad;
-                        
-                        vec4 bNew = vec4(
-                            texture2D(iChannel0, texUVNew + oR_N + off).r,
-                            texture2D(iChannel0, texUVNew + oG_N + off).g,
-                            texture2D(iChannel0, texUVNew + oB_N + off).b,
-                            1.0
-                        );
-                        vec4 bOld = uHasOld > 0.5 ? vec4(
-                            texture2D(iChannel1, texUVOld + oR_O + off).r,
-                            texture2D(iChannel1, texUVOld + oG_O + off).g,
-                            texture2D(iChannel1, texUVOld + oB_O + off).b,
-                            1.0
-                        ) : bNew;
-                        
-                        blurColor += mix(bOld, bNew, uImageMix);
-                        total += 1.0;
-                    }
-                }
-                if (total > 0.0) blurColor /= total;
-            }
-            
-            // Get original clear image for center
-            vec4 clearNew = texture2D(iChannel0, texUVNew);
-            vec4 clearOld = uHasOld > 0.5 ? texture2D(iChannel1, texUVOld) : clearNew;
-            vec4 clearColor = mix(clearOld, clearNew, uImageMix);
-            
-            // Directional lighting for 3D effect
-            float angle = atan(toCenter.y, toCenter.x);
-            float highlightMask = mix(0.2, 1.0, iHighlight);
-            float shine = pow(edgeFactor, 3.0) * uShineStrength * effectStrength * highlightMask;
-            
-            vec3 shineColor = vec3(shine);
-            shineColor.r += shine * 0.32 * iHovered;
-            shineColor.g += shine * 0.22 * iHovered;
-            
-            // Combine: Refraction + Blur + Shine
-            vec4 glassColor = mix(refractedColor, blurColor, 0.4 * edgeFactor);
-            glassColor.rgb += shineColor;
-            
-            // Final composite: Center clear -> Edge Glass
-            vec4 finalColor = mix(clearColor, glassColor, edgeFactor * effectStrength);
-            finalColor = mix(clearColor, finalColor, uTransition);
-            
-            // Add 3D lighting on top for maximum 3D feel
-            float highlight = pow(max(0.0, cos(angle - 2.09)), 4.0) * uLightingIntensity;
-            float shadow = pow(max(0.0, cos(angle - (-1.05))), 2.0) * uLightingIntensity;
-            
-            // Mask for edges to enhance 3D curvature
-            float lightingMask = pow(dist * 2.0, 2.0); 
-            finalColor.rgb += highlight * lightingMask * highlightMask;
-            finalColor.rgb -= shadow * lightingMask;
-            
-            gl_FragColor = finalColor;
-        }
-    `;
-
-    function createShader(type, source) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-            console.error("Shader compile error:", gl.getShaderInfoLog(shader));
-            gl.deleteShader(shader);
-            return null;
-        }
-        return shader;
-    }
+    // Track all visual parameters to wake up the renderer
+    const renderingDeps = $derived({
+        maskRadius, maskRadiusPxOffset,
+        effectiveRefThickness, effectiveRefFactor,
+        effectiveDispR, effectiveDispG, effectiveDispB,
+        baseDispersion, hoverDispersion, effectiveBlurRadius,
+        fresnelRange, fresnelHardness, fresnelFactor,
+        glareAngle, glareFactor, glareConvergence, glareRange, glareHardness,
+        shineStrength, lightingIntensity, tintColor, resolvedQuality, highlightBias
+    });
 
     function initWebGL() {
         if (!canvas) return;
 
-        gl = canvas.getContext("webgl", {
-            alpha: true,
-            antialias: true,
-            premultipliedAlpha: false,
-            preserveDrawingBuffer: true,
-            powerPreference: "high-performance",
-        });
+        renderer = new MultiPassRenderer(canvas);
+        gl = renderer.context;
 
         if (!gl) {
-            console.error("WebGL not supported");
+            console.error("WebGL2 not supported");
             return;
         }
 
-        const vs = createShader(gl.VERTEX_SHADER, vertexShaderSource);
-        const fs = createShader(gl.FRAGMENT_SHADER, fragmentShaderSource);
+        // Enable alpha blending
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-        if (!vs || !fs) return;
+        // Add render passes: vBlur → hBlur → main (to screen)
+        renderer.addPass('vBlur', vertexShader, blurVShader, false);
+        renderer.addPass('hBlur', vertexShader, blurHShader, false);
+        renderer.addPass('main', vertexShader, mainFragmentShader, true);
 
-        program = gl.createProgram();
-        gl.attachShader(program, vs);
-        gl.attachShader(program, fs);
-        gl.linkProgram(program);
-
-        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-            console.error("Program link error:", gl.getProgramInfoLog(program));
-            return;
-        }
-
-        gl.useProgram(program);
-
-        const buffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.bufferData(
-            gl.ARRAY_BUFFER,
-            new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-            gl.STATIC_DRAW,
-        );
-
-        const position = gl.getAttribLocation(program, "position");
-        gl.enableVertexAttribArray(position);
-        gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-
-        uniforms = {
-            resolution: gl.getUniformLocation(program, "iResolution"),
-            time: gl.getUniformLocation(program, "iTime"),
-            mouse: gl.getUniformLocation(program, "iMouse"),
-            texture: gl.getUniformLocation(program, "iChannel0"),
-            textureOld: gl.getUniformLocation(program, "iChannel1"),
-            hovered: gl.getUniformLocation(program, "iHovered"),
-            highlight: gl.getUniformLocation(program, "iHighlight"),
-            baseStrength: gl.getUniformLocation(program, "uBaseStrength"),
-            hoverBoost: gl.getUniformLocation(program, "uHoverBoost"),
-            innerRadius: gl.getUniformLocation(program, "uInnerRadius"),
-            outerRadius: gl.getUniformLocation(program, "uOuterRadius"),
-            baseDispersion: gl.getUniformLocation(program, "uBaseDispersion"),
-            hoverDispersion: gl.getUniformLocation(program, "uHoverDispersion"),
-            iorR: gl.getUniformLocation(program, "uIOR_R"),
-            iorG: gl.getUniformLocation(program, "uIOR_G"),
-            iorB: gl.getUniformLocation(program, "uIOR_B"),
-            shineStrength: gl.getUniformLocation(program, "uShineStrength"),
-            lightingIntensity: gl.getUniformLocation(
-                program,
-                "uLightingIntensity",
-            ),
-            maskRadius: gl.getUniformLocation(program, "uMaskRadius"),
-            transition: gl.getUniformLocation(program, "uTransition"),
-            imageMix: gl.getUniformLocation(program, "uImageMix"),
-            hasOld: gl.getUniformLocation(program, "uHasOld"),
-            textureSize: gl.getUniformLocation(program, "uTextureSize"),
-            textureSizeOld: gl.getUniformLocation(program, "uTextureSizeOld"),
-            quality: gl.getUniformLocation(program, "uQuality"),
-        };
-
+        // Create image textures
         texture = gl.createTexture();
         textureOld = gl.createTexture();
+
+        // Pre-compute blur kernel
+        blurWeights = computeGaussianKernel(effectiveBlurRadius);
 
         startTime = performance.now();
         isInitialized = true;
@@ -362,7 +153,7 @@
             const temp = textureOld;
             textureOld = texture;
             texture = temp;
-            imageMix = 0; // Start at 0 to show old texture primarily
+            imageMix = 0;
         }
 
         img = new Image();
@@ -373,42 +164,38 @@
                 height: img.naturalHeight || img.height || 1,
             };
             gl.bindTexture(gl.TEXTURE_2D, texture);
-            gl.texImage2D(
-                gl.TEXTURE_2D,
-                0,
-                gl.RGBA,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                img,
-            );
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            gl.texParameteri(
-                gl.TEXTURE_2D,
-                gl.TEXTURE_WRAP_S,
-                gl.CLAMP_TO_EDGE,
-            );
-            gl.texParameteri(
-                gl.TEXTURE_2D,
-                gl.TEXTURE_WRAP_T,
-                gl.CLAMP_TO_EDGE,
-            );
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
             transitionValue = 0;
             transitionTarget = 1;
             canvasOpacity = 1;
+            wake();
         };
         img.src = imageSrc;
     }
 
+    function wake() {
+        // Only start if not already running, visible, and initialized
+        if (!isAnimating && isVisible && isInitialized) {
+            isAnimating = true;
+            render();
+        }
+    }
+
     function handleMouseMove(e) {
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
+        wake();
     }
 
     function render() {
-        if (!gl || !isInitialized) {
-            animationId = requestAnimationFrame(render);
+        if (!gl || !isInitialized || !renderer) {
+            // Stop loop if things are broken/not ready
+            isAnimating = false;
             return;
         }
 
@@ -421,70 +208,131 @@
         // Smooth transition in for glass morphing
         transitionValue += (transitionTarget - transitionValue) * 0.06;
 
-        // Smooth image crossfade (soft and quick)
+        // Smooth image crossfade
         imageMix += (1.0 - imageMix) * 0.08;
 
         // Skip rendering if not visible (off-screen)
         if (!isVisible) {
-            animationId = requestAnimationFrame(render);
+            isAnimating = false;
             return;
         }
 
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        // Recompute blur weights if radius changed (clamp to shader max)
+        const curBlurRadius = Math.min(effectiveBlurRadius, 64);
+        if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
+            blurWeights = computeGaussianKernel(curBlurRadius);
+        }
 
-        gl.uniform3f(uniforms.resolution, canvas.width, canvas.height, 1.0);
-        gl.uniform1f(uniforms.time, currentTime);
-        gl.uniform4f(uniforms.mouse, 0, 0, 0, 0);
-        gl.uniform1f(uniforms.hovered, hoverValue);
-        gl.uniform1f(uniforms.highlight, highlightBias);
-
-        gl.uniform1f(uniforms.baseStrength, baseStrength);
-        gl.uniform1f(uniforms.hoverBoost, hoverBoost);
-        gl.uniform1f(uniforms.innerRadius, innerRadius);
-        gl.uniform1f(uniforms.outerRadius, resolvedOuterRadius);
-        gl.uniform1f(uniforms.baseDispersion, baseDispersion);
-        gl.uniform1f(uniforms.hoverDispersion, hoverDispersion);
-        gl.uniform1f(uniforms.iorR, refractionIOR_R);
-        gl.uniform1f(uniforms.iorG, refractionIOR_G);
-        gl.uniform1f(uniforms.iorB, refractionIOR_B);
-        gl.uniform1f(uniforms.shineStrength, shineStrength);
-        gl.uniform1f(uniforms.lightingIntensity, lightingIntensity);
-        // Quality: 0=off, 1=low, 2=medium, 3=high
-        const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
-        gl.uniform1f(uniforms.quality, qualityValue);
-        const minDim = Math.min(canvas.width, canvas.height) || 1;
+        const w = canvas.width;
+        const h = canvas.height;
+        const minDim = Math.min(w, h) || 1;
         const maskOffset = maskRadiusPxOffset / minDim;
         const effectiveMaskRadius = Math.min(0.5, maskRadius + maskOffset);
-        gl.uniform1f(uniforms.maskRadius, effectiveMaskRadius);
-        gl.uniform1f(uniforms.transition, transitionValue);
+        const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
+        const resolution = [w, h];
 
-        // Image Crossfade Uniforms
-        gl.uniform1f(uniforms.imageMix, imageMix);
-        gl.uniform1f(uniforms.hasOld, hasOldTexture ? 1.0 : 0.0);
-        gl.uniform2f(
-            uniforms.textureSize,
-            textureSize.width,
-            textureSize.height,
-        );
-        gl.uniform2f(
-            uniforms.textureSizeOld,
-            textureSizeOld.width,
-            textureSizeOld.height,
-        );
+        // ──── Pass 1: Vertical blur ────
+        const vBlur = renderer.getPass('vBlur');
+        gl.useProgram(vBlur.program);
+        vBlur.setUniform('u_source', texture, 0);
+        vBlur.setUniform('u_resolution', resolution);
+        vBlur.setUniformInt('u_blurRadius', curBlurRadius);
+        gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
+        vBlur.render();
 
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.uniform1i(uniforms.texture, 0);
+        // ──── Pass 2: Horizontal blur ────
+        const hBlur = renderer.getPass('hBlur');
+        gl.useProgram(hBlur.program);
+        hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
+        hBlur.setUniform('u_resolution', resolution);
+        hBlur.setUniformInt('u_blurRadius', curBlurRadius);
+        gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
+        hBlur.render();
 
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, textureOld);
-        gl.uniform1i(uniforms.textureOld, 1);
+        // ──── Pass 3: Main compositing ────
+        const main = renderer.getPass('main');
+        gl.useProgram(main.program);
 
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        // Textures
+        let texUnit = 0;
+        main.setUniform('u_texture', texture, texUnit++);
+        main.setUniform('u_textureOld', textureOld, texUnit++);
+        main.setUniform('u_blurred', hBlur.getOutputTexture(), texUnit++);
 
-        animationId = requestAnimationFrame(render);
+        // Resolution & time
+        main.setUniform('u_resolution', resolution);
+        main.setUniform('u_time', currentTime);
+
+        // Hover & transition
+        main.setUniform('u_hovered', hoverValue);
+        main.setUniform('u_highlight', highlightBias);
+        main.setUniform('u_transition', transitionValue);
+        main.setUniform('u_imageMix', imageMix);
+        main.setUniform('u_hasOld', hasOldTexture ? 1.0 : 0.0);
+
+        // Texture sizes
+        main.setUniform('u_textureSize', [textureSize.width, textureSize.height]);
+        main.setUniform('u_textureSizeOld', [textureSizeOld.width, textureSizeOld.height]);
+
+        // Glass shape
+        main.setUniform('u_maskRadius', effectiveMaskRadius);
+
+        // Snell's law refraction
+        main.setUniform('u_refThickness', effectiveRefThickness);
+        main.setUniform('u_refFactor', effectiveRefFactor);
+
+        // Chromatic dispersion
+        main.setUniform('u_dispersionR', effectiveDispR);
+        main.setUniform('u_dispersionG', effectiveDispG);
+        main.setUniform('u_dispersionB', effectiveDispB);
+
+        // Blur dispersion
+        main.setUniform('u_baseDispersion', baseDispersion);
+        main.setUniform('u_hoverDispersion', hoverDispersion);
+
+        // Fresnel
+        main.setUniform('u_fresnelRange', fresnelRange);
+        main.setUniform('u_fresnelHardness', fresnelHardness);
+        main.setUniform('u_fresnelFactor', fresnelFactor);
+
+        // Glare
+        main.setUniform('u_glareAngle', glareAngle);
+        main.setUniform('u_glareFactor', glareFactor);
+        main.setUniform('u_glareConvergence', glareConvergence);
+        main.setUniform('u_glareRange', glareRange);
+        main.setUniform('u_glareHardness', glareHardness);
+
+        // Shine & lighting
+        main.setUniform('u_shineStrength', shineStrength);
+        main.setUniform('u_lightingIntensity', lightingIntensity);
+
+        // Tint
+        main.setUniform('u_tint', tintColor);
+
+        // Quality
+        main.setUniform('u_quality', qualityValue);
+
+        // Clear screen framebuffer before main pass
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, w, h);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        main.render();
+
+        // ─── Convergence Check ───
+        const deltaHover = Math.abs(hoverValue - targetHover);
+        const deltaTransition = Math.abs(transitionValue - transitionTarget);
+        const deltaImageMix = Math.abs(imageMix - 1.0);
+
+        // If physics have settled, stop rendering to save CPU
+        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
+            hoverValue = targetHover;
+            transitionValue = transitionTarget;
+            imageMix = 1.0;
+            isAnimating = false;
+        } else {
+            animationId = requestAnimationFrame(render);
+        }
     }
 
     function handleResize() {
@@ -492,15 +340,22 @@
         const rect = container.getBoundingClientRect();
         // Force square canvas using smallest dimension
         const size = Math.min(rect.width, rect.height);
-
-        // Limit DPI on mobile for better performance using centralized setting
+        // Limit DPI on mobile
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
-
         const pixelSize = Math.round(size * dpr);
-        canvas.width = pixelSize;
-        canvas.height = pixelSize;
-        canvas.style.width = size + "px";
-        canvas.style.height = size + "px";
+
+        if (pixelSize !== lastCanvasSize && pixelSize > 0) {
+            canvas.width = pixelSize;
+            canvas.height = pixelSize;
+            canvas.style.width = size + "px";
+            canvas.style.height = size + "px";
+            lastCanvasSize = pixelSize;
+
+            if (renderer) {
+                renderer.resize(pixelSize, pixelSize);
+            }
+            wake();
+        }
     }
 
     onMount(() => {
@@ -508,10 +363,17 @@
             resizeObserver = new ResizeObserver(handleResize);
             resizeObserver.observe(container);
 
-            // IntersectionObserver to pause rendering when off-screen
             intersectionObserver = new IntersectionObserver(
                 (entries) => {
-                    isVisible = entries[0]?.isIntersecting ?? true;
+                    const entry = entries[0];
+                    if (entry.isIntersecting) {
+                        isVisible = true;
+                        wake();
+                    } else {
+                        isVisible = false;
+                        isAnimating = false;
+                        if (animationId) cancelAnimationFrame(animationId);
+                    }
                 },
                 { threshold: 0 },
             );
@@ -520,7 +382,7 @@
             handleResize();
             initWebGL();
             loadTexture();
-            render();
+            wake();
         }
     });
 
@@ -528,8 +390,9 @@
         if (animationId) {
             cancelAnimationFrame(animationId);
         }
-        if (gl) {
-            gl.getExtension("WEBGL_lose_context")?.loseContext();
+        if (renderer) {
+            renderer.dispose();
+            renderer = null;
         }
         if (resizeObserver) {
             resizeObserver.disconnect();
@@ -539,17 +402,27 @@
         }
     });
 
-    // Reactively update texture when imageSrc changes
+    // Wake up if image source changes
     $effect(() => {
         if (imageSrc && isInitialized) {
-            // Reset morph transition for new texture
             transitionValue = 0;
             transitionTarget = 0;
-            // Apply cascading delay before loading new texture
             setTimeout(() => {
                 loadTexture();
             }, transitionDelay);
         }
+    });
+
+    // Wake up if hovered
+    $effect(() => {
+        const _ = isHovered;
+        wake();
+    });
+
+    // Wake up if any visual parameter changes
+    $effect(() => {
+        const _ = renderingDeps;
+        wake();
     });
 </script>
 
@@ -560,7 +433,7 @@
         onmousemove={handleMouseMove}
         style="opacity: {canvasOpacity};"
     ></canvas>
-    <div class="inner-vignette"></div>
+    <!-- Vignette removed for cleaner WebGL effect -->
 </div>
 
 <style>
@@ -582,20 +455,5 @@
         overflow: hidden;
         transition: opacity 1200ms cubic-bezier(0.1, 0.7, 0.2, 0.95);
         aspect-ratio: 1 / 1;
-    }
-
-    .inner-vignette {
-        position: absolute;
-        inset: 0;
-        border-radius: 50%;
-        pointer-events: none;
-        background: radial-gradient(
-            circle at 50% 50%,
-            rgba(0, 0, 0, 0) 45%,
-            rgba(0, 0, 0, 0.4) 58%,
-            rgba(0, 0, 0, 0.75) 74%,
-            rgba(0, 0, 0, 0.95) 100%
-        );
-        mix-blend-mode: multiply;
     }
 </style>

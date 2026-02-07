@@ -576,7 +576,7 @@
     </div>
 {/if}
 
-<StarField active={isIdle} />
+<!-- <StarField active={isIdle} /> -->
 <SettingsPanel />
 
 <style>
