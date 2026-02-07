@@ -106,6 +106,7 @@
         uniform float uQuality;
 
         vec2 getTexUV(vec2 uv, vec2 size) {
+            if (size.x <= 0.0 || size.y <= 0.0) return uv;
             float texAspect = size.x / size.y;
             vec2 tUV = uv;
             if (texAspect > 1.0) {

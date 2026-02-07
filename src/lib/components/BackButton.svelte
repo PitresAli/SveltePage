@@ -4,7 +4,7 @@
 
     // Derived theme color matching the shine ring
     let themeColor = $derived(
-        eclipseState.theme?.glowColor?.replace(/[\d.]+\)$/g, "0.8)") || "white",
+        eclipseState.theme?.glowColor?.replace(/[\d.]+\)$/g, "1.0)") || "white",
     );
     let mouseX = $state(50);
     let mouseY = $state(50);
@@ -45,14 +45,16 @@
         class="relative w-[70px] h-[48px] flex items-center justify-center p-2"
         style="view-transition-name: back-button;"
     >
-        <!-- The original back image (Grows more visible on hover again) -->
+        <!-- The original back image (Now fully opaque) -->
         <img
             src="/images/Back.png"
             alt=""
             draggable="false"
             oncontextmenu={(e) => e.preventDefault()}
-            class="absolute inset-0 w-full h-full object-contain opacity-40 group-hover:opacity-80 transition-opacity duration-700 pointer-events-none select-none"
-            style="-webkit-touch-callout: none;"
+            class="absolute inset-0 w-full h-full object-contain transition-opacity duration-700 pointer-events-none select-none"
+            style="-webkit-touch-callout: none; filter: brightness({isHovered
+                ? 1.7
+                : 1.1});"
         />
 
         <!-- SVG Layer -->
@@ -76,16 +78,8 @@
                         stop-color={themeColor}
                         stop-opacity="1"
                     />
-                    <stop
-                        offset="60%"
-                        stop-color={themeColor}
-                        stop-opacity="0.4"
-                    />
-                    <stop
-                        offset="100%"
-                        stop-color={themeColor}
-                        stop-opacity="0.1"
-                    />
+                    <stop offset="60%" stop-color="#cccccc" stop-opacity="1" />
+                    <stop offset="100%" stop-color="#999999" stop-opacity="1" />
                 </radialGradient>
 
                 <!-- Mask for the stroke shape - using a thicker stroke for the mask -->
@@ -112,10 +106,10 @@
                 >
                     <path
                         d="M2853.906,924.005C3039.147,924.005 3180.89,911.687 3180.89,698.589C3180.89,911.687 3322.633,924.005 3507.874,924.005C3322.633,924.005 3180.89,936.323 3180.89,1149.421C3180.89,936.323 3039.147,924.005 2853.906,924.005ZM2958.856,924.005C2983.748,925.884 3007.195,928.904 3028.855,933.715C3079.61,944.989 3120.616,966.098 3147.709,1005.061C3164.399,1029.064 3175.821,1059.892 3180.89,1099.496C3185.959,1059.892 3197.381,1029.064 3214.072,1005.061C3241.164,966.098 3282.171,944.989 3332.925,933.715C3354.586,928.904 3378.032,925.884 3402.924,924.005C3378.032,922.126 3354.586,919.106 3332.925,914.295C3282.171,903.021 3241.164,881.912 3214.072,842.949C3197.381,818.945 3185.959,788.118 3180.89,748.514C3175.821,788.118 3164.399,818.945 3147.709,842.949C3120.616,881.912 3079.61,903.021 3028.855,914.295C3007.195,919.106 2983.748,922.126 2958.856,924.005Z"
-                        stroke={themeColor}
+                        stroke={isHovered ? themeColor : "#666666"}
                         stroke-width="2.5"
                         fill="none"
-                        class="opacity-15 transition-opacity duration-300"
+                        class="transition-colors duration-300"
                     />
                 </g>
             </g>

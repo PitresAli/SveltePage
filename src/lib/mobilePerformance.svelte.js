@@ -51,19 +51,22 @@ function createMobilePerformance() {
         return browser ? window.devicePixelRatio : 2;
     });
 
-    // Screen size breakpoints (reactive)
+    // Track window width reactively for breakpoints
+    let windowWidth = $state(browser ? window.innerWidth : 1024);
+
+    // Screen size breakpoints (reactive via windowWidth)
     const screenSize = $derived.by(() => {
-        if (!browser) return 'desktop';
-        const width = window.innerWidth;
+        const width = windowWidth;
         if (width < 480) return 'small-mobile';
         if (width < 768) return 'mobile';
         if (width < 1024) return 'tablet';
         return 'desktop';
     });
 
-    // Update mobile detection on resize (only in browser)
+    // Update mobile detection and windowWidth on resize (only in browser)
     if (browser) {
         window.addEventListener('resize', () => {
+            windowWidth = window.innerWidth;
             isMobileDevice = window.innerWidth < 768 || 
                 /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         });

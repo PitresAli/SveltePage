@@ -1,15 +1,14 @@
 <script>
-    import { fly, fade, crossfade, scale } from "svelte/transition";
-    import { quintOut, cubicOut } from "svelte/easing";
-    import { onMount, onDestroy } from "svelte";
-    import { spring } from "svelte/motion";
+    import { fade, scale } from "svelte/transition";
+    import { quintOut } from "svelte/easing";
+    import { onMount } from "svelte";
     import BackButton from "$lib/components/BackButton.svelte";
     import { eclipseState } from "$lib/state.svelte.js";
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
     import GallerySkeleton from "$lib/components/loaders/GallerySkeleton.svelte";
-    import SphereLayout from "./SphereLayout.svelte";
+    import PackedGallery from "./PackedGallery.svelte";
     import { ImageCycler } from "./imageCycler.svelte.js";
     import SettingsPanel from "$lib/components/SettingsPanel.svelte";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
@@ -28,14 +27,8 @@
     let touchDeltaX = $state(0);
     let isSwiping = $state(false);
 
-    // Scroll state for sticky header (from Projects page)
-    let scrollY = $state(0);
+    // Scroll state (minimal, no sticky header needed - page doesn't scroll)
     let headerElement = $state(null);
-    let originalHeaderBottom = $state(0);
-    let showStickyHeader = $state(false);
-    let stickyOpacity = $state(0);
-    let globalZIndex = $state(100);
-    let itemZIndices = $state({});
 
     // Sample photo gallery data
     const photos = [
@@ -144,10 +137,6 @@
     let isTransitioning = $state(false);
     let showLightboxContent = $state(false);
 
-    // Image aspect ratios and Loading State
-    let imageAspectRatios = $state({});
-    let loadedImages = $state(new Set());
-
     // Lightbox modal state
     let lightboxPhoto = $state(null);
     let lightboxIndex = $state(-1);
@@ -170,55 +159,11 @@
         }
     }
 
-    // Reactive Hover Stroke state
-    let activeMouseX = $state(0.5); // Center normalized
-    let activeMouseY = $state(0.5);
-    const rotationSpring = spring(0, {
-        stiffness: 0.05,
-        damping: 0.15,
-    });
-
-    function handleItemMouseMove(e) {
-        if (hoveredIndex === -1) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        activeMouseX = (e.clientX - rect.left) / rect.width;
-        activeMouseY = (e.clientY - rect.top) / rect.height;
-
-        // Calculate target angle
-        const dx = activeMouseX - 0.5;
-        const dy = activeMouseY - 0.5;
-        const targetAngle = Math.atan2(dy, dx) * (180 / Math.PI) * 0.1;
-        rotationSpring.set(targetAngle);
-    }
-
-    function handleLightboxMouseMove(e) {
-        const rect = e.currentTarget.getBoundingClientRect();
-        activeMouseX = (e.clientX - rect.left) / rect.width;
-        activeMouseY = (e.clientY - rect.top) / rect.height;
-
-        const dx = activeMouseX - 0.5;
-        const dy = activeMouseY - 0.5;
-        const targetAngle = Math.atan2(dy, dx) * (180 / Math.PI) * 0.1;
-        rotationSpring.set(targetAngle);
-    }
-
     // Theme color
     let themeColor = $derived(
         eclipseState.theme?.glowColor?.replace(/[\d.]+\)$/g, "0.8)") ||
             "rgba(255,255,255,0.8)",
     );
-
-    const [send, receive] = crossfade({
-        duration: 500,
-        easing: cubicOut,
-        fallback: fade,
-    });
-
-    function updateHeaderMetrics() {
-        if (!headerElement) return;
-        const rect = headerElement.getBoundingClientRect();
-        originalHeaderBottom = rect.bottom + window.scrollY;
-    }
 
     onMount(() => {
         setTimeout(() => (mounted = true), 50);
@@ -231,25 +176,7 @@
             pageLoading = false;
         }, 50);
 
-        // Get original header position
-        updateHeaderMetrics();
-
-        const handleScroll = () => {
-            scrollY = window.scrollY;
-            const winHeight = window.innerHeight;
-            const docHeight = document.documentElement.scrollHeight;
-            if (docHeight > winHeight) {
-                // scrollPercent logic moved to layout
-            }
-            updateStickyHeader();
-        };
-
-        window.addEventListener("scroll", handleScroll, { passive: true });
-        window.addEventListener("resize", updateHeaderMetrics, {
-            passive: true,
-        });
         window.addEventListener("mousemove", resetIdleTimer);
-        window.addEventListener("scroll", resetIdleTimer, { passive: true });
         window.addEventListener("mousedown", resetIdleTimer);
         window.addEventListener("keydown", resetIdleTimer);
 
@@ -257,10 +184,7 @@
 
         return () => {
             cycler.stop();
-            window.removeEventListener("scroll", handleScroll);
-            window.removeEventListener("resize", updateHeaderMetrics);
             window.removeEventListener("mousemove", resetIdleTimer);
-            window.removeEventListener("scroll", resetIdleTimer);
             window.removeEventListener("mousedown", resetIdleTimer);
             window.removeEventListener("keydown", resetIdleTimer);
             if (idleTimer) clearTimeout(idleTimer);
@@ -268,27 +192,13 @@
         };
     });
 
-    function updateStickyHeader() {
-        if (scrollY > originalHeaderBottom) {
-            showStickyHeader = true;
-            const progressBeyond = scrollY - originalHeaderBottom;
-            const maxProgress = 150;
-            const t = Math.min(progressBeyond / maxProgress, 1);
-            stickyOpacity = t * t; // Quadratic easing
-        } else {
-            showStickyHeader = false;
-            stickyOpacity = 0;
-        }
-    }
-
     function handleClick(photo, index, event) {
         // Keep hover state open - the grid image stays expanded under the lightbox
         lightboxPhoto = photo;
-        lightboxIndex = index;
+        // Store the original photo array index for reliable tracking
+        lightboxIndex = cycler.activeIndices[index];
         expandedHoverIndex = index;
         lightboxLoading = true;
-        isTransitioning = true;
-        showLightboxContent = false;
         isTransitioning = true;
         showLightboxContent = false;
         cycler.pause();
@@ -330,7 +240,6 @@
         expandedHoverIndex = -1;
         isTransitioning = false;
         transitioningImageRect = null;
-        transitioningImageRect = null;
         cycler.resume();
         document.body.style.overflow = ""; // Unlock page scroll
 
@@ -370,7 +279,7 @@
         const touch = e.touches[0];
         const deltaX = touch.clientX - touchStartX;
         const deltaY = touch.clientY - touchStartY;
-        
+
         // Only trigger horizontal swipe if movement is primarily horizontal
         if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
             isSwiping = true;
@@ -389,7 +298,7 @@
         }
 
         const threshold = 50; // Minimum swipe distance
-        
+
         if (touchDeltaX > threshold) {
             // Swipe right - previous image
             navigateLightbox(-1);
@@ -397,7 +306,7 @@
             // Swipe left - next image
             navigateLightbox(1);
         }
-        
+
         touchStartX = 0;
         touchStartY = 0;
         touchDeltaX = 0;
@@ -406,26 +315,17 @@
 
     // Navigate between images in lightbox
     function navigateLightbox(direction) {
-        const currentImages = cycler.currentImages;
-        if (!currentImages || currentImages.length === 0) return;
+        if (lightboxIndex === -1) return;
+        const len = photos.length;
+        // Navigate through the full photo array using the stored original index
+        const newIndex = (((lightboxIndex + direction) % len) + len) % len;
+        const newPhoto = photos[newIndex];
 
-        // Move the cycler
-        if (direction > 0) {
-            cycler.next();
-        } else {
-            cycler.prev();
-        }
-
-        // Update lightbox to show the center image (index 1 in the 5-image array)
-        const newImages = cycler.currentImages;
-        const centerIndex = Math.min(1, newImages.length - 1);
-        const newPhoto = newImages[centerIndex];
-        
         if (newPhoto) {
             lightboxLoading = true;
             lightboxPhoto = newPhoto;
-            lightboxIndex = centerIndex;
-            
+            lightboxIndex = newIndex;
+
             // Preload new image
             const img = new Image();
             img.src = newPhoto.fullSrc;
@@ -441,14 +341,14 @@
     // Keyboard navigation for lightbox
     function handleLightboxKeydown(e) {
         if (!lightboxPhoto) return;
-        
-        if (e.key === 'ArrowLeft') {
+
+        if (e.key === "ArrowLeft") {
             navigateLightbox(-1);
             e.preventDefault();
-        } else if (e.key === 'ArrowRight') {
+        } else if (e.key === "ArrowRight") {
             navigateLightbox(1);
             e.preventDefault();
-        } else if (e.key === 'Escape') {
+        } else if (e.key === "Escape") {
             closeLightbox();
             e.preventDefault();
         }
@@ -456,72 +356,47 @@
 </script>
 
 <svelte:head>
-    <!-- Preload critical images for better LCP -->
+    <!-- Preload only the most critical images (first 2) for initial render -->
     <link
         rel="preload"
         as="image"
         href="/images/game_thumb.webp"
         fetchpriority="high"
+        crossorigin="anonymous"
     />
     <link
         rel="preload"
         as="image"
         href="/images/gallery_2_thumb.webp"
         fetchpriority="high"
-    />
-    <link
-        rel="preload"
-        as="image"
-        href="/images/gallery_3_thumb.webp"
-        fetchpriority="high"
-    />
-    <link
-        rel="preload"
-        as="image"
-        href="/images/gallery_4_thumb.webp"
-        fetchpriority="high"
+        crossorigin="anonymous"
     />
 </svelte:head>
 
 <!-- Content area -->
-<!-- Sticky Header -->
-{#if showStickyHeader}
-    <div class="sticky-header" style="opacity: {stickyOpacity};">
-        <div class="sticky-header-content">
-            <div class="back-button-sticky">
-                <BackButton />
-            </div>
-            <h1 class="sticky-title">PICTURES</h1>
-        </div>
-        <div class="sticky-shadow"></div>
-    </div>
-{/if}
 
 <main class="h-screen px-0 bg-black overflow-hidden flex flex-col">
-    <!-- Header with view transition name -->
-    <header
-        class="w-full mb-10 text-center px-6 pt-12 relative z-30 shrink-0"
-        bind:this={headerElement}
-    >
-        <!-- Top Loader -->
-        <div class="relative inline-block">
-            {#if pageLoading}
-                <div
-                    class="absolute inset-0 flex items-center justify-center z-50"
-                >
-                    <BackLinkLoader />
-                </div>
-            {/if}
-            <div
-                class="transition-opacity duration-300"
-                class:opacity-0={pageLoading}
-            >
-                <BackButton />
+    <!-- Header with glass effect and gradient -->
+    <!-- Back button container (matches projects page positioning) -->
+    <div class="back-button-container" bind:this={headerElement}>
+        {#if pageLoading}
+            <div class="absolute inset-0 flex items-center justify-center z-50">
+                <BackLinkLoader />
             </div>
+        {/if}
+        <div
+            class="transition-opacity duration-300"
+            class:opacity-0={pageLoading}
+        >
+            <BackButton />
         </div>
+    </div>
+
+    <!-- Page title (matches projects page positioning and gradient) -->
+    <header class="pictures-header" style="view-transition-name: page-header;">
         <h1
-            class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase text-center w-fit mx-auto"
-            style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
+            class="page-title"
+            style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em);"
         >
             PICTURES
         </h1>
@@ -533,25 +408,24 @@
         style="view-transition-name: page-content;"
     >
         {#if mounted && !pageLoading}
-            <!-- Sphere Layout -->
-            {#key "layout"}
-                <SphereLayout
-                    images={cycler.currentImages}
-                    mode="triangle"
-                    freezeRotation={lightboxPhoto !== null}
-                    lockedHoverIndex={lightboxPhoto ? lightboxIndex : -1}
-                    onHoverChange={(hovered) => {
-                        if (hovered) cycler.pause();
-                        else if (!lightboxPhoto) cycler.resume();
-                    }}
-                    onScroll={(delta) => cycler.scroll(delta)}
-                    onImageClick={(index) => {
-                        // Current images are [0, 1, 2] from cycler
-                        const photo = cycler.currentImages[index];
-                        handleClick(photo, index);
-                    }}
-                />
-            {/key}
+            <!-- Packed Gallery (Universal) -->
+            <PackedGallery
+                images={cycler.currentImages}
+                allPhotos={photos}
+                onHoverChange={(hovered) => {
+                    if (hovered) cycler.pause();
+                    else if (!lightboxPhoto) cycler.resume();
+                }}
+                onScroll={(delta) => cycler.scroll(delta)}
+                onImageClick={(index) => {
+                    const photo = photos[index];
+                    handleClick(photo, index);
+                }}
+            />
+
+            <!-- Side Shadow Gradients (Desktop) -->
+            <div class="side-gradient side-gradient-left"></div>
+            <div class="side-gradient side-gradient-right"></div>
         {:else}
             <GallerySkeleton count={photos.length} />
         {/if}
@@ -583,28 +457,12 @@
             </div>
         {/if}
 
-        <!-- Desktop navigation arrows -->
-        {#if !hasTouch && showLightboxContent}
-            <button
-                class="nav-arrow nav-arrow-left"
-                onclick={(e) => { e.stopPropagation(); navigateLightbox(-1); }}
-                aria-label="Previous image"
-            >
-                ‹
-            </button>
-            <button
-                class="nav-arrow nav-arrow-right"
-                onclick={(e) => { e.stopPropagation(); navigateLightbox(1); }}
-                aria-label="Next image"
-            >
-                ›
-            </button>
-        {/if}
-
         <!-- Main image with transition -->
         <div
             class="lightbox-content-wrapper flex flex-col items-center justify-center min-h-full p-4 md:p-8"
-            style="transform: translateX({isSwiping ? touchDeltaX * 0.3 : 0}px);"
+            style="transform: translateX({isSwiping
+                ? touchDeltaX * 0.3
+                : 0}px);"
         >
             <div
                 class="lightbox-content flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 max-w-[95vw] lg:max-w-7xl mx-auto"
@@ -699,7 +557,12 @@
                         <div
                             class="flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] font-semibold text-white/30"
                         >
-                            <span>00{lightboxIndex + 1}</span>
+                            <span
+                                >{String(lightboxIndex + 1).padStart(
+                                    3,
+                                    "0",
+                                )}</span
+                            >
                             <span>{lightboxPhoto.category}</span>
                         </div>
                     </div>
@@ -713,67 +576,107 @@
 <SettingsPanel />
 
 <style>
-    /* Sticky Header Styles */
-    .sticky-header {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 100;
+    /* Lightbox Styles */
+    /* ============ HEADER STYLES (Matches Projects Page) ============ */
+    .back-button-container {
+        position: absolute;
+        top: 48px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 200;
+        /* Massive shadow for visibility */
+        filter: drop-shadow(0 0 20px rgba(0, 0, 0, 1))
+            drop-shadow(0 0 40px rgba(0, 0, 0, 1));
+    }
+
+    .pictures-header {
+        position: absolute;
+        top: 48px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 200;
         pointer-events: none;
+        padding-top: 60px; /* Space below back button */
     }
 
-    .sticky-header-content {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        padding: 12px 24px;
-        background: black;
-        pointer-events: auto;
-    }
-
-    .back-button-sticky {
-        transform: scale(0.7);
-    }
-
-    @media (max-width: 768px) {
-        .back-button-sticky {
-            transform: scale(0.9);
-        }
-    }
-
-    .sticky-title {
-        font-size: 1.5rem;
-        font-weight: bold;
-        background: linear-gradient(to top, white, rgba(255, 255, 255, 0.7));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        text-transform: uppercase;
-        font-family: var(--heading-font, "Italiana", serif);
-        letter-spacing: 0.1em;
-        padding-left: 0.1em;
-    }
-
-    @media (max-width: 768px) {
-        .sticky-title {
-            font-size: 1.25rem;
-        }
-    }
-
-    .sticky-shadow {
-        height: 40px;
+    .pictures-header h1 {
+        font-size: clamp(1.5rem, 5vw, 3.5rem);
+        font-weight: 700;
         background: linear-gradient(
             to bottom,
-            rgba(0, 0, 0, 0.8) 0%,
-            rgba(0, 0, 0, 0.4) 50%,
-            transparent 100%
+            white,
+            rgba(255, 255, 255, 0.8),
+            rgba(255, 255, 255, 0.4)
         );
-        pointer-events: none;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        text-transform: uppercase;
+        margin: 0;
+        /* Massive shadow stack for visibility over busy backgrounds */
+        filter: drop-shadow(0 0 20px rgba(0, 0, 0, 1))
+            drop-shadow(0 0 40px rgba(0, 0, 0, 1));
     }
 
-    /* Lightbox Styles */
+    .back-button-container :global(img) {
+        opacity: 1 !important;
+    }
+
+    @media (max-width: 640px) {
+        .back-button-container {
+            top: 32px;
+            left: 16px;
+            transform: none;
+        }
+
+        .pictures-header {
+            top: 32px;
+        }
+
+        .pictures-header h1 {
+            font-size: clamp(1.25rem, 8vw, 2.5rem);
+        }
+    }
+
+    /* Side Shadow Gradients for Desktop */
+    .side-gradient {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 20%;
+        pointer-events: none;
+        z-index: 20000;
+    }
+
+    .side-gradient-left {
+        left: 0;
+        /* Increased strength by ~40% (added density stop) */
+        background: linear-gradient(
+            to right,
+            rgba(0, 0, 0, 1) 0%,
+            rgba(0, 0, 0, 0.7) 40%,
+            transparent 100%
+        );
+    }
+
+    .side-gradient-right {
+        right: 0;
+        /* Increased strength by ~40% (added density stop) */
+        background: linear-gradient(
+            to left,
+            rgba(0, 0, 0, 1) 0%,
+            rgba(0, 0, 0, 0.7) 40%,
+            transparent 100%
+        );
+    }
+
+    @media (max-width: 640px) {
+        .side-gradient {
+            display: none;
+        }
+    }
+
+    /* Existing styles continue... */
     .lightbox-overlay {
         cursor: pointer;
         overflow: hidden;
@@ -843,40 +746,6 @@
         }
     }
 
-    /* Navigation arrows for desktop */
-    .nav-arrow {
-        position: fixed;
-        top: 50%;
-        transform: translateY(-50%);
-        z-index: 210;
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        color: white;
-        font-size: 3rem;
-        width: 60px;
-        height: 80px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        backdrop-filter: blur(10px);
-        border-radius: 8px;
-    }
-
-    .nav-arrow:hover {
-        background: rgba(255, 255, 255, 0.2);
-        transform: translateY(-50%) scale(1.05);
-    }
-
-    .nav-arrow-left {
-        left: 20px;
-    }
-
-    .nav-arrow-right {
-        right: 20px;
-    }
-
     /* Swipe hint for mobile */
     .swipe-hint {
         position: fixed;
@@ -928,7 +797,8 @@
     }
 
     @keyframes swipeArrowPulse {
-        0%, 100% {
+        0%,
+        100% {
             opacity: 0.5;
             transform: translateX(0);
         }
@@ -943,7 +813,8 @@
     }
 
     @keyframes swipeArrowPulseRight {
-        0%, 100% {
+        0%,
+        100% {
             opacity: 0.5;
             transform: translateX(0);
         }
