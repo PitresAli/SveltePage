@@ -2,6 +2,7 @@
     import { onMount } from "svelte";
     import LiquidGlass from "$lib/components/LiquidGlass.svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
+    import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let {
         images = [],
@@ -77,8 +78,9 @@
             });
         }
 
-        // Run force-directed simulation
-        for (let step = 0; step < PHYSICS_STEPS; step++) {
+        // Run force-directed simulation (Reduce steps on mobile for speed)
+        const steps = mobilePerformance.isMobile ? 15 : PHYSICS_STEPS;
+        for (let step = 0; step < steps; step++) {
             for (let i = 0; i < spheres.length; i++) {
                 const a = spheres[i];
 

@@ -18,7 +18,7 @@ function createMobilePerformance() {
     const isLowEnd = $state(
         browser &&
         (navigator.hardwareConcurrency <= 4 ||
-         (navigator.deviceMemory && navigator.deviceMemory <= 4))
+            (navigator.deviceMemory && navigator.deviceMemory <= 4))
     );
 
     // Detect reduced motion preference
@@ -40,14 +40,14 @@ function createMobilePerformance() {
     const recommendedQuality = $derived.by(() => {
         if (prefersReducedMotion) return 'low';
         if (isLowEnd) return 'low';
-        if (isMobile) return 'medium';
+        if (isMobile) return 'low'; // Aggressively use low quality on mobile to fix lag
         return 'high';
     });
 
     // Calculate recommended DPR limit
     const maxDPR = $derived.by(() => {
         if (isLowEnd) return 1;
-        if (isMobile) return 1.5;
+        if (isMobile) return 1.0; // Force 1.0 DPR on mobile for speed
         return browser ? window.devicePixelRatio : 2;
     });
 
@@ -67,7 +67,7 @@ function createMobilePerformance() {
     if (browser) {
         window.addEventListener('resize', () => {
             windowWidth = window.innerWidth;
-            isMobileDevice = window.innerWidth < 768 || 
+            isMobileDevice = window.innerWidth < 768 ||
                 /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         });
     }

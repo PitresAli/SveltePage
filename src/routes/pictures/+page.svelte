@@ -426,6 +426,10 @@
             <!-- Side Shadow Gradients (Desktop) -->
             <div class="side-gradient side-gradient-left"></div>
             <div class="side-gradient side-gradient-right"></div>
+
+            <!-- Vertical Shadow Gradients (Mobile) -->
+            <div class="vertical-gradient vertical-gradient-top"></div>
+            <div class="vertical-gradient vertical-gradient-bottom"></div>
         {:else}
             <GallerySkeleton count={photos.length} />
         {/if}
@@ -625,8 +629,6 @@
     @media (max-width: 640px) {
         .back-button-container {
             top: 32px;
-            left: 16px;
-            transform: none;
         }
 
         .pictures-header {
@@ -661,9 +663,40 @@
 
     .side-gradient-right {
         right: 0;
-        /* Increased strength by ~40% (added density stop) */
+        /* Increased strength by ~40% */
         background: linear-gradient(
             to left,
+            rgba(0, 0, 0, 1) 0%,
+            rgba(0, 0, 0, 0.7) 40%,
+            transparent 100%
+        );
+    }
+
+    /* Vertical Shadow Gradients for Mobile */
+    .vertical-gradient {
+        display: none; /* Hidden by default (desktop) */
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 25%;
+        pointer-events: none;
+        z-index: 20000;
+    }
+
+    .vertical-gradient-top {
+        top: 0;
+        background: linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 1) 0%,
+            rgba(0, 0, 0, 0.7) 40%,
+            transparent 100%
+        );
+    }
+
+    .vertical-gradient-bottom {
+        bottom: 0;
+        background: linear-gradient(
+            to top,
             rgba(0, 0, 0, 1) 0%,
             rgba(0, 0, 0, 0.7) 40%,
             transparent 100%
@@ -673,6 +706,10 @@
     @media (max-width: 640px) {
         .side-gradient {
             display: none;
+        }
+
+        .vertical-gradient {
+            display: block;
         }
     }
 

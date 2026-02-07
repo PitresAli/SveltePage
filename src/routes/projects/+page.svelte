@@ -525,8 +525,6 @@
 
         .back-button-container {
             top: 32px;
-            left: 16px;
-            transform: none;
         }
     }
 
