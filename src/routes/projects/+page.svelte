@@ -178,11 +178,12 @@
     </div>
 
     <!-- Page title with view transition -->
-    <header class="page-header" style="view-transition-name: page-header;">
+    <header class="page-header">
         <h1
-            style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em);"
+            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
-            PROJECTS
+            projects
         </h1>
     </header>
 
@@ -209,7 +210,9 @@
     {#if spotlightProject}
         <aside class="spotlight-info">
             <div class="info-content">
-                <h2 class="project-title">{spotlightProject.title}</h2>
+                <h2 class="project-title" style="text-transform: lowercase;">
+                    {spotlightProject.title}
+                </h2>
                 <p class="project-year">{spotlightProject.year}</p>
                 <p class="project-description">
                     {spotlightProject.description}
@@ -327,18 +330,6 @@
     }
 
     .page-header h1 {
-        font-size: clamp(1.5rem, 5vw, 3.5rem);
-        font-weight: 700;
-        background: linear-gradient(
-            to bottom,
-            white,
-            rgba(255, 255, 255, 0.8),
-            rgba(255, 255, 255, 0.4)
-        );
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        text-transform: uppercase;
         margin: 0;
     }
 
@@ -412,7 +403,6 @@
         color: rgba(255, 255, 255, 0.4);
         font-size: 0.75rem;
         letter-spacing: 0.1em;
-        text-transform: uppercase;
         animation: pulse 2s ease-in-out infinite;
         pointer-events: none;
     }
@@ -469,10 +459,6 @@
     @media (max-width: 768px) {
         .page-header {
             top: 32px;
-        }
-
-        .page-header h1 {
-            font-size: clamp(1.25rem, 8vw, 2.5rem);
         }
 
         .spotlight-info {
@@ -548,6 +534,17 @@
 
         .project-description {
             font-size: 1.19rem;
+        }
+    }
+
+    @media (max-width: 640px) {
+        .back-button-container {
+            top: 16px;
+        }
+
+        .page-header {
+            top: 16px;
+            padding-top: 30px;
         }
     }
 

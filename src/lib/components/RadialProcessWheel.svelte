@@ -10,76 +10,91 @@
     const processSteps = [
         {
             id: 1,
-            title: "Inspired Sketch",
-            shortTitle: "Sketch",
-            description: "Initial creative exploration—capturing the essence of humanoid form through rapid ideation and expressive line work.",
+            title: "inspired sketch",
+            shortTitle: "sketch",
+            description:
+                "Initial creative exploration—capturing the essence of humanoid form through rapid ideation and expressive line work.",
             icon: "M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5", // Layers icon placeholder
-            images: ["/images/projects/projects/noid/1/step1.webp", "/images/projects/projects/noid/1/RobotPoseFirst.webp"],
-            bgColor: "#f5f0eb"
+            images: [
+                "/images/projects/projects/noid/1/step1.webp",
+                "/images/projects/projects/noid/1/RobotPoseFirst.webp",
+            ],
+            bgColor: "#f5f0eb",
         },
         {
             id: 2,
-            title: "Research",
-            shortTitle: "Research",
-            description: "Deep-dive into humanoid robotics, existing designs, and emerging technologies to inform design decisions.",
+            title: "research",
+            shortTitle: "research",
+            description:
+                "Deep-dive into humanoid robotics, existing designs, and emerging technologies to inform design decisions.",
             icon: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z", // Search icon placeholder
             images: ["/images/projects/projects/noid/2/step2.webp"],
-            bgColor: "#e8f0f5"
+            bgColor: "#e8f0f5",
         },
         {
             id: 3,
-            title: "Requirements",
-            shortTitle: "Specs",
-            description: "Defining functional specifications, constraints, and performance targets for the humanoid system.",
+            title: "requirements",
+            shortTitle: "specs",
+            description:
+                "Defining functional specifications, constraints, and performance targets for the humanoid system.",
             icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4", // Clipboard check placeholder
             images: ["/images/projects/projects/noid/3/step3.webp"],
-            bgColor: "#f0f5e8"
+            bgColor: "#f0f5e8",
         },
         {
             id: 4,
-            title: "Final Sketches",
-            shortTitle: "Refine",
-            description: "Developmental sketches evolving into finalized concepts—refining proportions, joints, and aesthetic language.",
+            title: "final sketches",
+            shortTitle: "refine",
+            description:
+                "Developmental sketches evolving into finalized concepts—refining proportions, joints, and aesthetic language.",
             icon: "M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z", // Pencil icon placeholder
             images: ["/images/projects/projects/noid/4/step4.webp"],
-            bgColor: "#f5f5f0"
+            bgColor: "#f5f5f0",
         },
         {
             id: 5,
-            title: "Sculpting",
-            shortTitle: "Sculpt",
-            description: "Iterating and developing the design through digital sculpting—exploring form, surface, and mechanical integration.",
+            title: "sculpting",
+            shortTitle: "sculpt",
+            description:
+                "Iterating and developing the design through digital sculpting—exploring form, surface, and mechanical integration.",
             icon: "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z", // Flask/sculpt placeholder
             images: ["/images/projects/projects/noid/5/step5.webp"],
-            bgColor: "#f0e8f5"
+            bgColor: "#f0e8f5",
         },
         {
             id: 6,
-            title: "Optimizing",
-            shortTitle: "Optimize",
-            description: "Optimizing the model and mechanisms for manufacturing feasibility, structural integrity, and kinetic performance.",
+            title: "optimizing",
+            shortTitle: "optimize",
+            description:
+                "Optimizing the model and mechanisms for manufacturing feasibility, structural integrity, and kinetic performance.",
             icon: "M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z", // Gear icon placeholder
             images: ["/images/projects/projects/noid/6/step6.webp"],
-            bgColor: "#e8f5f0"
+            bgColor: "#e8f5f0",
         },
         {
             id: 7,
-            title: "Materializing",
-            shortTitle: "Build",
-            description: "Bringing the digital model into physical reality—material selection, prototyping, and assembly verification.",
+            title: "materializing",
+            shortTitle: "build",
+            description:
+                "Bringing the digital model into physical reality—material selection, prototyping, and assembly verification.",
             icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4", // Cube icon placeholder
             images: ["/images/projects/projects/noid/7/step7.webp"],
-            bgColor: "#f5e8e8"
+            bgColor: "#f5e8e8",
         },
         {
             id: 8,
-            title: "Rendering",
-            shortTitle: "Render",
-            description: "Animating and rendering the final humanoid—creating cinematic visualizations that showcase the design's potential.",
+            title: "rendering",
+            shortTitle: "render",
+            description:
+                "Animating and rendering the final humanoid—creating cinematic visualizations that showcase the design's potential.",
             icon: "M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z", // Video icon placeholder
-            images: ["/images/projects/projects/noid/8/step8.webp", "/images/projects/projects/noid/8/Obrázek1.webp", "/images/projects/projects/noid/8/Obrázek2.webp"],
-            bgColor: "#f0f0f5"
-        }
+            images: [
+                "/images/projects/projects/noid/8/step8.webp",
+                "/images/projects/projects/noid/8/Obrázek1.webp",
+                "/images/projects/projects/noid/8/Obrázek2.webp",
+            ],
+            bgColor: "#f0f0f5",
+        },
     ];
 
     // State - initialize with 0, will be set on mount if initialStep is different
@@ -103,9 +118,9 @@
 
     // Preload all step images
     $effect(() => {
-        if (typeof window !== 'undefined') {
-            processSteps.forEach(step => {
-                step.images.forEach(src => {
+        if (typeof window !== "undefined") {
+            processSteps.forEach((step) => {
+                step.images.forEach((src) => {
                     if (!preloadedImages.has(src)) {
                         const img = new Image();
                         img.src = src;
@@ -153,9 +168,9 @@
             const currentAngle = getAngleFromCenter(e, target);
             const angleDiff = currentAngle - dragStartAngle;
             rotationAngle = dragStartRotation + angleDiff;
-            
+
             // Calculate which step we're closest to
-            const normalizedAngle = (((-rotationAngle % 360) + 360) % 360);
+            const normalizedAngle = ((-rotationAngle % 360) + 360) % 360;
             const newStep = Math.round(normalizedAngle / 45) % 8;
             if (newStep !== activeStep) {
                 activeStep = newStep;
@@ -167,7 +182,7 @@
     function handleDragEnd(e) {
         if (!isDragging) return;
         isDragging = false;
-        
+
         // Snap to nearest step
         const targetAngle = activeStep * -45;
         rotationAngle = targetAngle;
@@ -198,7 +213,7 @@
     function openLightbox() {
         isTransitioning = true;
         lightboxImageIndex = 0;
-        
+
         // Generate satellite sphere positions
         const numSatellites = Math.min(currentStep.images.length - 1, 5);
         const newSatellites = [];
@@ -210,11 +225,11 @@
                 y: Math.sin(angle) * radius,
                 size: 60 + Math.random() * 40,
                 delay: i * 80,
-                imageIndex: i + 1
+                imageIndex: i + 1,
             });
         }
         satelliteSpheres = newSatellites;
-        
+
         // Transition sequence
         sphereScale = 0;
         setTimeout(() => {
@@ -247,7 +262,10 @@
         } else if (e.key === "ArrowLeft") {
             lightboxImageIndex = Math.max(0, lightboxImageIndex - 1);
         } else if (e.key === "ArrowRight") {
-            lightboxImageIndex = Math.min(currentStep.images.length - 1, lightboxImageIndex + 1);
+            lightboxImageIndex = Math.min(
+                currentStep.images.length - 1,
+                lightboxImageIndex + 1,
+            );
         }
     }
 
@@ -261,7 +279,7 @@
             activeStep = initialStep;
             rotationAngle = initialStep * -45;
         }
-        
+
         window.addEventListener("keydown", handleLightboxKeydown);
         return () => {
             window.removeEventListener("keydown", handleLightboxKeydown);
@@ -271,7 +289,7 @@
 
 <div class="radial-wheel-container">
     <!-- Background Sphere with Image -->
-    <div 
+    <div
         class="background-sphere"
         style:transform="scale({sphereScale})"
         style:background-image="url({currentStep.images[0]})"
@@ -282,11 +300,13 @@
     <!-- Process Title (above wheel) -->
     <div class="process-header">
         <span class="step-number">0{activeStep + 1}</span>
-        <h2 class="step-title">{currentStep.title}</h2>
+        <h2 class="step-title" style="text-transform: lowercase;">
+            {currentStep.title}
+        </h2>
     </div>
 
     <!-- Main Wheel Assembly -->
-    <div 
+    <div
         class="wheel-assembly"
         bind:this={wheelRef}
         onmousedown={handleDragStart}
@@ -303,10 +323,7 @@
         tabindex="0"
     >
         <!-- Radial Steps -->
-        <div 
-            class="radial-steps"
-            style:transform="rotate({rotationAngle}deg)"
-        >
+        <div class="radial-steps" style:transform="rotate({rotationAngle}deg)">
             {#each processSteps as step, index}
                 {@const stepAngle = index * 45}
                 {@const isActive = index === activeStep}
@@ -315,12 +332,28 @@
                     class="step-item"
                     class:active={isActive}
                     style:--step-angle="{stepAngle}deg"
-                    style:--opacity={isActive ? 1 : Math.max(0.15, 1 - distance * 0.25)}
-                    style:--scale={isActive ? 1.15 : Math.max(0.7, 1 - distance * 0.1)}
+                    style:--opacity={isActive
+                        ? 1
+                        : Math.max(0.15, 1 - distance * 0.25)}
+                    style:--scale={isActive
+                        ? 1.15
+                        : Math.max(0.7, 1 - distance * 0.1)}
                     onclick={() => handleStepClick(index)}
                 >
-                    <div class="step-icon-wrapper" style:transform="rotate({-rotationAngle - stepAngle}deg)">
-                        <svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <div
+                        class="step-icon-wrapper"
+                        style:transform="rotate({-rotationAngle -
+                            stepAngle}deg)"
+                    >
+                        <svg
+                            class="step-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
                             <path d={step.icon} />
                         </svg>
                         <span class="step-label">{step.shortTitle}</span>
@@ -330,15 +363,9 @@
         </div>
 
         <!-- Center Control Assembly -->
-        <div 
-            class="center-assembly"
-            bind:this={centerRef}
-        >
+        <div class="center-assembly" bind:this={centerRef}>
             <!-- Main Draggable Circle -->
-            <div 
-                class="main-circle"
-                class:dragging={isDragging}
-            >
+            <div class="main-circle" class:dragging={isDragging}>
                 <!-- Offset Inner Circle (rotates with wheel) -->
                 <button
                     class="offset-circle"
@@ -355,9 +382,16 @@
                     onclick={handleCenterButtonClick}
                     aria-label="View details"
                 >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                    >
                         <circle cx="12" cy="12" r="3" />
-                        <path d="M12 2v4m0 12v4m10-10h-4M6 12H2m15.07-5.07l-2.83 2.83m-4.48 4.48l-2.83 2.83m0-10.14l2.83 2.83m4.48 4.48l2.83 2.83" />
+                        <path
+                            d="M12 2v4m0 12v4m10-10h-4M6 12H2m15.07-5.07l-2.83 2.83m-4.48 4.48l-2.83 2.83m0-10.14l2.83 2.83m4.48 4.48l2.83 2.83"
+                        />
                     </svg>
                 </button>
             </div>
@@ -374,7 +408,7 @@
 {#if showLightbox}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div 
+    <div
         class="lightbox-backdrop"
         onclick={closeLightbox}
         transition:fade={{ duration: 300 }}
@@ -384,23 +418,30 @@
         <div class="lightbox-content" onclick={(e) => e.stopPropagation()}>
             <!-- Back Button -->
             <button class="lightbox-back" onclick={closeLightbox}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                >
                     <path d="M19 12H5m7-7l-7 7 7 7" />
                 </svg>
-                <span>Back</span>
+                <span>back</span>
             </button>
 
             <!-- Title -->
-            <h2 class="lightbox-title">{currentStep.title}</h2>
+            <h2 class="lightbox-title" style="text-transform: lowercase;">
+                {currentStep.title}
+            </h2>
 
             <!-- Main Sphere -->
-            <div 
+            <div
                 class="lightbox-main-sphere"
                 style:transform="scale({sphereScale})"
                 transition:scale={{ duration: 400, easing: backOut }}
             >
-                <img 
-                    src={currentStep.images[lightboxImageIndex]} 
+                <img
+                    src={currentStep.images[lightboxImageIndex]}
                     alt={currentStep.title}
                     class="lightbox-image"
                 />
@@ -411,16 +452,22 @@
                 {#if currentStep.images[satellite.imageIndex]}
                     <button
                         class="satellite-sphere"
-                        class:active={lightboxImageIndex === satellite.imageIndex}
+                        class:active={lightboxImageIndex ===
+                            satellite.imageIndex}
                         style:--x="{satellite.x}px"
                         style:--y="{satellite.y}px"
                         style:--size="{satellite.size}px"
                         style:--delay="{satellite.delay}ms"
-                        onclick={() => selectSatelliteImage(satellite.imageIndex)}
-                        transition:scale={{ duration: 300, delay: satellite.delay, easing: backOut }}
+                        onclick={() =>
+                            selectSatelliteImage(satellite.imageIndex)}
+                        transition:scale={{
+                            duration: 300,
+                            delay: satellite.delay,
+                            easing: backOut,
+                        }}
                     >
-                        <img 
-                            src={currentStep.images[satellite.imageIndex]} 
+                        <img
+                            src={currentStep.images[satellite.imageIndex]}
                             alt="{currentStep.title} detail {i + 1}"
                         />
                     </button>
@@ -456,8 +503,9 @@
         background-size: cover;
         background-position: center;
         filter: blur(0px);
-        transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), 
-                    background-image 0.3s ease;
+        transition:
+            transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+            background-image 0.3s ease;
         z-index: 0;
         overflow: hidden;
     }
@@ -532,9 +580,12 @@
         background: none;
         border: none;
         cursor: pointer;
-        transform: rotate(var(--step-angle)) translateY(-140px) rotate(calc(-1 * var(--step-angle)));
+        transform: rotate(var(--step-angle)) translateY(-140px)
+            rotate(calc(-1 * var(--step-angle)));
         opacity: var(--opacity);
-        transition: opacity 0.3s ease, transform 0.3s ease;
+        transition:
+            opacity 0.3s ease,
+            transform 0.3s ease;
     }
 
     .step-item.active {
@@ -554,7 +605,9 @@
         width: 32px;
         height: 32px;
         color: #333;
-        transition: color 0.3s ease, transform 0.3s ease;
+        transition:
+            color 0.3s ease,
+            transform 0.3s ease;
     }
 
     .step-item.active .step-icon {
@@ -567,10 +620,12 @@
         font-size: 0.7rem;
         font-weight: 500;
         color: #666;
-        text-transform: uppercase;
+        text-transform: lowercase;
         letter-spacing: 0.05em;
         white-space: nowrap;
-        transition: color 0.3s ease, opacity 0.3s ease;
+        transition:
+            color 0.3s ease,
+            opacity 0.3s ease;
     }
 
     .step-item.active .step-label {
@@ -598,17 +653,24 @@
         width: 100%;
         height: 100%;
         border-radius: 50%;
-        background: linear-gradient(145deg, #f8f8f8 0%, #e8e8e8 50%, #d8d8d8 100%);
-        box-shadow: 
+        background: linear-gradient(
+            145deg,
+            #f8f8f8 0%,
+            #e8e8e8 50%,
+            #d8d8d8 100%
+        );
+        box-shadow:
             0 4px 20px rgba(0, 0, 0, 0.1),
             0 8px 40px rgba(0, 0, 0, 0.05),
             inset 0 2px 4px rgba(255, 255, 255, 0.8),
             inset 0 -2px 4px rgba(0, 0, 0, 0.05);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        transition:
+            transform 0.2s ease,
+            box-shadow 0.2s ease;
     }
 
     .main-circle:hover {
-        box-shadow: 
+        box-shadow:
             0 6px 24px rgba(0, 0, 0, 0.12),
             0 12px 48px rgba(0, 0, 0, 0.08),
             inset 0 2px 4px rgba(255, 255, 255, 0.9),
@@ -630,19 +692,20 @@
         border-radius: 50%;
         border: none;
         background: linear-gradient(145deg, #fff 0%, #e0e0e0 100%);
-        box-shadow: 
+        box-shadow:
             0 2px 8px rgba(0, 0, 0, 0.15),
             inset 0 1px 2px rgba(255, 255, 255, 0.9);
         cursor: pointer;
-        transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), 
-                    box-shadow 0.2s ease,
-                    background 0.2s ease;
+        transition:
+            transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+            box-shadow 0.2s ease,
+            background 0.2s ease;
         z-index: 5;
     }
 
     .offset-circle:hover {
         background: linear-gradient(145deg, #fff 0%, #d0d0d0 100%);
-        box-shadow: 
+        box-shadow:
             0 3px 12px rgba(0, 0, 0, 0.2),
             inset 0 1px 2px rgba(255, 255, 255, 1);
     }
@@ -658,7 +721,11 @@
         width: 10px;
         height: 10px;
         border-radius: 50%;
-        background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), transparent 70%);
+        background: radial-gradient(
+            circle at 30% 30%,
+            rgba(255, 255, 255, 0.9),
+            transparent 70%
+        );
     }
 
     /* Center Button */
@@ -677,16 +744,18 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 
+        box-shadow:
             0 4px 16px rgba(0, 0, 0, 0.3),
             inset 0 1px 2px rgba(255, 255, 255, 0.1);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        transition:
+            transform 0.2s ease,
+            box-shadow 0.2s ease;
         z-index: 10;
     }
 
     .center-button:hover {
         transform: translate(-50%, -50%) scale(1.08);
-        box-shadow: 
+        box-shadow:
             0 6px 24px rgba(0, 0, 0, 0.4),
             inset 0 1px 2px rgba(255, 255, 255, 0.15);
     }
@@ -809,7 +878,9 @@
         background: none;
         cursor: pointer;
         box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        transition:
+            transform 0.3s ease,
+            box-shadow 0.3s ease;
         padding: 0;
     }
 
@@ -819,7 +890,9 @@
     }
 
     .satellite-sphere.active {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.8), 0 15px 50px rgba(0, 0, 0, 0.5);
+        box-shadow:
+            0 0 0 3px rgba(255, 255, 255, 0.8),
+            0 15px 50px rgba(0, 0, 0, 0.5);
     }
 
     .satellite-sphere img {
@@ -850,7 +923,8 @@
             width: 60px;
             height: 60px;
             margin: -30px;
-            transform: rotate(var(--step-angle)) translateY(-110px) rotate(calc(-1 * var(--step-angle)));
+            transform: rotate(var(--step-angle)) translateY(-110px)
+                rotate(calc(-1 * var(--step-angle)));
         }
 
         .step-icon {
@@ -905,7 +979,8 @@
         }
 
         .step-item {
-            transform: rotate(var(--step-angle)) translateY(-90px) rotate(calc(-1 * var(--step-angle)));
+            transform: rotate(var(--step-angle)) translateY(-90px)
+                rotate(calc(-1 * var(--step-angle)));
         }
 
         .step-label {

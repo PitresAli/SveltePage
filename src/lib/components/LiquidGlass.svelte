@@ -3,13 +3,20 @@
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
     import { MultiPassRenderer } from "$lib/webgl/MultiPassRenderer.js";
     import { computeGaussianKernel } from "$lib/webgl/gaussianKernel.js";
-    import { vertexShader, blurVShader, blurHShader, mainFragmentShader } from "$lib/webgl/shaders.js";
+    import { vertexShader, blurVShader, blurHShader, mainFragmentShader, mainFragmentShaderPolygon } from "$lib/webgl/shaders.js";
 
     let {
         imageSrc = "",
         isHovered = false,
         highlightBias = 1,
         transitionDelay = 0,
+        // Shape mode: 'circle' (default) or 'polygon' (Voronoi cells)
+        shapeMode = 'circle',
+        // Polygon mode props
+        polygonVertices = [],   // flat [x1,y1, x2,y2, ...] in pixel space relative to canvas
+        cornerRadius = 15,      // rounding radius in pixels
+        cellCenter = [0, 0],    // centroid in pixel space
+        maxDepth = 100,         // max inscribed distance for normalization
         // Glass shape control
         maskRadius = 0.5,
         maskRadiusPxOffset = 0,
@@ -86,6 +93,8 @@
     let isVisible = true;
     let blurWeights = null;
     let lastCanvasSize = 0;
+    let lastCanvasW = 0;
+    let lastCanvasH = 0;
     let isAnimating = false;
 
     // Resolve quality level using centralized performance detection
@@ -109,7 +118,9 @@
         baseDispersion, hoverDispersion, effectiveBlurRadius,
         fresnelRange, fresnelHardness, fresnelFactor,
         glareAngle, glareFactor, glareConvergence, glareRange, glareHardness,
-        shineStrength, lightingIntensity, tintColor, resolvedQuality, highlightBias
+        shineStrength, lightingIntensity, tintColor, resolvedQuality, highlightBias,
+        // Polygon mode deps
+        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth
     });
 
     function initWebGL() {
@@ -130,7 +141,9 @@
         // Add render passes: vBlur → hBlur → main (to screen)
         renderer.addPass('vBlur', vertexShader, blurVShader, false);
         renderer.addPass('hBlur', vertexShader, blurHShader, false);
-        renderer.addPass('main', vertexShader, mainFragmentShader, true);
+        // Choose shader based on shape mode
+        const fragShader = shapeMode === 'polygon' ? mainFragmentShaderPolygon : mainFragmentShader;
+        renderer.addPass('main', vertexShader, fragShader, true);
 
         // Create image textures
         texture = gl.createTexture();
@@ -275,7 +288,22 @@
         main.setUniform('u_textureSizeOld', [textureSizeOld.width, textureSizeOld.height]);
 
         // Glass shape
-        main.setUniform('u_maskRadius', effectiveMaskRadius);
+        if (shapeMode === 'polygon') {
+            // Polygon mode: set polygon uniforms
+            const MAX_VERTS = 20;
+            const polyData = new Float32Array(MAX_VERTS * 2);
+            const vertCount = Math.min(polygonVertices.length / 2, MAX_VERTS);
+            for (let i = 0; i < vertCount * 2; i++) {
+                polyData[i] = polygonVertices[i];
+            }
+            main.setUniform2fv('u_polyVertices', polyData);
+            main.setUniformInt('u_polyCount', vertCount);
+            main.setUniform('u_cornerRadius', cornerRadius);
+            main.setUniform('u_cellCenter', cellCenter);
+            main.setUniform('u_maxDepth', maxDepth);
+        } else {
+            main.setUniform('u_maskRadius', effectiveMaskRadius);
+        }
 
         // Snell's law refraction
         main.setUniform('u_refThickness', effectiveRefThickness);
@@ -338,23 +366,43 @@
     function handleResize() {
         if (!container || !canvas) return;
         const rect = container.getBoundingClientRect();
-        // Force square canvas using smallest dimension
-        const size = Math.min(rect.width, rect.height);
-        // Limit DPI on mobile
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
-        const pixelSize = Math.round(size * dpr);
 
-        if (pixelSize !== lastCanvasSize && pixelSize > 0) {
-            canvas.width = pixelSize;
-            canvas.height = pixelSize;
-            canvas.style.width = size + "px";
-            canvas.style.height = size + "px";
-            lastCanvasSize = pixelSize;
+        if (shapeMode === 'polygon') {
+            // Polygon mode: use full container dimensions (not square)
+            const pw = Math.round(rect.width * dpr);
+            const ph = Math.round(rect.height * dpr);
 
-            if (renderer) {
-                renderer.resize(pixelSize, pixelSize);
+            if ((pw !== lastCanvasW || ph !== lastCanvasH) && pw > 0 && ph > 0) {
+                canvas.width = pw;
+                canvas.height = ph;
+                canvas.style.width = rect.width + "px";
+                canvas.style.height = rect.height + "px";
+                lastCanvasW = pw;
+                lastCanvasH = ph;
+
+                if (renderer) {
+                    renderer.resize(pw, ph);
+                }
+                wake();
             }
-            wake();
+        } else {
+            // Circle mode: force square canvas
+            const size = Math.min(rect.width, rect.height);
+            const pixelSize = Math.round(size * dpr);
+
+            if (pixelSize !== lastCanvasSize && pixelSize > 0) {
+                canvas.width = pixelSize;
+                canvas.height = pixelSize;
+                canvas.style.width = size + "px";
+                canvas.style.height = size + "px";
+                lastCanvasSize = pixelSize;
+
+                if (renderer) {
+                    renderer.resize(pixelSize, pixelSize);
+                }
+                wake();
+            }
         }
     }
 
@@ -426,14 +474,14 @@
     });
 </script>
 
-<div class="liquid-glass-container" bind:this={container}>
+<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon'} bind:this={container}>
     <canvas
         bind:this={canvas}
         class="liquid-glass-canvas"
+        class:polygon-canvas={shapeMode === 'polygon'}
         onmousemove={handleMouseMove}
         style="opacity: {canvasOpacity};"
     ></canvas>
-    <!-- Vignette removed for cleaner WebGL effect -->
 </div>
 
 <style>
@@ -449,11 +497,23 @@
         overflow: hidden;
     }
 
+    .liquid-glass-container.polygon-mode {
+        aspect-ratio: unset;
+        border-radius: 0;
+    }
+
     .liquid-glass-canvas {
         display: block;
         border-radius: 50%;
         overflow: hidden;
         transition: opacity 1200ms cubic-bezier(0.1, 0.7, 0.2, 0.95);
         aspect-ratio: 1 / 1;
+    }
+
+    .liquid-glass-canvas.polygon-canvas {
+        border-radius: 0;
+        aspect-ratio: unset;
+        width: 100%;
+        height: 100%;
     }
 </style>

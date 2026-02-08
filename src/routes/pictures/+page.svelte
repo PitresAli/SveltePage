@@ -8,8 +8,7 @@
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
     import GallerySkeleton from "$lib/components/loaders/GallerySkeleton.svelte";
-    import PackedGallery from "./PackedGallery.svelte";
-    import { ImageCycler } from "./imageCycler.svelte.js";
+    import VoronoiGallery from "./VoronoiGallery.svelte";
     import SettingsPanel from "$lib/components/SettingsPanel.svelte";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
@@ -26,6 +25,24 @@
     let touchStartY = $state(0);
     let touchDeltaX = $state(0);
     let isSwiping = $state(false);
+
+    // Radial Gradient Settings (Temporary)
+    // Radial Gradient Settings (Temporary)
+    let showGradientControls = $state(false);
+    let showGlassSettings = $state(false);
+    let radialSettings = $state({
+        inner: 79,
+        outer: 100,
+        opacity: 1.0, // Start opaque
+        width: 75,
+        height: 0, // Start closed (horizontal line)
+    });
+
+    // Target values for animation
+    const targetGradient = {
+        opacity: 0.8,
+        height: 53,
+    };
 
     // Scroll state (minimal, no sticky header needed - page doesn't scroll)
     let headerElement = $state(null);
@@ -124,9 +141,6 @@
         },
     ];
 
-    // Image Cycler
-    const cycler = new ImageCycler(photos);
-
     // Hover and expansion state
     let hoveredIndex = $state(-1);
     let hoverTimeout = $state(null);
@@ -168,13 +182,41 @@
     onMount(() => {
         setTimeout(() => (mounted = true), 50);
 
-        // Start cycling
-        cycler.start();
-
         // Simulate minimum loading time for effect (and to wait for layout)
         setTimeout(() => {
             pageLoading = false;
-        }, 50);
+        }, 600);
+
+        // Smooth reveal animation
+        // Target: height -> 53, opacity -> 0.8
+        const startHeight = 0;
+        const targetHeight = 53;
+        const startOpacity = 1.0;
+        const targetOpacity = 0.8;
+        const duration = 1500;
+        const startTime = performance.now();
+
+        const animate = (time) => {
+            const elapsed = time - startTime;
+            const t = Math.min(elapsed / duration, 1);
+            // Ease out cubic
+            const ease = 1 - Math.pow(1 - t, 3);
+
+            radialSettings.height =
+                startHeight + (targetHeight - startHeight) * ease;
+            radialSettings.opacity =
+                startOpacity + (targetOpacity - startOpacity) * ease;
+
+            if (t < 1) requestAnimationFrame(animate);
+        };
+        requestAnimationFrame(animate);
+
+        // Expose debug commands to console
+        window.debugSettings = (show = true) => {
+            showGradientControls = show;
+            showGlassSettings = show;
+            console.log(show ? "Settings opened." : "Settings hidden.");
+        };
 
         window.addEventListener("mousemove", resetIdleTimer);
         window.addEventListener("mousedown", resetIdleTimer);
@@ -183,25 +225,35 @@
         resetIdleTimer();
 
         return () => {
-            cycler.stop();
             window.removeEventListener("mousemove", resetIdleTimer);
             window.removeEventListener("mousedown", resetIdleTimer);
             window.removeEventListener("keydown", resetIdleTimer);
             if (idleTimer) clearTimeout(idleTimer);
             if (hoverTimeout) clearTimeout(hoverTimeout);
+            delete window.debugSettings;
         };
+    });
+
+    // Animate gradient entrance
+    $effect(() => {
+        if (mounted && !pageLoading) {
+            // Start animation after a brief delay
+            setTimeout(() => {
+                radialSettings.height = targetGradient.height;
+                radialSettings.opacity = targetGradient.opacity;
+            }, 100);
+        }
     });
 
     function handleClick(photo, index, event) {
         // Keep hover state open - the grid image stays expanded under the lightbox
         lightboxPhoto = photo;
-        // Store the original photo array index for reliable tracking
-        lightboxIndex = cycler.activeIndices[index];
+        // Store the photo array index directly
+        lightboxIndex = index;
         expandedHoverIndex = index;
         lightboxLoading = true;
         isTransitioning = true;
         showLightboxContent = false;
-        cycler.pause();
         document.body.style.overflow = "hidden"; // Lock page scroll
 
         // Preload image
@@ -240,7 +292,6 @@
         expandedHoverIndex = -1;
         isTransitioning = false;
         transitioningImageRect = null;
-        cycler.resume();
         document.body.style.overflow = ""; // Unlock page scroll
 
         // Close the hover state after 0.5s delay when exiting lightbox
@@ -393,12 +444,12 @@
     </div>
 
     <!-- Page title (matches projects page positioning and gradient) -->
-    <header class="pictures-header" style="view-transition-name: page-header;">
+    <header class="pictures-header">
         <h1
-            class="page-title"
-            style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em);"
+            class="page-title text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
-            PICTURES
+            gallery
         </h1>
     </header>
 
@@ -408,30 +459,92 @@
         style="view-transition-name: page-content;"
     >
         {#if mounted && !pageLoading}
-            <!-- Packed Gallery (Universal) -->
-            <PackedGallery
-                images={cycler.currentImages}
-                allPhotos={photos}
+            <!-- Voronoi Balloon Gallery -->
+            <VoronoiGallery
+                images={photos}
                 onHoverChange={(hovered) => {
-                    if (hovered) cycler.pause();
-                    else if (!lightboxPhoto) cycler.resume();
+                    // Could pause idle timer etc.
                 }}
-                onScroll={(delta) => cycler.scroll(delta)}
                 onImageClick={(index) => {
                     const photo = photos[index];
                     handleClick(photo, index);
                 }}
             />
+        {/if}
 
-            <!-- Side Shadow Gradients (Desktop) -->
-            <div class="side-gradient side-gradient-left"></div>
-            <div class="side-gradient side-gradient-right"></div>
+        <!-- Radial Gradient Overlay -->
+        <div
+            class="radial-gradient-overlay"
+            style="--inner: {radialSettings.inner}%; --outer: {radialSettings.outer}%; --opacity: {radialSettings.opacity}; --width: {radialSettings.width}; --height: {radialSettings.height};"
+        ></div>
 
-            <!-- Vertical Shadow Gradients (Mobile) -->
-            <div class="vertical-gradient vertical-gradient-top"></div>
-            <div class="vertical-gradient vertical-gradient-bottom"></div>
-        {:else}
-            <GallerySkeleton count={photos.length} />
+        <!-- Temporary Gradient Controls -->
+        {#if showGradientControls}
+            <div class="gradient-controls">
+                <div class="control-header">
+                    <span>gradient settings</span>
+                    <button
+                        onclick={() => (showGradientControls = false)}
+                        class="close-btn">×</button
+                    >
+                </div>
+                <div class="control-group">
+                    <label>
+                        inner: {radialSettings.inner}%
+                        <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            bind:value={radialSettings.inner}
+                        />
+                    </label>
+                </div>
+                <div class="control-group">
+                    <label>
+                        outer: {radialSettings.outer}%
+                        <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            bind:value={radialSettings.outer}
+                        />
+                    </label>
+                </div>
+                <div class="control-group">
+                    <label>
+                        opacity: {radialSettings.opacity}
+                        <input
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.05"
+                            bind:value={radialSettings.opacity}
+                        />
+                    </label>
+                </div>
+                <div class="control-group">
+                    <label>
+                        width: {radialSettings.width}%
+                        <input
+                            type="range"
+                            min="10"
+                            max="150"
+                            bind:value={radialSettings.width}
+                        />
+                    </label>
+                </div>
+                <div class="control-group">
+                    <label>
+                        height: {radialSettings.height}%
+                        <input
+                            type="range"
+                            min="10"
+                            max="150"
+                            bind:value={radialSettings.height}
+                        />
+                    </label>
+                </div>
+            </div>
         {/if}
     </div>
 </main>
@@ -544,8 +657,8 @@
                         </div>
 
                         <h2
-                            class="text-3xl md:text-4xl lg:text-4xl font-bold text-white mb-4 uppercase tracking-[0.15em]"
-                            style="font-family: var(--heading-font, 'Italiana', serif)"
+                            class="text-3xl md:text-4xl lg:text-4xl font-bold text-white mb-4 tracking-[0.15em]"
+                            style="font-family: var(--heading-font, 'Italiana', serif); text-transform: lowercase;"
                         >
                             {lightboxPhoto.title}
                         </h2>
@@ -559,7 +672,7 @@
                         </p>
 
                         <div
-                            class="flex items-center gap-4 text-[10px] uppercase tracking-[0.3em] font-semibold text-white/30"
+                            class="flex items-center gap-4 text-[10px] tracking-[0.3em] font-semibold text-white/30"
                         >
                             <span
                                 >{String(lightboxIndex + 1).padStart(
@@ -577,7 +690,7 @@
 {/if}
 
 <!-- <StarField active={isIdle} /> -->
-<SettingsPanel />
+<SettingsPanel forceOpen={showGlassSettings} />
 
 <style>
     /* Lightbox Styles */
@@ -590,7 +703,8 @@
         z-index: 200;
         /* Massive shadow for visibility */
         filter: drop-shadow(0 0 20px rgba(0, 0, 0, 1))
-            drop-shadow(0 0 40px rgba(0, 0, 0, 1));
+            drop-shadow(0 0 40px rgba(0, 0, 0, 1))
+            drop-shadow(0 0 60px rgba(0, 0, 0, 1));
     }
 
     .pictures-header {
@@ -604,22 +718,11 @@
     }
 
     .pictures-header h1 {
-        font-size: clamp(1.5rem, 5vw, 3.5rem);
-        font-weight: 700;
-        background: linear-gradient(
-            to bottom,
-            white,
-            rgba(255, 255, 255, 0.8),
-            rgba(255, 255, 255, 0.4)
-        );
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        text-transform: uppercase;
         margin: 0;
         /* Massive shadow stack for visibility over busy backgrounds */
         filter: drop-shadow(0 0 20px rgba(0, 0, 0, 1))
-            drop-shadow(0 0 40px rgba(0, 0, 0, 1));
+            drop-shadow(0 0 40px rgba(0, 0, 0, 1))
+            drop-shadow(0 0 60px rgba(0, 0, 0, 1));
     }
 
     .back-button-container :global(img) {
@@ -628,89 +731,76 @@
 
     @media (max-width: 640px) {
         .back-button-container {
-            top: 32px;
+            top: 16px;
         }
 
         .pictures-header {
-            top: 32px;
-        }
-
-        .pictures-header h1 {
-            font-size: clamp(1.25rem, 8vw, 2.5rem);
+            top: 16px;
+            padding-top: 30px;
         }
     }
 
-    /* Side Shadow Gradients for Desktop */
-    .side-gradient {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 20%;
+    /* Radial Shadow Gradient */
+    .radial-gradient-overlay {
+        position: fixed;
+        /* Extend beyond viewport to account for mobile address bar scroll */
+        inset: -20vh -20vw;
         pointer-events: none;
-        z-index: 20000;
-    }
-
-    .side-gradient-left {
-        left: 0;
-        /* Increased strength by ~40% (added density stop) */
-        background: linear-gradient(
-            to right,
-            rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.7) 40%,
-            transparent 100%
+        z-index: 20;
+        background: radial-gradient(
+            ellipse calc(var(--width) * 1%) calc(var(--height) * 1%) at center,
+            transparent 0%,
+            transparent var(--inner),
+            rgba(0, 0, 0, var(--opacity)) var(--outer)
         );
+        transition:
+            opacity 1.5s ease-out,
+            background 1.5s ease-out;
     }
 
-    .side-gradient-right {
-        right: 0;
-        /* Increased strength by ~40% */
-        background: linear-gradient(
-            to left,
-            rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.7) 40%,
-            transparent 100%
-        );
+    .gradient-controls {
+        position: fixed;
+        top: 100px;
+        left: 70px;
+        z-index: 9999;
+        background: rgba(0, 0, 0, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 15px;
+        border-radius: 8px;
+        color: white;
+        font-family: sans-serif;
+        font-size: 12px;
+        backdrop-filter: blur(5px);
+        min-width: 200px;
     }
-
-    /* Vertical Shadow Gradients for Mobile */
-    .vertical-gradient {
-        display: none; /* Hidden by default (desktop) */
-        position: absolute;
-        left: 0;
-        right: 0;
-        height: 25%;
-        pointer-events: none;
-        z-index: 20000;
+    .control-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 5px;
     }
-
-    .vertical-gradient-top {
-        top: 0;
-        background: linear-gradient(
-            to bottom,
-            rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.7) 40%,
-            transparent 100%
-        );
+    .close-btn {
+        background: none;
+        border: none;
+        color: white;
+        font-size: 16px;
+        cursor: pointer;
+        padding: 0 5px;
     }
-
-    .vertical-gradient-bottom {
-        bottom: 0;
-        background: linear-gradient(
-            to top,
-            rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.7) 40%,
-            transparent 100%
-        );
+    .control-group {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: 10px;
     }
-
-    @media (max-width: 640px) {
-        .side-gradient {
-            display: none;
-        }
-
-        .vertical-gradient {
-            display: block;
-        }
+    .control-group label {
+        margin-bottom: 5px;
+        opacity: 0.8;
+    }
+    .control-group input[type="range"] {
+        width: 150px;
+        cursor: pointer;
     }
 
     /* Existing styles continue... */

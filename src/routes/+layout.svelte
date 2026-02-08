@@ -2,10 +2,11 @@
   // Shared state for font experimentation
   import { writable } from "svelte/store";
   export const fontState = writable({
-    family: "'Zalando Sans Expanded', sans-serif",
+    family: "'NeueMetana', sans-serif",
     scale: 0.8,
     tracking: 0.7,
     curvedMode: false,
+    weight: 495,
   });
 </script>
 
@@ -47,10 +48,11 @@
 
   let showFontControls = $state(false);
   let currentFontState = $state({
-    family: "'Zalando Sans Expanded', sans-serif",
+    family: "'NeueMetana', sans-serif",
     scale: 0.8,
     tracking: 0.7,
     curvedMode: false,
+    weight: 495,
   });
 
   fontState.subscribe((v) => (currentFontState = v));
@@ -84,13 +86,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@300;400;500;600&family=Gruppo&family=Zen+Kaku+Gothic+Antique&family=Aboreto&family=Fahkwang&family=Zalando+Sans+Expanded&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@300;400;500;600&family=Gruppo&family=Zen+Kaku+Gothic+Antique&family=Aboreto&family=Fahkwang&display=swap"
     rel="stylesheet"
   />
 </svelte:head>
 
 <div
-  style="--heading-font: {currentFontState.family}; --heading-scale: {currentFontState.scale}; --heading-tracking: {currentFontState.tracking}; display: contents;"
+  style="--heading-font: {currentFontState.family}; --heading-scale: {currentFontState.scale}; --heading-tracking: {currentFontState.tracking}; --heading-weight: {currentFontState.weight}; display: contents;"
 >
   <main class="min-h-screen bg-black w-full overflow-x-hidden">
     <div class="scroll-progress-container">
@@ -110,7 +112,7 @@
     background: black;
     overflow-x: hidden;
     overflow-y: auto;
-    font-family: "Inter", sans-serif;
+    font-family: var(--heading-font, "Inter", sans-serif);
   }
 
   :global(::selection) {

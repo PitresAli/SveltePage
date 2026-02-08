@@ -56,7 +56,10 @@
     <!-- Skeleton while loading -->
     {#if !mounted}
         <div transition:fade={{ duration: 300 }}>
-            <WorkSkeleton experienceCount={experiences.length} skillCount={skills.length} />
+            <WorkSkeleton
+                experienceCount={experiences.length}
+                skillCount={skills.length}
+            />
         </div>
     {/if}
 
@@ -64,10 +67,10 @@
     <header class="w-full mb-16 text-center" class:opacity-0={!mounted}>
         <BackButton />
         <h1
-            class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold bg-gradient-to-t from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase text-center w-fit mx-auto"
-            style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
+            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
-            WORK
+            work
         </h1>
     </header>
 
@@ -79,10 +82,8 @@
                 class="mb-20"
                 in:fly={{ y: 20, duration: 400, delay: 100, easing: quintOut }}
             >
-                <h2
-                    class="text-white/40 text-sm tracking-widest uppercase mb-8"
-                >
-                    Experience
+                <h2 class="text-white/40 text-sm tracking-widest mb-8">
+                    experience
                 </h2>
                 <div class="space-y-12">
                     {#each experiences as exp, i}
@@ -127,10 +128,8 @@
                 class="mb-20"
                 in:fly={{ y: 20, duration: 400, delay: 400, easing: quintOut }}
             >
-                <h2
-                    class="text-white/40 text-sm tracking-widest uppercase mb-8"
-                >
-                    Skills
+                <h2 class="text-white/40 text-sm tracking-widest mb-8">
+                    skills
                 </h2>
                 <div class="flex flex-wrap gap-3">
                     {#each skills as skill, i}
@@ -158,12 +157,20 @@
                     type="button"
                     class="inline-block text-white/50 hover:text-white
                            py-3 transition-colors
-                           text-sm tracking-widest uppercase
+                           text-sm tracking-widest
                            border-b border-white/20 hover:border-white/50 bg-transparent border-t-0 border-l-0 border-r-0 cursor-pointer"
                 >
-                    Download Resume →
+                    download resume →
                 </button>
             </section>
         {/if}
     </div>
 </main>
+
+<style>
+    @media (max-width: 640px) {
+        header {
+            margin-top: -32px;
+        }
+    }
+</style>

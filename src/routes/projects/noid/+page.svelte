@@ -47,7 +47,7 @@
     let heroImages = [
         "/images/projects/projects/noid/hero.webp",
         "/images/projects/projects/noid/hero2.webp",
-        "/images/projects/projects/noid/hero3.webp"
+        "/images/projects/projects/noid/hero3.webp",
     ];
     let currentHeroIndex = $state(0);
     let hasReachedBottom = $state(false);
@@ -80,8 +80,8 @@
 
     // ============ DATA ============
     const projectData = {
-        title: "NOID",
-        subtitle: "Robotic Humanoid Design",
+        title: "noid",
+        subtitle: "robotic humanoid design",
         year: "2024",
         videoSrc: "/videos/projects/noid/FinalRender.webm",
         logoSrc: "/assets/projects/noid/Logo.svg",
@@ -92,7 +92,7 @@
             "Futuristic form",
             "Simplicity over complexity",
         ],
-        inspirations: ["ATLAS", "TESLA BOT", "PHOENIX", "NOID"],
+        inspirations: ["atlas", "tesla bot", "phoenix", "noid"],
         description:
             "NOID is a masterclass in 'Synthetic Nature' — an exploration of humanoid form that rejects biological imitation in favor of deliberate, high-fidelity abstraction. Drawing inspiration from the fluid curves of Porsche's automotive heritage and the minimalist materiality of modern high-tech ecosystems, NOID is designed to bridge the gap between industrial utility and premium product design.",
     };
@@ -102,7 +102,8 @@
         if (!videoRef || isScrubbing) return;
         videoCurrentTime = videoRef.currentTime;
         videoDuration = videoRef.duration || 0;
-        videoProgress = videoDuration > 0 ? (videoCurrentTime / videoDuration) * 100 : 0;
+        videoProgress =
+            videoDuration > 0 ? (videoCurrentTime / videoDuration) * 100 : 0;
     }
 
     function handleVideoEnded() {
@@ -142,7 +143,10 @@
 
     function updateScrubPosition(e) {
         const rect = e.currentTarget.getBoundingClientRect();
-        const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const x = Math.max(
+            0,
+            Math.min(1, (e.clientX - rect.left) / rect.width),
+        );
         if (videoRef && videoDuration > 0) {
             videoRef.currentTime = x * videoDuration;
             videoProgress = x * 100;
@@ -196,7 +200,8 @@
     }
 
     $effect(() => {
-        showVideoPillInHeader = !isVideoFullscreen && videoLoaded && scrollY < 10;
+        showVideoPillInHeader =
+            !isVideoFullscreen && videoLoaded && scrollY < 10;
     });
 
     // ============ LIGHTBOX ============
@@ -205,8 +210,12 @@
         lightboxImage = heroImages[currentHeroIndex];
         const img = new Image();
         img.src = heroImages[currentHeroIndex];
-        img.onload = () => { lightboxLoading = false; };
-        img.onerror = () => { lightboxLoading = false; };
+        img.onload = () => {
+            lightboxLoading = false;
+        };
+        img.onerror = () => {
+            lightboxLoading = false;
+        };
     }
 
     function closeLightbox() {
@@ -268,11 +277,11 @@
     function cycleHeroImage() {
         if (heroTransitioning) return;
         heroTransitioning = true;
-        
+
         // Quick crossfade - switch before visible
         const nextIndex = (currentHeroIndex + 1) % heroImages.length;
         currentHeroIndex = nextIndex;
-        
+
         setTimeout(() => {
             heroTransitioning = false;
         }, 150);
@@ -293,7 +302,7 @@
                 onComplete: () => {
                     // Ensure background is white when animation completes
                     imageBgColor = "#ffffff";
-                }
+                },
             });
         } else {
             scrollContainer.scrollTo({ top: 0, behavior: "smooth" });
@@ -304,7 +313,8 @@
         return {
             duration,
             easing,
-            css: (t) => `transform: scaleX(${t}); opacity: ${t}; transform-origin: center;`,
+            css: (t) =>
+                `transform: scaleX(${t}); opacity: ${t}; transform-origin: center;`,
         };
     }
 
@@ -321,7 +331,7 @@
         mounted = true;
 
         // Preload hero images
-        heroImages.forEach(src => {
+        heroImages.forEach((src) => {
             const img = new Image();
             img.src = src;
             img.onload = () => {
@@ -380,8 +390,11 @@
 <svelte:window bind:innerWidth />
 
 <svelte:head>
-    <title>NOID - Robot Project</title>
-    <meta name="description" content="NOID - A fully articulated humanoid robot design project" />
+    <title>noid - robot project</title>
+    <meta
+        name="description"
+        content="NOID - A fully articulated humanoid robot design project"
+    />
 </svelte:head>
 
 <!-- Main Page Container -->
@@ -417,7 +430,11 @@
             </video>
 
             <div class="video-controls-pill" class:visible={showControls}>
-                <button class="control-btn-pill" onclick={togglePlay} aria-label={isVideoPlaying ? "Pause" : "Play"}>
+                <button
+                    class="control-btn-pill"
+                    onclick={togglePlay}
+                    aria-label={isVideoPlaying ? "Pause" : "Play"}
+                >
                     {#if isVideoPlaying}
                         <svg viewBox="0 0 24 24" fill="currentColor">
                             <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -444,15 +461,29 @@
                     tabindex="0"
                 >
                     <div class="progress-bg-pill"></div>
-                    <div class="progress-fill-pill" style="width: {videoProgress}%"></div>
-                    <div class="progress-handle-pill" style="left: {videoProgress}%"></div>
+                    <div
+                        class="progress-fill-pill"
+                        style="width: {videoProgress}%"
+                    ></div>
+                    <div
+                        class="progress-handle-pill"
+                        style="left: {videoProgress}%"
+                    ></div>
                 </div>
 
-                <span class="time-display-pill">{formatTime(videoCurrentTime)}</span>
+                <span class="time-display-pill"
+                    >{formatTime(videoCurrentTime)}</span
+                >
 
-                <button class="control-btn-pill" onclick={exitFullscreen} aria-label="Exit Fullscreen">
+                <button
+                    class="control-btn-pill"
+                    onclick={exitFullscreen}
+                    aria-label="Exit Fullscreen"
+                >
                     <svg viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+                        <path
+                            d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"
+                        />
                     </svg>
                 </button>
             </div>
@@ -476,22 +507,46 @@
                     class:visible={showVideoPillInHeader}
                     transition:scaleX={{ duration: 300, easing: cubicOut }}
                 >
-                    <button class="video-pill" onclick={toggleFullscreen} aria-label="Expand video to fullscreen">
+                    <button
+                        class="video-pill"
+                        onclick={toggleFullscreen}
+                        aria-label="Expand video to fullscreen"
+                    >
                         <!-- svelte-ignore a11y_media_has_caption -->
-                        <video src={projectData.videoSrc} class="pill-video" muted loop playsinline autoplay>
-                            <source src={projectData.videoSrc} type="video/webm" />
+                        <video
+                            src={projectData.videoSrc}
+                            class="pill-video"
+                            muted
+                            loop
+                            playsinline
+                            autoplay
+                        >
+                            <source
+                                src={projectData.videoSrc}
+                                type="video/webm"
+                            />
                         </video>
                         <div class="pill-inner-shadow"></div>
                         <div class="pill-overlay">
-                            <svg viewBox="0 0 24 24" fill="currentColor" class="expand-icon">
-                                <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                class="expand-icon"
+                            >
+                                <path
+                                    d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"
+                                />
                             </svg>
                         </div>
                     </button>
                 </div>
             {/if}
 
-            <img src={projectData.logoSrc} alt="NOID Logo" class="project-logo" />
+            <img
+                src={projectData.logoSrc}
+                alt="NOID Logo"
+                class="project-logo"
+            />
         </div>
     </header>
 
@@ -514,7 +569,8 @@
                         alt="NOID Hero"
                         class="hero-image"
                         class:active={index === currentHeroIndex}
-                        class:transitioning={heroTransitioning && index === currentHeroIndex}
+                        class:transitioning={heroTransitioning &&
+                            index === currentHeroIndex}
                     />
                 {/each}
             </div>
@@ -524,7 +580,9 @@
         <div class="marquee-container">
             <div class="marquee-content">
                 {#each [...projectData.inspirations, ...projectData.inspirations, ...projectData.inspirations] as name, i}
-                    <span class="marquee-item" class:outlined={i % 2 === 0}>{name}</span>
+                    <span class="marquee-item" class:outlined={i % 2 === 0}
+                        >{name}</span
+                    >
                 {/each}
             </div>
         </div>
@@ -550,8 +608,19 @@
         </footer>
 
         <!-- Back to Top Button -->
-        <button class="back-to-top" onclick={scrollToTop} aria-label="Back to top">
-            <svg viewBox="0 0 100 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <button
+            class="back-to-top"
+            onclick={scrollToTop}
+            aria-label="Back to top"
+        >
+            <svg
+                viewBox="0 0 100 30"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
                 <polyline points="10,25 50,5 90,25" />
             </svg>
         </button>
@@ -561,16 +630,31 @@
     {#if lightboxImage}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="lightbox-overlay" onclick={closeLightbox} transition:fade={{ duration: 300 }}>
+        <div
+            class="lightbox-overlay"
+            onclick={closeLightbox}
+            transition:fade={{ duration: 300 }}
+        >
             <div class="lightbox-content" onclick={(e) => e.stopPropagation()}>
                 {#if lightboxLoading}
                     <div class="lightbox-loading">Loading...</div>
                 {/if}
-                <img src={lightboxImage} alt="NOID Hero - Full View" class="lightbox-image" class:loaded={!lightboxLoading} />
+                <img
+                    src={lightboxImage}
+                    alt="NOID Hero - Full View"
+                    class="lightbox-image"
+                    class:loaded={!lightboxLoading}
+                />
             </div>
-            <button class="lightbox-close" onclick={closeLightbox} aria-label="Close">
+            <button
+                class="lightbox-close"
+                onclick={closeLightbox}
+                aria-label="Close"
+            >
                 <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                    <path
+                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                    />
                 </svg>
             </button>
         </div>
@@ -713,19 +797,32 @@
         position: sticky;
         top: 0;
         z-index: 3000;
-        background: linear-gradient(to top, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        background: linear-gradient(
+            to top,
+            rgba(255, 255, 255, 0.8) 0%,
+            rgba(255, 255, 255, 0.4) 100%
+        );
         border-bottom: 2px solid rgba(255, 255, 255, 0.5);
         box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
         backdrop-filter: blur(7px);
         padding: clamp(12px, 2vw, 16px) clamp(16px, 3vw, 26px);
-        transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.6s ease, border-bottom 0.6s ease, box-shadow 0.6s ease, opacity 0.6s ease;
+        transition:
+            transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+            background 0.6s ease,
+            border-bottom 0.6s ease,
+            box-shadow 0.6s ease,
+            opacity 0.6s ease;
         pointer-events: auto;
         width: 100%;
         box-sizing: border-box;
     }
 
     .page-container.dark-mode .page-header {
-        background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.3) 100%);
+        background: linear-gradient(
+            to top,
+            rgba(0, 0, 0, 0.7) 0%,
+            rgba(0, 0, 0, 0.3) 100%
+        );
         border-bottom: 2px solid rgba(255, 255, 255, 0.1);
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
     }
@@ -773,14 +870,18 @@
     }
 
     .page-container.dark-mode .project-logo {
-        filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.1)) brightness(0) invert(1);
+        filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.1)) brightness(0)
+            invert(1);
     }
 
     .header-pill-slot {
         opacity: 0;
         width: 0;
         transform: translateY(8px);
-        transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease, transform 0.25s ease;
+        transition:
+            width 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+            opacity 0.25s ease,
+            transform 0.25s ease;
         pointer-events: none;
         overflow: hidden;
     }
@@ -874,7 +975,7 @@
         display: inline-block;
         font-family: monospace;
         font-size: 0.75rem;
-        text-transform: uppercase;
+        text-transform: lowercase;
         letter-spacing: 0.2em;
         color: #888;
         margin-bottom: 12px;
@@ -889,7 +990,7 @@
 
     .intro-tagline {
         font-family: "Italiana", serif;
-        font-size: clamp(2.1rem, 5.46vw, 3.41rem);
+        font-size: clamp(3.15rem, 8.19vw, 5.115rem);
         font-weight: 460;
         color: #111;
         line-height: 1.1;
@@ -1009,8 +1110,12 @@
     }
 
     @keyframes marquee {
-        0% { transform: translateX(0); }
-        100% { transform: translateX(-33.333%); }
+        0% {
+            transform: translateX(0);
+        }
+        100% {
+            transform: translateX(-33.333%);
+        }
     }
 
     /* ============ INSIGHT SECTION ============ */
@@ -1045,13 +1150,15 @@
     .value-tag {
         font-family: monospace;
         font-size: 0.75rem;
-        text-transform: uppercase;
+        text-transform: lowercase;
         letter-spacing: 0.1em;
         color: #555;
         padding: 8px 16px;
         border: 1px solid rgba(0, 0, 0, 0.1);
         border-radius: 100px;
-        transition: color 0.6s ease, border-color 0.6s ease;
+        transition:
+            color 0.6s ease,
+            border-color 0.6s ease;
     }
 
     .page-container.dark-mode .value-tag {
@@ -1086,7 +1193,7 @@
     .project-footer p {
         font-family: monospace;
         font-size: 0.75rem;
-        text-transform: uppercase;
+        text-transform: lowercase;
         letter-spacing: 0.15em;
         color: #999;
         margin: 0;
@@ -1111,7 +1218,9 @@
         color: #bbb;
         border: none;
         cursor: pointer;
-        transition: color 0.3s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition:
+            color 0.3s ease,
+            transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
     .back-to-top:hover {

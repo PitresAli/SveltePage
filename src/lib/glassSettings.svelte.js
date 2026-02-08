@@ -1,51 +1,51 @@
 
-const STORAGE_KEY = "glass-effect-settings";
+const STORAGE_KEY = "glass-effect-settings-v3";
 
 const defaultSettings = {
     // Legacy props (still wired through for backward compat)
-    baseStrength: 2.0,
-    hoverBoost: 0.96,
-    innerRadius: 0.37,
-    outerRadius: 0.8,
-    refractionIOR_R: 1.367,
-    refractionIOR_G: 1.367,
-    refractionIOR_B: 1.367,
+    baseStrength: 0.0,
+    hoverBoost: 0.0,
+    innerRadius: 0.0,
+    outerRadius: 0.2,
+    refractionIOR_R: 1.0,
+    refractionIOR_G: 1.0,
+    refractionIOR_B: 1.0,
 
     // Snell's-law refraction
-    refThickness: 60.0,
-    refFactor: 1.4,
+    refThickness: 29.5,
+    refFactor: 1.27,
 
     // Chromatic dispersion offsets
-    dispersionR: -0.02,
-    dispersionG: 0.0,
-    dispersionB: 0.02,
+    dispersionR: -0.1,
+    dispersionG: -0.1,
+    dispersionB: -0.1,
 
     // Blur / dispersion
-    baseDispersion: 2.7,
-    hoverDispersion: 0.0,
-    blurRadius: 20,
+    baseDispersion: 0.0,
+    hoverDispersion: 1.6,
+    blurRadius: 1.0,
 
     // Fresnel reflection
-    fresnelRange: 30.0,
-    fresnelHardness: 0.2,
-    fresnelFactor: 0.5,
+    fresnelRange: 71.0,
+    fresnelHardness: 0.76,
+    fresnelFactor: 0.6,
 
     // Glare
-    glareAngle: 0.0,
-    glareFactor: 0.3,
-    glareConvergence: 0.5,
-    glareRange: 40.0,
-    glareHardness: 0.15,
+    glareAngle: -0.79,
+    glareFactor: 2.0,
+    glareConvergence: 0.52,
+    glareRange: 74.0,
+    glareHardness: 0.07,
 
     // Shine & lighting
-    shineStrength: 1.0,
-    lightingIntensity: 0.02,
+    shineStrength: 0.2,
+    lightingIntensity: 0.31,
 
     // Tint (RGBA, A = opacity)
-    tintR: 1.0,
-    tintG: 1.0,
-    tintB: 1.0,
-    tintA: 0.0,
+    tintR: 0.99,
+    tintG: 0.78,
+    tintB: 0.55,
+    tintA: 0.2,
 
     // Layout
     sphereGap: 15,

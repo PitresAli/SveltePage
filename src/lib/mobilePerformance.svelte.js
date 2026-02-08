@@ -47,7 +47,7 @@ function createMobilePerformance() {
     // Calculate recommended DPR limit
     const maxDPR = $derived.by(() => {
         if (isLowEnd) return 1;
-        if (isMobile) return 1.0; // Force 1.0 DPR on mobile for speed
+        if (isMobile) return 1.3; // Increased from 1.0 (approx 30% boost)
         return browser ? window.devicePixelRatio : 2;
     });
 

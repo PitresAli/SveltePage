@@ -14,7 +14,7 @@
     onMount(() => {
         setTimeout(() => (mounted = true), 50);
     });
-    
+
     // Reset form on success
     $effect(() => {
         if (form?.success && formElement) {
@@ -35,10 +35,10 @@
     <header class="w-full mb-16 text-center" class:opacity-0={!mounted}>
         <BackButton />
         <h1
-            class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase text-center w-fit mx-auto"
-            style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
+            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
-            CONTACTS
+            contacts
         </h1>
     </header>
 
@@ -56,7 +56,7 @@
                     </p>
                 </div>
             {/if}
-            
+
             <!-- Error message -->
             {#if form?.error}
                 <div
@@ -83,15 +83,15 @@
                 in:fly={{ y: 20, duration: 400, delay: 100, easing: quintOut }}
             >
                 <!-- Honeypot field - hidden from users, bots fill it -->
-                <input 
-                    type="text" 
-                    name="website" 
-                    class="hidden" 
-                    tabindex="-1" 
+                <input
+                    type="text"
+                    name="website"
+                    class="hidden"
+                    tabindex="-1"
                     autocomplete="off"
                     aria-hidden="true"
                 />
-                
+
                 <div
                     in:fly={{
                         y: 20,
@@ -102,16 +102,16 @@
                 >
                     <label
                         for="name"
-                        class="block text-white/40 mb-3 text-sm tracking-wider uppercase"
+                        class="block text-white/40 mb-3 text-sm tracking-wider"
                     >
-                        Name <span class="text-red-400">*</span>
+                        name <span class="text-red-400">*</span>
                     </label>
                     <input
                         id="name"
                         name="name"
                         type="text"
                         required
-                        value={form?.name ?? ''}
+                        value={form?.name ?? ""}
                         disabled={loading}
                         class="w-full md:w-2/3 bg-transparent border-b border-white/20
                                text-white py-3 px-1
@@ -130,16 +130,16 @@
                 >
                     <label
                         for="email"
-                        class="block text-white/40 mb-3 text-sm tracking-wider uppercase"
+                        class="block text-white/40 mb-3 text-sm tracking-wider"
                     >
-                        Email <span class="text-red-400">*</span>
+                        email <span class="text-red-400">*</span>
                     </label>
                     <input
                         id="email"
                         name="email"
                         type="email"
                         required
-                        value={form?.email ?? ''}
+                        value={form?.email ?? ""}
                         disabled={loading}
                         class="w-full md:w-2/3 bg-transparent border-b border-white/20
                                text-white py-3 px-1
@@ -158,9 +158,9 @@
                 >
                     <label
                         for="message"
-                        class="block text-white/40 mb-3 text-sm tracking-wider uppercase"
+                        class="block text-white/40 mb-3 text-sm tracking-wider"
                     >
-                        Message <span class="text-red-400">*</span>
+                        message <span class="text-red-400">*</span>
                     </label>
                     <textarea
                         id="message"
@@ -172,7 +172,8 @@
                                text-white py-3 px-1
                                focus:outline-none focus:border-white/50
                                transition-colors resize-none disabled:opacity-50"
-                    >{form?.message ?? ''}</textarea>
+                        >{form?.message ?? ""}</textarea
+                    >
                 </div>
 
                 <div
@@ -188,16 +189,18 @@
                         disabled={loading}
                         class="text-white/60 hover:text-white
                                py-3 transition-colors
-                               text-sm tracking-widest uppercase
+                               text-sm tracking-widest
                                border-b border-transparent hover:border-white/30
                                disabled:opacity-50 disabled:cursor-not-allowed
                                flex items-center gap-2"
                     >
                         {#if loading}
-                            <span class="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                            Sending...
+                            <span
+                                class="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"
+                            ></span>
+                            sending...
                         {:else}
-                            Send Message →
+                            send message →
                         {/if}
                     </button>
                 </div>
@@ -237,3 +240,11 @@
         {/if}
     </div>
 </main>
+
+<style>
+    @media (max-width: 640px) {
+        header {
+            margin-top: -32px;
+        }
+    }
+</style>

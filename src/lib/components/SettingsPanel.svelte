@@ -2,7 +2,12 @@
     import { glassSettings } from "$lib/glassSettings.svelte.js";
     import { fade, slide } from "svelte/transition";
 
+    let { forceOpen = false } = $props();
     let isOpen = $state(false);
+
+    $effect(() => {
+        if (forceOpen) isOpen = true;
+    });
 
     const controls = [
         { label: "Sphere Gap", key: "sphereGap", min: 0, max: 200, step: 1 },
@@ -12,30 +17,120 @@
         { label: "Factor", key: "refFactor", min: 1.0, max: 3.0, step: 0.01 },
 
         { section: "Chromatic Dispersion" },
-        { label: "Dispersion R", key: "dispersionR", min: -0.1, max: 0.1, step: 0.001 },
-        { label: "Dispersion G", key: "dispersionG", min: -0.1, max: 0.1, step: 0.001 },
-        { label: "Dispersion B", key: "dispersionB", min: -0.1, max: 0.1, step: 0.001 },
+        {
+            label: "Dispersion R",
+            key: "dispersionR",
+            min: -0.1,
+            max: 0.1,
+            step: 0.001,
+        },
+        {
+            label: "Dispersion G",
+            key: "dispersionG",
+            min: -0.1,
+            max: 0.1,
+            step: 0.001,
+        },
+        {
+            label: "Dispersion B",
+            key: "dispersionB",
+            min: -0.1,
+            max: 0.1,
+            step: 0.001,
+        },
 
         { section: "Blur" },
         { label: "Blur Radius", key: "blurRadius", min: 0, max: 60, step: 1 },
-        { label: "Base Dispersion", key: "baseDispersion", min: 0, max: 20, step: 0.1 },
-        { label: "Hover Dispersion", key: "hoverDispersion", min: 0, max: 40, step: 0.1 },
+        {
+            label: "Base Dispersion",
+            key: "baseDispersion",
+            min: 0,
+            max: 20,
+            step: 0.1,
+        },
+        {
+            label: "Hover Dispersion",
+            key: "hoverDispersion",
+            min: 0,
+            max: 40,
+            step: 0.1,
+        },
 
         { section: "Fresnel Reflection" },
-        { label: "Fresnel Factor", key: "fresnelFactor", min: 0, max: 2.0, step: 0.01 },
-        { label: "Fresnel Range", key: "fresnelRange", min: 1, max: 100, step: 0.5 },
-        { label: "Fresnel Hardness", key: "fresnelHardness", min: 0, max: 1.0, step: 0.01 },
+        {
+            label: "Fresnel Factor",
+            key: "fresnelFactor",
+            min: 0,
+            max: 2.0,
+            step: 0.01,
+        },
+        {
+            label: "Fresnel Range",
+            key: "fresnelRange",
+            min: 1,
+            max: 100,
+            step: 0.5,
+        },
+        {
+            label: "Fresnel Hardness",
+            key: "fresnelHardness",
+            min: 0,
+            max: 1.0,
+            step: 0.01,
+        },
 
         { section: "Glare" },
-        { label: "Glare Factor", key: "glareFactor", min: 0, max: 2.0, step: 0.01 },
-        { label: "Glare Angle", key: "glareAngle", min: -3.14, max: 3.14, step: 0.01 },
-        { label: "Glare Convergence", key: "glareConvergence", min: 0, max: 1.0, step: 0.01 },
-        { label: "Glare Range", key: "glareRange", min: 1, max: 100, step: 0.5 },
-        { label: "Glare Hardness", key: "glareHardness", min: 0, max: 1.0, step: 0.01 },
+        {
+            label: "Glare Factor",
+            key: "glareFactor",
+            min: 0,
+            max: 2.0,
+            step: 0.01,
+        },
+        {
+            label: "Glare Angle",
+            key: "glareAngle",
+            min: -3.14,
+            max: 3.14,
+            step: 0.01,
+        },
+        {
+            label: "Glare Convergence",
+            key: "glareConvergence",
+            min: 0,
+            max: 1.0,
+            step: 0.01,
+        },
+        {
+            label: "Glare Range",
+            key: "glareRange",
+            min: 1,
+            max: 100,
+            step: 0.5,
+        },
+        {
+            label: "Glare Hardness",
+            key: "glareHardness",
+            min: 0,
+            max: 1.0,
+            step: 0.01,
+        },
 
         { section: "Shine & Lighting" },
-        { label: "Shine Strength", key: "shineStrength", min: 0, max: 1, step: 0.01 },
-        { label: "Lighting Intensity", key: "lightingIntensity", min: 0, max: 2, step: 0.01 },
+        {
+            label: "Shine Strength",
+            key: "shineStrength",
+            min: 0,
+            max: 1,
+            step: 0.01,
+        },
+        {
+            label: "Lighting Intensity",
+            key: "lightingIntensity",
+            min: 0,
+            max: 2,
+            step: 0.01,
+        },
 
         { section: "Tint" },
         { label: "Tint R", key: "tintR", min: 0, max: 1, step: 0.01 },
@@ -44,33 +139,51 @@
         { label: "Tint Opacity", key: "tintA", min: 0, max: 1, step: 0.01 },
 
         { section: "Legacy (Backward Compat)" },
-        { label: "Base Strength", key: "baseStrength", min: 0, max: 4, step: 0.01 },
+        {
+            label: "Base Strength",
+            key: "baseStrength",
+            min: 0,
+            max: 4,
+            step: 0.01,
+        },
         { label: "Hover Boost", key: "hoverBoost", min: 0, max: 2, step: 0.01 },
-        { label: "Inner Radius", key: "innerRadius", min: 0, max: 0.5, step: 0.01 },
-        { label: "Outer Radius", key: "outerRadius", min: 0.2, max: 0.8, step: 0.01 },
-        { label: "IOR Red", key: "refractionIOR_R", min: 1, max: 1.5, step: 0.001 },
-        { label: "IOR Green", key: "refractionIOR_G", min: 1, max: 1.5, step: 0.001 },
-        { label: "IOR Blue", key: "refractionIOR_B", min: 1, max: 1.5, step: 0.001 },
+        {
+            label: "Inner Radius",
+            key: "innerRadius",
+            min: 0,
+            max: 0.5,
+            step: 0.01,
+        },
+        {
+            label: "Outer Radius",
+            key: "outerRadius",
+            min: 0.2,
+            max: 0.8,
+            step: 0.01,
+        },
+        {
+            label: "IOR Red",
+            key: "refractionIOR_R",
+            min: 1,
+            max: 1.5,
+            step: 0.001,
+        },
+        {
+            label: "IOR Green",
+            key: "refractionIOR_G",
+            min: 1,
+            max: 1.5,
+            step: 0.001,
+        },
+        {
+            label: "IOR Blue",
+            key: "refractionIOR_B",
+            min: 1,
+            max: 1.5,
+            step: 0.001,
+        },
     ];
 </script>
-
-<div class="settings-trigger" class:active={isOpen}>
-    <button onclick={() => (isOpen = !isOpen)} aria-label="Toggle Settings">
-        <svg
-            viewBox="0 0 24 24"
-            width="24"
-            height="24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-        >
-            <path d="M12 15a3 3 0 100-6 3 3 0 000 6z" />
-            <path
-                d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"
-            />
-        </svg>
-    </button>
-</div>
 
 {#if isOpen}
     <div class="settings-panel" transition:fade={{ duration: 300 }}>

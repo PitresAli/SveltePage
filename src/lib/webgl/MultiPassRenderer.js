@@ -189,6 +189,18 @@ class RenderPass {
         gl.uniform1i(loc, value);
     }
 
+    /**
+     * Set a vec2 array uniform (e.g. polygon vertices).
+     * @param {string} name - Base uniform name (e.g. 'u_polyVertices')
+     * @param {Float32Array|number[]} data - Flat array of [x1,y1, x2,y2, ...]
+     */
+    setUniform2fv(name, data) {
+        const gl = this.gl;
+        const loc = this.uniforms[name];
+        if (loc === undefined || loc === null) return;
+        gl.uniform2fv(loc, data instanceof Float32Array ? data : new Float32Array(data));
+    }
+
     render() {
         const gl = this.gl;
         if (!this.program) return;
