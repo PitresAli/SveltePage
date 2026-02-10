@@ -18,7 +18,7 @@ function createMobilePerformance() {
     const isLowEnd = $state(
         browser &&
         (navigator.hardwareConcurrency <= 4 ||
-         (navigator.deviceMemory && navigator.deviceMemory <= 4))
+            (navigator.deviceMemory && navigator.deviceMemory <= 4))
     );
 
     // Detect reduced motion preference
@@ -40,31 +40,34 @@ function createMobilePerformance() {
     const recommendedQuality = $derived.by(() => {
         if (prefersReducedMotion) return 'low';
         if (isLowEnd) return 'low';
-        if (isMobile) return 'medium';
+        if (isMobile) return 'low'; // Aggressively use low quality on mobile to fix lag
         return 'high';
     });
 
     // Calculate recommended DPR limit
     const maxDPR = $derived.by(() => {
         if (isLowEnd) return 1;
-        if (isMobile) return 1.5;
+        if (isMobile) return 1.3; // Increased from 1.0 (approx 30% boost)
         return browser ? window.devicePixelRatio : 2;
     });
 
-    // Screen size breakpoints (reactive)
+    // Track window width reactively for breakpoints
+    let windowWidth = $state(browser ? window.innerWidth : 1024);
+
+    // Screen size breakpoints (reactive via windowWidth)
     const screenSize = $derived.by(() => {
-        if (!browser) return 'desktop';
-        const width = window.innerWidth;
+        const width = windowWidth;
         if (width < 480) return 'small-mobile';
         if (width < 768) return 'mobile';
         if (width < 1024) return 'tablet';
         return 'desktop';
     });
 
-    // Update mobile detection on resize (only in browser)
+    // Update mobile detection and windowWidth on resize (only in browser)
     if (browser) {
         window.addEventListener('resize', () => {
-            isMobileDevice = window.innerWidth < 768 || 
+            windowWidth = window.innerWidth;
+            isMobileDevice = window.innerWidth < 768 ||
                 /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
         });
     }

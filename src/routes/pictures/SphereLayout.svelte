@@ -16,9 +16,7 @@
     } = $props();
 
     // Mobile detection
-    let isMobile = $derived(mobilePerformance.isMobile);
     let hasTouch = $derived(mobilePerformance.hasTouch);
-    let screenSize = $derived(mobilePerformance.screenSize);
 
     // Touch state for swipe navigation
     let touchStartX = $state(0);
@@ -26,24 +24,20 @@
     let touchStartTime = $state(0);
 
     // Configuration
-    // Base radii for 5 spheres (3 main + 2 small outer) - responsive
-    const DESKTOP_RADI = [86, 115, 158, 58, 58];
-    const TABLET_RADI = [68, 92, 126, 46, 46];
-    const MOBILE_RADI = [52, 70, 96, 36, 36];
-    const SMALL_MOBILE_RADI = [42, 56, 78, 28, 28];
+    // Proportional radii for 5 spheres (3 main + 2 small outer)
+    // Ratios relative to the largest sphere (index 2 = 1.0)
+    const BASE_RATIOS = [0.54, 0.73, 1.0, 0.37, 0.37];
 
-    // Responsive base radii based on screen size
+    // Dynamic radii based on container size — always fills available space
     let BASE_RADI = $derived.by(() => {
-        switch (screenSize) {
-            case 'small-mobile':
-                return SMALL_MOBILE_RADI;
-            case 'mobile':
-                return MOBILE_RADI;
-            case 'tablet':
-                return TABLET_RADI;
-            default:
-                return DESKTOP_RADI;
-        }
+        const w = containerSize.width;
+        const h = containerSize.height;
+        if (!w || !h) return BASE_RATIOS.map(r => Math.round(r * 120)); // fallback
+        // The largest sphere is ~18% of the smaller container dimension
+        const maxRadius = Math.min(w, h) * 0.18;
+        // Clamp so spheres don't get absurdly large on ultra-wide monitors
+        const clampedMax = Math.min(maxRadius, 170);
+        return BASE_RATIOS.map(r => Math.round(clampedMax * r));
     });
 
     // Scale factor for the whole group
@@ -62,7 +56,8 @@
 
     // Spring for smooth radius transitions for POSITIONS
     const springConfig = { stiffness: 0.1, damping: 0.4 };
-    let radii = spring(BASE_RADI, springConfig);
+    // Initialize with fallback values; the $effect below syncs with dynamic BASE_RADI
+    let radii = spring([65, 88, 120, 44, 44], springConfig);
 
     // Derived positions based on radii
     // We need to calculate circle centers such that they are mutually tangent.
@@ -130,10 +125,6 @@
 
         const p2 = { x: x2, y: y2 };
 
-        // Find Centroid
-        const cx = (p0.x + p1.x + p2.x) / 3;
-        const cy = (p0.y + p1.y + p2.y) / 3;
-
         // Two outer small spheres touching the main cluster
         const p3 = circleIntersection(
             p0,
@@ -149,6 +140,17 @@
             r2 + r4 + gap,
             "right",
         );
+
+        // Find Centroid of ALL 5 spheres weighted by radius for true visual center
+        const allPositions = [p0, p1, p2, p3, p4];
+        const allRadii = [r0, r1, r2, r3, r4];
+        const totalWeight = allRadii.reduce((s, r) => s + r, 0);
+        const cx =
+            allPositions.reduce((s, p, i) => s + p.x * allRadii[i], 0) /
+            totalWeight;
+        const cy =
+            allPositions.reduce((s, p, i) => s + p.y * allRadii[i], 0) /
+            totalWeight;
 
         return [
             { x: p0.x - cx, y: p0.y - cy },
@@ -253,57 +255,79 @@
 
     function handleTouchEnd(e) {
         if (!touchStartX || !touchStartY) return;
-        
+
         const touch = e.changedTouches[0];
         const deltaX = touch.clientX - touchStartX;
         const deltaY = touch.clientY - touchStartY;
         const deltaTime = Date.now() - touchStartTime;
-        
+
         // Detect swipe (min 50px, max 300ms)
         const isSwipe = Math.abs(deltaX) > 50 && deltaTime < 300;
         const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY);
-        
+
         if (isSwipe && isHorizontal) {
             // Swipe detected - navigate images
             onScroll(deltaX > 0 ? -100 : 100); // negative = prev, positive = next
         }
-        
+
         touchStartX = 0;
         touchStartY = 0;
         touchStartTime = 0;
     }
 
-    // Handle tap on sphere for mobile (replaces hover)
-    function handleSphereInteraction(i, event) {
+    // Mobile tap-to-preview state
+    let previewIndex = $state(-1);
+    let previewTimeout = $state(null);
+
+    function handleSphereClick(i) {
         if (hasTouch) {
-            // On touch devices, tap directly opens the image
-            onImageClick(i);
+            // Touch: first tap = preview (show hover effect), second tap = open
+            if (previewIndex === i) {
+                // Second tap on same sphere — open lightbox
+                previewIndex = -1;
+                if (previewTimeout) clearTimeout(previewTimeout);
+                onImageClick(i);
+            } else {
+                // First tap — show preview (hover effect)
+                previewIndex = i;
+                hoveredIndex = i;
+                onHoverChange(true);
+                const previewRadii = BASE_RADI.map((r, idx) =>
+                    idx === i ? r * 1.12 : r * 0.92
+                );
+                radii.set(previewRadii);
+
+                // Auto-dismiss after 3 seconds
+                if (previewTimeout) clearTimeout(previewTimeout);
+                previewTimeout = setTimeout(() => {
+                    if (previewIndex === i) {
+                        previewIndex = -1;
+                        hoveredIndex = -1;
+                        onHoverChange(false);
+                        radii.set(BASE_RADI);
+                    }
+                }, 3000);
+            }
         } else {
-            // Desktop: normal click behavior
+            // Desktop: click directly opens
             onImageClick(i);
         }
     }
 
-    // Mouse Edge Effect (Reactive Stroke)
-    let activeMouse = $state({ x: 0, y: 0, cx: 0, cy: 0 });
-
-    function handleMouseMove(e) {
-        if (!e.currentTarget) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const mouseX = e.clientX - rect.left;
-        const mouseY = e.clientY - rect.top;
-
-        activeMouse = {
-            x: mouseX,
-            y: mouseY,
-            cx: rect.width / 2,
-            cy: rect.height / 2,
-        };
+    // Clear preview when touching elsewhere
+    function handleContainerTap(e) {
+        // Only reset if tapping the container background, not a sphere
+        if (hasTouch && previewIndex !== -1 && e.target === containerEl) {
+            previewIndex = -1;
+            hoveredIndex = -1;
+            onHoverChange(false);
+            radii.set(BASE_RADI);
+            if (previewTimeout) clearTimeout(previewTimeout);
+        }
     }
 
-    function getEdgeStyle(i) {
-        const r = BASE_RADI[i];
-        return `--mouse-x: ${r}px; --mouse-y: ${r}px;`;
+    function handleMouseMove(e) {
+        // no-op: kept for future edge effects
     }
 
     function getHighlightBias(i) {
@@ -319,11 +343,15 @@
     let layoutScale = $derived.by(() => {
         if (!containerSize.width || !containerSize.height) return 1;
 
+        // Use the larger of BASE_RADI and current spring radii for bounds
+        // to account for hover expansion (1.12x)
+        const effectiveRadii = BASE_RADI.map((r, i) => Math.max(r, $radii[i]));
+
         const bounds = positions.map((pos, i) => ({
-            minX: pos.x - BASE_RADI[i],
-            maxX: pos.x + BASE_RADI[i],
-            minY: pos.y - BASE_RADI[i],
-            maxY: pos.y + BASE_RADI[i],
+            minX: pos.x - effectiveRadii[i],
+            maxX: pos.x + effectiveRadii[i],
+            minY: pos.y - effectiveRadii[i],
+            maxY: pos.y + effectiveRadii[i],
         }));
 
         const minX = Math.min(...bounds.map((b) => b.minX));
@@ -333,11 +361,14 @@
 
         const groupWidth = maxX - minX;
         const groupHeight = maxY - minY;
-        const pad = 0.92;
-        const scaleX = (containerSize.width * pad) / groupWidth;
-        const scaleY = (containerSize.height * pad) / groupHeight;
 
-        return Math.min(1, scaleX, scaleY);
+        // Account for rotation: the diagonal extent grows by cos(45°) ≈ 1.41
+        // at worst. With slow rotation, a ~10% buffer handles it well.
+        const rotationBuffer = 0.90;
+        const scaleX = (containerSize.width * rotationBuffer) / groupWidth;
+        const scaleY = (containerSize.height * rotationBuffer) / groupHeight;
+
+        return Math.min(scaleX, scaleY);
     });
 
     function getTransitionDelay(i) {
@@ -360,6 +391,7 @@
     ontouchstart={handleTouchStart}
     ontouchmove={handleTouchMove}
     ontouchend={handleTouchEnd}
+    onclick={handleContainerTap}
     onmousemove={handleMouseMove}
     role="presentation"
 >
@@ -371,11 +403,10 @@
     {/if}
 
     <!-- Centered rotating group -->
-    <!-- Move up by ~15vh -->
     <div
         class="rotation-group"
         style="
-            transform: translateY(calc(-4vh - 20px)) scale({layoutScale}) rotate({rotation}deg); 
+            transform: scale({layoutScale}) rotate({rotation}deg); 
         "
     >
         {#each positions as pos, i}
@@ -397,8 +428,8 @@
                 onmouseleave={handleMouseLeave}
                 role="button"
                 tabindex="0"
-                onclick={() => onImageClick(i)}
-                onkeydown={(e) => e.key === "Enter" && onImageClick(i)}
+                onclick={() => handleSphereClick(i)}
+                onkeydown={(e) => e.key === "Enter" && handleSphereClick(i)}
             >
                 <div
                     class="counter-rotator"
@@ -415,28 +446,41 @@
                                 hoverBoost={glassSettings.values.hoverBoost}
                                 innerRadius={glassSettings.values.innerRadius}
                                 outerRadius={glassSettings.values.outerRadius}
-                                baseDispersion={glassSettings.values
-                                    .baseDispersion}
-                                hoverDispersion={glassSettings.values
-                                    .hoverDispersion}
-                                refractionIOR_R={glassSettings.values
-                                    .refractionIOR_R}
-                                refractionIOR_G={glassSettings.values
-                                    .refractionIOR_G}
-                                refractionIOR_B={glassSettings.values
-                                    .refractionIOR_B}
-                                shineStrength={glassSettings.values
-                                    .shineStrength}
-                                lightingIntensity={glassSettings.values
-                                    .lightingIntensity}
+                                baseDispersion={glassSettings.values.baseDispersion}
+                                hoverDispersion={glassSettings.values.hoverDispersion}
+                                refractionIOR_R={glassSettings.values.refractionIOR_R}
+                                refractionIOR_G={glassSettings.values.refractionIOR_G}
+                                refractionIOR_B={glassSettings.values.refractionIOR_B}
+                                shineStrength={glassSettings.values.shineStrength}
+                                lightingIntensity={glassSettings.values.lightingIntensity}
+                                refThickness={glassSettings.values.refThickness}
+                                refFactor={glassSettings.values.refFactor}
+                                dispersionR={glassSettings.values.dispersionR}
+                                dispersionG={glassSettings.values.dispersionG}
+                                dispersionB={glassSettings.values.dispersionB}
+                                blurRadius={glassSettings.values.blurRadius}
+                                fresnelRange={glassSettings.values.fresnelRange}
+                                fresnelHardness={glassSettings.values.fresnelHardness}
+                                fresnelFactor={glassSettings.values.fresnelFactor}
+                                glareAngle={glassSettings.values.glareAngle}
+                                glareFactor={glassSettings.values.glareFactor}
+                                glareConvergence={glassSettings.values.glareConvergence}
+                                glareRange={glassSettings.values.glareRange}
+                                glareHardness={glassSettings.values.glareHardness}
+                                tintColor={[glassSettings.values.tintR, glassSettings.values.tintG, glassSettings.values.tintB, glassSettings.values.tintA]}
                             />
                         </div>
 
                         <div
                             class="edge-highlight"
                             class:is-hovered={hoveredIndex === i}
-                            style={getEdgeStyle(i)}
                         ></div>
+                        <!-- Mobile preview indicator -->
+                        {#if hasTouch && previewIndex === i}
+                            <div class="preview-indicator">
+                                <span>Tap to view</span>
+                            </div>
+                        {/if}
                     {/if}
                 </div>
             </div>
@@ -453,6 +497,62 @@
         justify-content: center;
         overflow: hidden;
         position: relative;
+    }
+
+    .sphere-layout-container.touch-device {
+        touch-action: none;
+    }
+
+    /* Mobile hint */
+    .mobile-hint {
+        position: absolute;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        pointer-events: none;
+        animation: hintFadeOut 4s ease forwards;
+    }
+
+    .hint-text {
+        font-size: 0.7rem;
+        color: rgba(255, 255, 255, 0.45);
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+    }
+
+    @keyframes hintFadeOut {
+        0%, 60% { opacity: 1; }
+        100% { opacity: 0; }
+    }
+
+    /* Mobile preview indicator */
+    .preview-indicator {
+        position: absolute;
+        bottom: -28px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 110;
+        pointer-events: none;
+        animation: previewPulse 1.5s ease-in-out infinite;
+    }
+
+    .preview-indicator span {
+        font-size: 0.65rem;
+        color: rgba(255, 255, 255, 0.7);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 3px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    @keyframes previewPulse {
+        0%, 100% { opacity: 0.7; transform: translateX(-50%) scale(1); }
+        50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
     }
 
     .rotation-group {
@@ -503,20 +603,20 @@
         background: radial-gradient(
                 circle at 50% 50%,
                 transparent 97%,
-                rgba(255, 255, 255, 0.3) 98%,
-                rgba(255, 255, 255, 1) 100%
+                rgba(255, 255, 255, 0.15) 98%,
+                rgba(255, 255, 255, 0.5) 100%
             ),
             conic-gradient(
                 from 225deg at 50% 50%,
-                rgba(255, 255, 255, 0.6) 0deg,
-                rgba(255, 255, 255, 0.45) 45deg,
+                rgba(255, 255, 255, 0.3) 0deg,
+                rgba(255, 255, 255, 0.2) 45deg,
                 rgba(255, 255, 255, 0) 90deg,
                 rgba(255, 255, 255, 0) 135deg,
-                rgba(255, 255, 255, 0.45) 180deg,
-                rgba(255, 255, 255, 0.6) 225deg,
-                rgba(255, 255, 255, 0.45) 270deg,
+                rgba(255, 255, 255, 0.2) 180deg,
+                rgba(255, 255, 255, 0.3) 225deg,
+                rgba(255, 255, 255, 0.2) 270deg,
                 rgba(255, 255, 255, 0) 315deg,
-                rgba(255, 255, 255, 0.6) 360deg
+                rgba(255, 255, 255, 0.3) 360deg
             );
         -webkit-mask:
             linear-gradient(#fff 0 0) content-box,
@@ -528,14 +628,14 @@
         mask-composite: exclude;
         pointer-events: none;
         z-index: 100;
-        opacity: 0.25;
+        opacity: 0.12;
     }
 
     .edge-highlight.is-hovered {
-        opacity: 0.6;
+        opacity: 0.35;
         box-shadow:
-            0 0 10px rgba(255, 238, 170, 0.45),
-            0 0 18px rgba(255, 238, 170, 0.3);
-        filter: drop-shadow(0 0 6px rgba(255, 238, 170, 0.35));
+            0 0 6px rgba(255, 238, 170, 0.25),
+            0 0 12px rgba(255, 238, 170, 0.15);
+        filter: drop-shadow(0 0 4px rgba(255, 238, 170, 0.2));
     }
 </style>

@@ -52,7 +52,7 @@
             goto(`/projects/${project.slug}`, { replaceState: true });
             return;
         }
-        
+
         if (typeof sessionStorage !== "undefined" && projectIndex >= 0) {
             sessionStorage.setItem(
                 "projectSpotlightIndex",
@@ -94,7 +94,9 @@
 
         <!-- Project info below -->
         <div class="project-info">
-            <h1 class="project-title">{project.title}</h1>
+            <h1 class="project-title" style="text-transform: lowercase;">
+                {project.title}
+            </h1>
             <p class="project-year">{project.year}</p>
             <p class="project-description">{project.description}</p>
         </div>
@@ -173,7 +175,7 @@
 
     .project-title {
         font-family: "Italiana", serif;
-        font-size: 2.5rem;
+        font-size: 3.75rem;
         font-weight: 400;
         color: white;
         margin: 0 0 8px 0;
@@ -188,7 +190,7 @@
         color: rgba(255, 255, 255, 0.5);
         margin: 0 0 24px 0;
         letter-spacing: 0.15em;
-        text-transform: uppercase;
+        text-transform: lowercase;
     }
 
     .project-description {
