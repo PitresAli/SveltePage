@@ -64,6 +64,8 @@
 
     // Process wheel state
     let currentProcessStep = $state(null);
+    let processWheelRef = $state(null);
+    let isProcessWheelVisible = $state(false);
 
     // Helper to detect if a hex color is dark
     function isColorDark(hex) {
@@ -340,6 +342,20 @@
             };
         });
 
+        // Observer for process wheel section to show header text
+        const wheelObserver = new IntersectionObserver(
+            (entries) => {
+                isProcessWheelVisible = entries[0].isIntersecting;
+            },
+            { threshold: 0.1 }, // Trigger when 10% is visible
+        );
+
+        requestAnimationFrame(() => {
+            if (processWheelRef) {
+                wheelObserver.observe(processWheelRef);
+            }
+        });
+
         setTimeout(() => {
             pageReady = true;
             if (videoRef) {
@@ -382,6 +398,9 @@
             if (lenisInstance) {
                 lenisInstance.destroy();
                 lenisInstance = null;
+            }
+            if (wheelObserver && processWheelRef) {
+                wheelObserver.unobserve(processWheelRef);
             }
         };
     });
@@ -547,8 +566,41 @@
                 alt="NOID Logo"
                 class="project-logo"
             />
+
+            <div
+                class="header-step-info"
+                class:visible={currentProcessStep && isProcessWheelVisible}
+            >
+                <span class="header-step-divider">|</span>
+                <div class="header-step-text">
+                    {#if currentProcessStep}
+                        <div class="header-step-title-group">
+                            {#key currentProcessStep.id}
+                                <div
+                                    class="header-step-title"
+                                    transition:fade={{ duration: 250 }}
+                                >
+                                    <span class="step-num"
+                                        >0{currentProcessStep.id} /&nbsp;</span
+                                    >
+                                    <span>{currentProcessStep.title}</span>
+                                </div>
+                            {/key}
+                        </div>
+                        <div class="header-step-desc-group">
+                            {#key currentProcessStep.id}
+                                <span
+                                    class="header-step-desc"
+                                    transition:fade={{ duration: 250 }}
+                                    >{currentProcessStep.description}</span
+                                >
+                            {/key}
+                        </div>
+                    {/if}
+                </div>
+            </div>
         </div>
-    </header>
+    </header>der>
 
     <!-- Main Content -->
     <main class="main-content">
@@ -598,8 +650,11 @@
         </section>
 
         <!-- Radial Process Wheel - Main Discovery Element -->
-        <section class="process-wheel-section">
-            <RadialProcessWheel onStepChange={handleProcessStepChange} />
+        <section class="process-wheel-section" bind:this={processWheelRef}>
+            <RadialProcessWheel
+                onStepChange={handleProcessStepChange}
+                bgColor={imageBgColor || "#ffffff"}
+            />
         </section>
 
         <!-- Footer Note -->
@@ -847,7 +902,7 @@
         gap: 4px;
     }
 
-    .header-content.compact .header-pill-slot {
+    .compact .header-pill-slot {
         width: 0;
         margin: 0;
         padding: 0;
@@ -872,6 +927,97 @@
     .page-container.dark-mode .project-logo {
         filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.1)) brightness(0)
             invert(1);
+    }
+
+    .header-step-info {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        max-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        margin-left: 0;
+        transition:
+            max-width 0.3s linear,
+            margin-left 0.3s linear,
+            opacity 0.3s linear;
+        pointer-events: none;
+    }
+
+    .header-step-info.visible {
+        max-width: 600px;
+        opacity: 1;
+        margin-left: 0px; /* Using parent gap instead */
+        pointer-events: auto;
+    }
+
+    .header-step-divider {
+        font-size: 1.5rem;
+        color: rgba(0, 0, 0, 0.15);
+        font-weight: 200;
+        flex-shrink: 0;
+        margin-right: 14px;
+    }
+
+    .page-container.dark-mode .header-step-divider {
+        color: rgba(255, 255, 255, 0.2);
+    }
+
+    .header-step-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 320px; /* Prevent shrinking during crossfade */
+    }
+
+    .header-step-title-group, .header-step-desc-group {
+        display: grid;
+        grid-template-areas: "stack";
+        align-items: center;
+    }
+
+    .header-step-title, .header-step-desc {
+        grid-area: stack;
+    }
+
+    .header-step-title {
+        display: flex;
+        font-family: "Italiana", serif;
+        font-size: 1.44rem; /* 1.2x of 1.2rem */
+        font-weight: 600;
+        color: #222;
+        text-transform: lowercase;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: color 0.4s ease;
+    }
+
+    .step-num {
+        opacity: 0.6;
+    }
+
+    .page-container.dark-mode .header-step-title {
+        color: #eee;
+    }
+
+    .header-step-desc {
+        font-family: "Inter", system-ui, sans-serif;
+        font-size: 1.0rem; /* ~1.2x of 0.84rem */
+        color: #333; /* Darker secondary text */
+        line-height: 1.25;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 380px;
+        transition: color 0.4s ease;
+    }
+
+    .page-container.dark-mode .header-step-desc {
+        color: #aaa;
     }
 
     .header-pill-slot {
@@ -1169,11 +1315,11 @@
     /* ============ PROCESS WHEEL SECTION ============ */
     .process-wheel-section {
         width: 100%;
-        min-height: 100vh;
+        min-height: 100svh;
         display: flex;
-        align-items: center;
+        align-items: stretch;
         justify-content: center;
-        padding: 40px 0;
+        /* No padding — the inner container handles all sizing */
     }
 
     /* ============ FOOTER ============ */

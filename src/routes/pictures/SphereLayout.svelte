@@ -32,12 +32,12 @@
     let BASE_RADI = $derived.by(() => {
         const w = containerSize.width;
         const h = containerSize.height;
-        if (!w || !h) return BASE_RATIOS.map(r => Math.round(r * 120)); // fallback
+        if (!w || !h) return BASE_RATIOS.map((r) => Math.round(r * 120)); // fallback
         // The largest sphere is ~18% of the smaller container dimension
         const maxRadius = Math.min(w, h) * 0.18;
         // Clamp so spheres don't get absurdly large on ultra-wide monitors
         const clampedMax = Math.min(maxRadius, 170);
-        return BASE_RATIOS.map(r => Math.round(clampedMax * r));
+        return BASE_RATIOS.map((r) => Math.round(clampedMax * r));
     });
 
     // Scale factor for the whole group
@@ -293,7 +293,7 @@
                 hoveredIndex = i;
                 onHoverChange(true);
                 const previewRadii = BASE_RADI.map((r, idx) =>
-                    idx === i ? r * 1.12 : r * 0.92
+                    idx === i ? r * 1.12 : r * 0.92,
                 );
                 radii.set(previewRadii);
 
@@ -364,7 +364,7 @@
 
         // Account for rotation: the diagonal extent grows by cos(45°) ≈ 1.41
         // at worst. With slow rotation, a ~10% buffer handles it well.
-        const rotationBuffer = 0.90;
+        const rotationBuffer = 0.9;
         const scaleX = (containerSize.width * rotationBuffer) / groupWidth;
         const scaleY = (containerSize.height * rotationBuffer) / groupHeight;
 
@@ -446,13 +446,20 @@
                                 hoverBoost={glassSettings.values.hoverBoost}
                                 innerRadius={glassSettings.values.innerRadius}
                                 outerRadius={glassSettings.values.outerRadius}
-                                baseDispersion={glassSettings.values.baseDispersion}
-                                hoverDispersion={glassSettings.values.hoverDispersion}
-                                refractionIOR_R={glassSettings.values.refractionIOR_R}
-                                refractionIOR_G={glassSettings.values.refractionIOR_G}
-                                refractionIOR_B={glassSettings.values.refractionIOR_B}
-                                shineStrength={glassSettings.values.shineStrength}
-                                lightingIntensity={glassSettings.values.lightingIntensity}
+                                baseDispersion={glassSettings.values
+                                    .baseDispersion}
+                                hoverDispersion={glassSettings.values
+                                    .hoverDispersion}
+                                refractionIOR_R={glassSettings.values
+                                    .refractionIOR_R}
+                                refractionIOR_G={glassSettings.values
+                                    .refractionIOR_G}
+                                refractionIOR_B={glassSettings.values
+                                    .refractionIOR_B}
+                                shineStrength={glassSettings.values
+                                    .shineStrength}
+                                lightingIntensity={glassSettings.values
+                                    .lightingIntensity}
                                 refThickness={glassSettings.values.refThickness}
                                 refFactor={glassSettings.values.refFactor}
                                 dispersionR={glassSettings.values.dispersionR}
@@ -460,14 +467,23 @@
                                 dispersionB={glassSettings.values.dispersionB}
                                 blurRadius={glassSettings.values.blurRadius}
                                 fresnelRange={glassSettings.values.fresnelRange}
-                                fresnelHardness={glassSettings.values.fresnelHardness}
-                                fresnelFactor={glassSettings.values.fresnelFactor}
+                                fresnelHardness={glassSettings.values
+                                    .fresnelHardness}
+                                fresnelFactor={glassSettings.values
+                                    .fresnelFactor}
                                 glareAngle={glassSettings.values.glareAngle}
                                 glareFactor={glassSettings.values.glareFactor}
-                                glareConvergence={glassSettings.values.glareConvergence}
+                                glareConvergence={glassSettings.values
+                                    .glareConvergence}
                                 glareRange={glassSettings.values.glareRange}
-                                glareHardness={glassSettings.values.glareHardness}
-                                tintColor={[glassSettings.values.tintR, glassSettings.values.tintG, glassSettings.values.tintB, glassSettings.values.tintA]}
+                                glareHardness={glassSettings.values
+                                    .glareHardness}
+                                tintColor={[
+                                    glassSettings.values.tintR,
+                                    glassSettings.values.tintG,
+                                    glassSettings.values.tintB,
+                                    glassSettings.values.tintA,
+                                ]}
                             />
                         </div>
 
@@ -523,8 +539,13 @@
     }
 
     @keyframes hintFadeOut {
-        0%, 60% { opacity: 1; }
-        100% { opacity: 0; }
+        0%,
+        60% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+        }
     }
 
     /* Mobile preview indicator */
@@ -551,8 +572,15 @@
     }
 
     @keyframes previewPulse {
-        0%, 100% { opacity: 0.7; transform: translateX(-50%) scale(1); }
-        50% { opacity: 1; transform: translateX(-50%) scale(1.05); }
+        0%,
+        100% {
+            opacity: 0.7;
+            transform: translateX(-50%) scale(1);
+        }
+        50% {
+            opacity: 1;
+            transform: translateX(-50%) scale(1.05);
+        }
     }
 
     .rotation-group {
