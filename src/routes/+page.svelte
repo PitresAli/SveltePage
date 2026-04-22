@@ -6,7 +6,7 @@
     import { fontState } from "./+layout.svelte";
     import CornerButton from "$lib/components/CornerButton.svelte";
     import { eclipseState } from "$lib/state.svelte.js";
-
+    import HomeSkeleton from "$lib/components/loaders/HomeSkeleton.svelte";
     import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
 
     let isImageLoaded = $state(false);
@@ -31,7 +31,7 @@
     const corners = [
         {
             id: "TL",
-            label: "PROJECTS",
+            label: "projects",
             route: "/projects",
             src: "/images/NewFrontPage/Highlight_TL_trimmed_web.webp",
             css: "bottom-1/2 right-1/2",
@@ -42,7 +42,7 @@
         },
         {
             id: "TR",
-            label: "WORK",
+            label: "work",
             route: "/work",
             src: "/images/NewFrontPage/Highlight_TR_trimmed_web.webp",
             css: "bottom-1/2 left-1/2",
@@ -53,7 +53,7 @@
         },
         {
             id: "BL",
-            label: "PICTURES",
+            label: "gallery",
             route: "/pictures",
             src: "/images/NewFrontPage/Highlight_BL_trimmed_web.webp",
             css: "top-1/2 right-1/2",
@@ -64,7 +64,7 @@
         },
         {
             id: "BR",
-            label: "CONTACTS",
+            label: "contacts",
             route: "/contact",
             src: "/images/NewFrontPage/Highlight_BR_trimmed_web.webp",
             css: "top-1/2 left-1/2",
@@ -290,6 +290,13 @@
         </div>
     {/if}
 
+    <!-- Skeleton while loading -->
+    {#if !isImageLoaded}
+        <div transition:fade={{ duration: 300 }}>
+            <HomeSkeleton />
+        </div>
+    {/if}
+
     <!-- Center Elements -->
     <div
         class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none transition-opacity duration-1000 ease-in-out"
@@ -338,10 +345,9 @@
                 <text
                     fill="url(#svgTopGrad)"
                     font-size={65 * $fontState.scale}
-                    font-weight="bold"
                     letter-spacing={15 * $fontState.tracking}
                     dominant-baseline="text-after-edge"
-                    style="font-family: var(--heading-font, 'Italiana', serif); opacity: {(hoveredCorner &&
+                    style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); opacity: {(hoveredCorner &&
                         hoveredCorner.id === corner.id) ||
                     clickedCornerId === corner.id
                         ? 1
@@ -368,10 +374,9 @@
                 <text
                     fill="url(#svgBottomGrad)"
                     font-size={65 * $fontState.scale}
-                    font-weight="bold"
                     letter-spacing={15 * $fontState.tracking}
                     dominant-baseline="text-before-edge"
-                    style="font-family: var(--heading-font, 'Italiana', serif); opacity: {(hoveredCorner &&
+                    style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); opacity: {(hoveredCorner &&
                         hoveredCorner.id === corner.id) ||
                     clickedCornerId === corner.id
                         ? 1
@@ -402,8 +407,8 @@
         >
             {#each corners.filter((c) => c.id === "TL" || c.id === "TR") as corner}
                 <h1
-                    class="absolute bottom-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl font-bold bg-gradient-to-t from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase transition-opacity duration-500 ease-in-out"
-                    style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); opacity: {(hoveredCorner &&
+                    class="absolute bottom-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl bg-gradient-to-t from-white via-white/80 to-white/40 bg-clip-text text-transparent transition-opacity duration-500 ease-in-out"
+                    style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); opacity: {(hoveredCorner &&
                         hoveredCorner.id === corner.id) ||
                     clickedCornerId === corner.id
                         ? 1
@@ -459,8 +464,8 @@
         >
             {#each corners.filter((c) => c.id === "BL" || c.id === "BR") as corner}
                 <h1
-                    class="absolute top-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl font-bold bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent uppercase transition-opacity duration-500 ease-in-out"
-                    style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); opacity: {(hoveredCorner &&
+                    class="absolute top-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent transition-opacity duration-500 ease-in-out"
+                    style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); opacity: {(hoveredCorner &&
                         hoveredCorner.id === corner.id) ||
                     clickedCornerId === corner.id
                         ? 1

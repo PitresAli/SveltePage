@@ -9,8 +9,10 @@
         const ctx = canvas.getContext("2d");
         let width, height;
         let stars = [];
+        let destroyed = false; // Flag to stop animation on unmount
 
         function init() {
+            if (!canvas) return;
             width = canvas.width = window.innerWidth;
             height = canvas.height = window.innerHeight;
             stars = [];
@@ -33,10 +35,15 @@
         let lastTime = 0;
 
         function animate(time) {
+            // Stop if component is destroyed or canvas is null
+            if (destroyed || !canvas) return;
+
             const deltaTime = time - lastTime;
             lastTime = time;
 
-            if (active || canvas.style.opacity > 0) {
+            // Safe check for canvas.style
+            const canvasOpacity = canvas?.style?.opacity ?? "0";
+            if (active || parseFloat(canvasOpacity) > 0) {
                 ctx.clearRect(0, 0, width, height);
 
                 // Draw a very subtle deep space gradient
@@ -86,7 +93,10 @@
         requestAnimationFrame(animate);
 
         window.addEventListener("resize", init);
-        return () => window.removeEventListener("resize", init);
+        return () => {
+            destroyed = true; // Stop animation loop
+            window.removeEventListener("resize", init);
+        };
     });
 </script>
 

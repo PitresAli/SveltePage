@@ -1,1 +1,66 @@
 @import "tailwindcss";
+
+/* Neue Metana Next */
+@font-face {
+  font-family: 'NeueMetanaNext';
+  src: url('/fonts/NeueMetanaNext/NeueMetanaNext-SemiBold.otf') format('opentype');
+  font-weight: 400 900;
+  font-display: swap;
+  font-style: normal;
+}
+
+/* Neue Metana */
+@font-face {
+  font-family: 'NeueMetana';
+  src: url('/fonts/NeueMetana/NeueMetana-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'NeueMetana';
+  src: url('/fonts/NeueMetana/NeueMetana-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-display: swap;
+  font-style: normal;
+}
+
+/* Clash Display - Keeping for reference or fallback */
+@font-face {
+  font-family: 'ClashDisplay';
+  src: url('/fonts/ClashDisplay/fonts/ClashDisplay-Variable.woff2') format('woff2-variations'),
+    url('/fonts/ClashDisplay/fonts/ClashDisplay-Variable.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: swap;
+  font-style: normal;
+}
+
+/* Panchang */
+@font-face {
+  font-family: 'Panchang';
+  src: url('/fonts/Panchang/fonts/Panchang-Variable.woff2') format('woff2-variations'),
+    url('/fonts/Panchang/fonts/Panchang-Variable.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+  font-style: normal;
+}
+
+/* Ranade */
+@font-face {
+  font-family: 'Ranade';
+  src: url('/fonts/Ranade/fonts/Ranade-Variable.woff2') format('woff2-variations'),
+    url('/fonts/Ranade/fonts/Ranade-Variable.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: swap;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'Ranade';
+  src: url('/fonts/Ranade/fonts/Ranade-VariableItalic.woff2') format('woff2-variations'),
+    url('/fonts/Ranade/fonts/Ranade-VariableItalic.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: swap;
+  font-style: italic;
+}
