@@ -13,15 +13,17 @@ export const MyProjects = [
         hasDetailPage: true
     },
     {
-        title: "SuperAI",
-        description: "Created a Super intelligent Ai, that in its first day or operation, solved world hunger and piece, and now is almost finished unraveling the secrets of the universe",
+        title: "ARGO",
+        slug: "argo",
+        description: "Underwater ROV Team project",
         year: "2025",
         images: ["/images/AI.jpg", "/images/projects/ai_1.png", "/images/projects/ai_2.png"],
         videoSrc: "/videos/0001-0150-trans-opt.webm",
         videoReverseSrc: "/videos/0001-0150-r-trans-opt.webm",
         lastFrameImage: "/videos/cover-lastframe.png",
         hueRotate: 60,
-        glowColor: "rgba(139, 69, 0, 0.6)"
+        glowColor: "rgba(139, 69, 0, 0.6)",
+        hasDetailPage: true
     },
     {
         title: "Aluminium Anvil",
