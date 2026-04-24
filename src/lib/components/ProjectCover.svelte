@@ -9,7 +9,7 @@
         startExpanded = false, // Start in expanded/complete state (returning from detail)
         angle = 0,
         onclick = null,
-        onExpandedChange = null, // Callback when cover expands/collapses
+        allowManualSpin = true,
         transitionName = "",
     } = $props();
 
@@ -68,14 +68,6 @@
         if (hueRotate !== 0 || s.hue !== 0)
             filters.push(`hue-rotate(${hueRotate + s.hue}deg)`);
         return filters.length > 0 ? filters.join(" ") : "none";
-    });
-
-    // Notify parent when expanded state changes
-    $effect(() => {
-        if (onExpandedChange && !isBgcd) {
-            const expanded = isExpanded || isTransitionComplete;
-            onExpandedChange(expanded);
-        }
     });
 
     // Capture video frame to data URL
@@ -262,7 +254,7 @@
 
     // Drag-to-spin handlers (DJ turntable effect)
     function handleDragStart(e) {
-        if (!isSpotlight || !isTransitionComplete) return;
+        if (!allowManualSpin || !isSpotlight || !isTransitionComplete) return;
 
         e.preventDefault();
         isDragging = true;
@@ -312,7 +304,7 @@
         lastDragTime = now;
     }
 
-    function handleDragEnd(e) {
+    function handleDragEnd() {
         if (!isDragging) return;
 
         isDragging = false;
@@ -416,6 +408,7 @@
         if (rotationTimeout) clearTimeout(rotationTimeout);
         if (rotationAnimationId) cancelAnimationFrame(rotationAnimationId);
         if (pendingSpotlightTimeout) clearTimeout(pendingSpotlightTimeout);
+        handleDragEnd();
     });
 
     // Track previous spotlight state for transitions
@@ -487,7 +480,8 @@
     class="project-cover"
     class:spotlight={isSpotlight}
     class:expanded={isExpanded || isTransitionComplete}
-    class:dragging={isDragging}
+    class:dragging={allowManualSpin && isDragging}
+    class:spinnable={allowManualSpin && isExpanded}
     style="
         --glow-color: {glowColor};
         --angle: {angle}deg;
@@ -500,8 +494,8 @@
         {transitionName ? `view-transition-name: ${transitionName};` : ''}
     "
     onclick={handleClick}
-    onmousedown={handleDragStart}
-    ontouchstart={handleDragStart}
+    onmousedown={allowManualSpin ? handleDragStart : undefined}
+    ontouchstart={allowManualSpin ? handleDragStart : undefined}
 >
     {#if isBgcd}
         <!-- BGCD Background Tile - Static Image -->
@@ -575,11 +569,14 @@
     .project-cover.expanded {
         /* Expanded state - full video height */
         height: var(--expanded-height, 750px);
-        cursor: grab; /* Show grab cursor when spinnable */
+    }
+
+    .project-cover.spinnable {
+        cursor: grab;
     }
 
     .project-cover.dragging {
-        cursor: grabbing; /* Show grabbing cursor while dragging */
+        cursor: grabbing;
     }
 
     /* Rotating content wrapper */

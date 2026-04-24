@@ -2,7 +2,7 @@ export const MyProjects = [
     {
         title: "NOID",
         slug: "noid",
-        description: "Great videogame, it won the GOTY in 2024, sold shy of 1 billion copies",
+        description: "Humanoid Robot Concept and Design",
         year: "2024",
         images: ["/images/game.jpeg", "/images/projects/game_1.png", "/images/projects/game_2.png"],
         videoSrc: "/videos/0001-0150-trans-opt.webm",
@@ -16,7 +16,7 @@ export const MyProjects = [
         title: "ARGO",
         slug: "argo",
         description: "Underwater ROV Team project",
-        year: "2025",
+        year: "2026",
         images: ["/images/AI.jpg", "/images/projects/ai_1.png", "/images/projects/ai_2.png"],
         videoSrc: "/videos/0001-0150-trans-opt.webm",
         videoReverseSrc: "/videos/0001-0150-r-trans-opt.webm",

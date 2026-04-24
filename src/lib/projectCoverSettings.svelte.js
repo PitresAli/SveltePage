@@ -5,8 +5,8 @@ const STORAGE_KEY = "projectCoverSettings";
 
 const defaultSettings = {
     // Playback
-    playbackSpeed: 3.7,
-    reverseSpeed: 7.9,
+    playbackSpeed: 7.5,
+    reverseSpeed: 10.0,
 
     // Color/tone
     brightness: 0.97,
@@ -29,51 +29,82 @@ const defaultSettings = {
     glowOpacity: 0.25,
     glowBlur: 0,
 
-    // Spacing (degrees)
-    coverSpacing: 8,
-    coverSpacingExpanded: 25.5,
-
-    // Arc settings
-    arcRadiusMultiplier: 0.3,
-    arcCenterXMultiplier: 0.2,
-
     // Animation / Physics
     scrollSmoothing: 0.3, // replaces SCROLL_SPEED
-    carouselDuration: 1.7, // for item movement
-    spotlightScale: 1.15, // Extra scale for spotlight item
+    carouselDuration: 1.4, // for item movement
 
     showControls: false,
 };
 
-// Responsive dimension calculator
-function getResponsiveDimensions(baseSettings, windowWidth) {
-    const isMobile = windowWidth < 768;
-    const isSmallMobile = windowWidth < 480;
+const VIEWPORT_LAYOUT_STORAGE_KEY = "projectViewportLayoutSettings";
 
-    if (isSmallMobile) {
-        return {
-            ...baseSettings,
-            coverWidth: Math.min(280, windowWidth * 0.75),
-            expandedHeight: Math.min(380, windowWidth * 1.0),
-            collapsedHeight: 120,
-            coverSpacing: 28,
-            coverSpacingExpanded: 6,
-            arcCenterXMultiplier: -0.2, // Move more right on small mobile
-        };
-    } else if (isMobile) {
-        return {
-            ...baseSettings,
-            coverWidth: Math.min(320, windowWidth * 0.7),
-            expandedHeight: Math.min(420, windowWidth * 0.95),
-            collapsedHeight: 140,
-            coverSpacing: 26,
-            coverSpacingExpanded: 5.5,
-            arcCenterXMultiplier: -0.25, // Default mobile
-        };
-    }
-
-    return baseSettings;
+function cloneLayoutDefaults(value) {
+    return JSON.parse(JSON.stringify(value));
 }
+
+const viewportLayoutDefaults = {
+    widescreen: {
+        focusX: 0.33,
+        focusY: 0.56,
+        arcRadiusMultiplier: 0.38,
+        coverSpacing: 9.0,
+        coverSpacingExpanded: 28.0,
+        spotlightScale: 1.17,
+        rotationOffset: 0,
+        titleMaxWidthRatio: 0.5,
+        titleScale: 1.2,
+        descriptionMaxWidthRatio: 0.42,
+        infoWidthRatio: 0.3,
+        infoBottomOffset: 0.5,
+        infoRightOffset: 0.16,
+    },
+    square: {
+        focusX: 0.5,
+        focusY: 0.5,
+        arcRadiusMultiplier: 0.55,
+        coverSpacing: 12.0,
+        coverSpacingExpanded: 33.5,
+        spotlightScale: 1.14,
+        rotationOffset: 90,
+        titleMaxWidthRatio: 0.54,
+        titleScale: 1.2,
+        descriptionMaxWidthRatio: 0.5,
+        infoWidthRatio: 0.68,
+        infoBottomOffset: 0,
+        infoRightOffset: 0.08,
+    },
+    mobile: {
+        focusX: 0.5,
+        focusY: 0.43,
+        arcRadiusMultiplier: 0.56,
+        coverSpacing: 7.5,
+        coverSpacingExpanded: 26.0,
+        spotlightScale: 1.0,
+        rotationOffset: 90,
+        titleMaxWidthRatio: 0.62,
+        titleScale: 0.94,
+        descriptionMaxWidthRatio: 0.72,
+        infoWidthRatio: 1.0,
+        infoBottomOffset: 0.02,
+        infoRightOffset: 0.05,
+    },
+};
+
+const VIEWPORT_LAYOUT_FIELDS = [
+    "focusX",
+    "focusY",
+    "arcRadiusMultiplier",
+    "coverSpacing",
+    "coverSpacingExpanded",
+    "spotlightScale",
+    "rotationOffset",
+    "titleMaxWidthRatio",
+    "titleScale",
+    "descriptionMaxWidthRatio",
+    "infoWidthRatio",
+    "infoBottomOffset",
+    "infoRightOffset",
+];
 
 function loadSettings() {
     if (!browser) return { ...defaultSettings };
@@ -86,6 +117,33 @@ function loadSettings() {
         console.error("Failed to load project cover settings:", e);
     }
     return { ...defaultSettings };
+}
+
+function loadViewportLayoutSettings() {
+    if (!browser) return cloneLayoutDefaults(viewportLayoutDefaults);
+    try {
+        const stored = localStorage.getItem(VIEWPORT_LAYOUT_STORAGE_KEY);
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            return {
+                widescreen: {
+                    ...viewportLayoutDefaults.widescreen,
+                    ...(parsed.widescreen ?? {}),
+                },
+                square: {
+                    ...viewportLayoutDefaults.square,
+                    ...(parsed.square ?? {}),
+                },
+                mobile: {
+                    ...viewportLayoutDefaults.mobile,
+                    ...(parsed.mobile ?? {}),
+                },
+            };
+        }
+    } catch (e) {
+        console.error("Failed to load viewport layout settings:", e);
+    }
+    return cloneLayoutDefaults(viewportLayoutDefaults);
 }
 
 function createProjectCoverSettings() {
@@ -149,20 +207,10 @@ function createProjectCoverSettings() {
         set glowOpacity(v) { settings.glowOpacity = v; save(); },
         get glowBlur() { return settings.glowBlur; },
         set glowBlur(v) { settings.glowBlur = v; save(); },
-        get coverSpacing() { return settings.coverSpacing; },
-        set coverSpacing(v) { settings.coverSpacing = v; save(); },
-        get coverSpacingExpanded() { return settings.coverSpacingExpanded; },
-        set coverSpacingExpanded(v) { settings.coverSpacingExpanded = v; save(); },
-        get arcRadiusMultiplier() { return settings.arcRadiusMultiplier; },
-        set arcRadiusMultiplier(v) { settings.arcRadiusMultiplier = v; save(); },
-        get arcCenterXMultiplier() { return settings.arcCenterXMultiplier; },
-        set arcCenterXMultiplier(v) { settings.arcCenterXMultiplier = v; save(); },
         get scrollSmoothing() { return settings.scrollSmoothing; },
         set scrollSmoothing(v) { settings.scrollSmoothing = v; save(); },
         get carouselDuration() { return settings.carouselDuration; },
         set carouselDuration(v) { settings.carouselDuration = v; save(); },
-        get spotlightScale() { return settings.spotlightScale; },
-        set spotlightScale(v) { settings.spotlightScale = v; save(); },
         get showControls() { return settings.showControls; },
         set showControls(v) { settings.showControls = v; save(); },
         reset,
@@ -171,5 +219,62 @@ function createProjectCoverSettings() {
     };
 }
 
+function createViewportLayoutSettings() {
+    let settings = $state(loadViewportLayoutSettings());
+
+    function save() {
+        if (!browser) return;
+        try {
+            localStorage.setItem(
+                VIEWPORT_LAYOUT_STORAGE_KEY,
+                JSON.stringify(settings),
+            );
+        } catch (e) {
+            console.error("Failed to save viewport layout settings:", e);
+        }
+    }
+
+    function createModeAccessor(mode) {
+        const accessor = {};
+        for (const field of VIEWPORT_LAYOUT_FIELDS) {
+            Object.defineProperty(accessor, field, {
+                enumerable: true,
+                get() {
+                    return settings[mode][field];
+                },
+                set(value) {
+                    settings[mode][field] = value;
+                    save();
+                },
+            });
+        }
+        return accessor;
+    }
+
+    const widescreen = createModeAccessor("widescreen");
+    const square = createModeAccessor("square");
+    const mobile = createModeAccessor("mobile");
+
+    function resetMode(mode) {
+        if (!(mode in viewportLayoutDefaults)) return;
+        settings[mode] = cloneLayoutDefaults(viewportLayoutDefaults[mode]);
+        save();
+    }
+
+    function resetAll() {
+        settings = cloneLayoutDefaults(viewportLayoutDefaults);
+        save();
+    }
+
+    return {
+        widescreen,
+        square,
+        mobile,
+        resetMode,
+        resetAll,
+        defaults: viewportLayoutDefaults,
+    };
+}
+
 export const projectCoverSettings = createProjectCoverSettings();
-export { getResponsiveDimensions };
+export const viewportLayoutSettings = createViewportLayoutSettings();
