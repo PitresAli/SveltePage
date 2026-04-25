@@ -88,11 +88,11 @@
     let containerWidth = $state(0);
     let containerHeight = $state(0);
 
-    // Cylinder dimensions — increased desktop size by 25%
+    // Cylinder dimensions — more stable scaling using innerWidth
     let CYL_DIAMETER = $derived(
         isMobile
-            ? Math.max(120, Math.min(containerWidth * 0.45, 180))
-            : Math.max(100, Math.min(containerWidth * 0.375, containerHeight * 0.56)),
+            ? Math.max(120, Math.min(innerWidth * 0.45, 180))
+            : Math.max(120, Math.min(innerWidth * 0.35, 400)),
     );
     let CYL_HEIGHT = $derived(CYL_DIAMETER * 1.82);
     let CYL_RADIUS = $derived(CYL_DIAMETER / 2);
@@ -108,7 +108,7 @@
             : Math.max(minRadius, (innerWidth - (isMobile ? 20 : 100) * 2 - CYL_DIAMETER) / 2),
     );
     let CIRCLE_RZ = $derived(
-        Math.max(minRadius, CIRCLE_RX * (isMobile ? 2.2 : 0.6)),
+        Math.max(minRadius, CIRCLE_RX * (isMobile ? 2.2 : 0.6) * 0.75),
     );
 
     // ── Interaction state ───────────────────────────────────────────────
@@ -127,10 +127,12 @@
             update();
             window.addEventListener("resize", update);
 
-            // Animation loop for slow rotation
+            // Animation loop for slow rotation - pauses if tab is hidden
             let frame;
             const loop = (t) => {
-                angleOffset = t * 0.000075; // Slowed down by 50% (was 0.00015)
+                if (!document.hidden) {
+                    angleOffset = t * 0.00003; // Slowed down by another 60% (was 0.000075)
+                }
                 frame = requestAnimationFrame(loop);
             };
             frame = requestAnimationFrame(loop);
@@ -144,6 +146,10 @@
 
     let angleOffset = $state(0);
 
+    let activeIdx = $derived(
+        hoveredIdx !== -1 ? hoveredIdx : selectedIdx === -1 ? 0 : selectedIdx,
+    );
+
     // ── Cylinder positions ──────────────────────────────────────────────
     // Note: We move the heavy rotation-dependent math into the template for better reactivity tracking in Svelte 5
     let baseCylAngles = $derived(
@@ -152,17 +158,18 @@
 
     // ── Handlers ────────────────────────────────────────────────────────
     function handleCylinderInteraction(i) {
+        // Update local state so the central counter changes
+        selectedIdx = i;
+        
+        if (onStepChange) {
+            onStepChange(i, processSteps[i]);
+        }
+
         if (isMobile) {
             if (selectedIdx === i) {
                 // Second tap → open lightbox
                 if (onCylinderClick) {
                     onCylinderClick(i, processSteps[i]);
-                }
-            } else {
-                // First tap → select
-                selectedIdx = i;
-                if (onStepChange) {
-                    onStepChange(i, processSteps[i]);
                 }
             }
         } else {
@@ -286,7 +293,12 @@
                                         .glareHardness}
                                 />
                             </div>
-                            <div class="top-orange-glow"></div>
+                            <div class="top-orange-glow" class:active={isHov}></div>
+                            <span 
+                                class="top-step-number" 
+                                class:active={isHov}
+                                style:color={[6, 7].includes(step.id) ? "white" : "black"}
+                            >0{step.id}</span>
                         </div>
 
                         <!-- FAKE CYLINDER BODY (Orthographic Billboard) -->
@@ -321,9 +333,13 @@
                 </div>
             {/each}
 
-            <!-- Central Step Indicator -->
-            <div class="central-step-indicator" style:transform="translate3d(-50%, {-CYL_HEIGHT / 2}px, 0)">
-                <span class="step-text">STEP {processSteps[selectedIdx === -1 ? 0 : selectedIdx].id}</span>
+            <!-- Central Description Square -->
+            <div class="central-info-square" style:transform="translate3d(-50%, {-CYL_HEIGHT / 2}px, 0)">
+                <div class="info-content">
+                    <p class="step-desc" style:font-size="{isMobile ? '1.1rem' : '2.2rem'}">
+                        {processSteps[activeIdx].description}
+                    </p>
+                </div>
             </div>
         </div>
     </div>
@@ -361,34 +377,46 @@
         justify-content: center;
     }
 
-    .central-step-indicator {
+    /* Removed Central Step Indicator styles */
+    .central-info-square {
         position: absolute;
         top: 50%;
         left: 50%;
+        width: 320px; /* Larger square for larger text */
+        height: 320px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(0, 0, 0, 0.05);
         display: flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
         pointer-events: none;
         user-select: none;
-        z-index: 0; /* Behind cylinders */
+        z-index: 0;
+        padding: 40px;
+        box-sizing: border-box;
+        text-align: center;
     }
 
-    .step-text {
-        font-family: "Outfit", sans-serif;
-        font-size: 12rem; /* 150% of previous 8rem */
-        font-weight: 800;
-        line-height: 1;
-        color: #000000;
-        letter-spacing: -0.02em;
-        opacity: 0.15; /* Subtle ghost look but in black */
-        text-transform: uppercase;
-        white-space: nowrap;
+    .info-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .step-desc {
+        font-family: "Ranade", sans-serif;
+        font-weight: 500;
+        line-height: 1.4;
+        color: rgba(0, 0, 0, 0.6);
+        margin: 0;
     }
 
     @media (max-width: 768px) {
-        .step-text {
-            font-size: 6rem;
+        .central-info-square {
+            width: 140px;
+            height: 140px;
+            padding: 15px;
         }
     }
 
@@ -443,28 +471,41 @@
         position: absolute;
         inset: 0;
         border-radius: 50%;
-        /* Very light orange radial edge glow */
+        /* Stronger orange radial edge glow */
         background: radial-gradient(
             circle at center,
-            transparent 70%,
-            rgba(240, 131, 15, 0.15) 100%
+            transparent 60%,
+            rgba(255, 140, 0, 0.45) 100%
         );
         z-index: 4;
         pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.35s ease;
     }
 
-    .top-label {
+    .top-orange-glow.active {
+        opacity: 1;
+    }
+
+    .top-step-number {
         position: absolute;
-        bottom: 10px;
+        top: 50%;
         left: 50%;
-        transform: translateX(-50%);
-        font-family: monospace;
-        font-size: 1.5rem;
-        letter-spacing: 0.15em;
-        color: rgba(1, 0, 0, 0.75);
-        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
-        z-index: 3;
+        transform: translate(-50%, -50%);
+        font-family: 'NeueMetanaNext', sans-serif;
+        font-size: 6rem; /* Larger */
+        font-weight: 900;
+        color: #000000; /* Base color black */
+        opacity: 0;
+        transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         pointer-events: none;
+        z-index: 10;
+        letter-spacing: -0.05em;
+    }
+
+    .top-step-number.active {
+        opacity: 0.42; /* Less transparent (more visible) */
+        transform: translate(-50%, -50%) scale(1.05);
     }
 
     /* ── Fake Cylinder Body ───────────────────────────────────────── */
