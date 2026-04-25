@@ -25,7 +25,9 @@
 
   // Enable View Transitions API for navigation
   onNavigate((navigation) => {
-    if (!document.startViewTransition) return;
+    // TEMPORARY DEBUG: disable all view transitions to rule out
+    // fullscreen transition snapshots masking route content.
+    return;
 
     const isBackToHome =
       navigation.to?.route.id === "/" && navigation.from?.route.id !== "/";
@@ -87,6 +89,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@300;400;500;600&family=Gruppo&family=Zen+Kaku+Gothic+Antique&family=Aboreto&family=Fahkwang&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,200,0,-25&icon_names=keyboard_arrow_down,keyboard_arrow_left,keyboard_arrow_right,keyboard_arrow_up&display=block"
     rel="stylesheet"
   />
 </svelte:head>

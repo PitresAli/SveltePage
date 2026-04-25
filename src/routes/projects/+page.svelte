@@ -6,7 +6,10 @@
     import BackButton from "$lib/components/BackButton.svelte";
     import RadialProjectCarousel from "$lib/components/RadialProjectCarousel.svelte";
     import ProjectCoverControls from "$lib/components/ProjectCoverControls.svelte";
-    import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
+    import {
+        projectCoverSettings,
+        viewportLayoutSettings,
+    } from "$lib/projectCoverSettings.svelte.js";
     import ProjectsSkeleton from "$lib/components/loaders/ProjectsSkeleton.svelte";
 
     // Get initial index from sessionStorage (for return navigation) - defined early for use in initialization
@@ -39,6 +42,53 @@
     let isFrozen = $state(false); // Freeze state when navigating to project detail
     let initialIndex = $state(storedInitialIndex);
     let startExpanded = $state(storedStartExpanded);
+    let windowWidth = $state(browser ? window.innerWidth : 1920);
+    let windowHeight = $state(browser ? window.innerHeight : 1080);
+
+    function updateViewport() {
+        windowWidth = window.innerWidth;
+        windowHeight = window.innerHeight;
+    }
+
+    let viewportMode = $derived(
+        windowWidth < 768
+            ? "mobile"
+            : windowWidth < 1200
+              ? "square"
+              : "widescreen",
+    );
+    let frameWidth = $derived(
+        viewportMode === "widescreen"
+            ? Math.min(windowWidth, Math.round((windowHeight * 16) / 9))
+            : windowWidth,
+    );
+    let frameHeight = $derived(windowHeight);
+    let viewportScale = $derived(
+        viewportMode === "widescreen"
+            ? Math.min(windowWidth / 1920, windowHeight / 945, 1)
+            : 1,
+    );
+    let activeLayout = $derived(viewportLayoutSettings[viewportMode]);
+    let spotlightInfoStyle = $derived.by(() => {
+        const width = Math.round(frameWidth * (activeLayout.infoWidthRatio ?? 0.34));
+        const right = Math.round(frameWidth * (activeLayout.infoRightOffset ?? 0.05));
+        const bottom = Math.round(frameHeight * (activeLayout.infoBottomOffset ?? 0.05));
+        const titleMaxWidth = Math.round(
+            frameWidth * (activeLayout.titleMaxWidthRatio ?? 0.5),
+        );
+        const descriptionMaxWidth = Math.round(
+            frameWidth * (activeLayout.descriptionMaxWidthRatio ?? 0.42),
+        );
+
+        return `
+            --info-width: ${width}px;
+            --info-right: ${right}px;
+            --info-bottom: ${bottom}px;
+            --title-scale: ${activeLayout.titleScale ?? 1};
+            --title-max-width: ${titleMaxWidth}px;
+            --description-max-width: ${descriptionMaxWidth}px;
+        `;
+    });
 
     // Also initialize spotlightIndex and spotlightProject from stored value
     $effect.pre(() => {
@@ -146,7 +196,13 @@
             spotlightProject = MyProjects[idx];
             initialIndex = idx;
         }
+        updateViewport();
+        window.addEventListener("resize", updateViewport);
         ready = true;
+
+        return () => {
+            window.removeEventListener("resize", updateViewport);
+        };
     });
 
     function handleSpotlightChange(project, index) {
@@ -171,7 +227,8 @@
     <title>Projects</title>
 </svelte:head>
 
-<div class="projects-page">
+<div class={`projects-page mode-${viewportMode}`}>
+    <div class="projects-frame" style={`width: ${frameWidth}px;`}>
     <!-- Back button above header -->
     <div class="back-button-container">
         <BackButton href="/" />
@@ -180,7 +237,7 @@
     <!-- Page title with view transition -->
     <header class="page-header">
         <h1
-            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-linear-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
             style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
             projects
@@ -198,6 +255,10 @@
                 initialIndex={adjustedInitialIndex}
                 spotlightStart={SPOTLIGHT_START}
                 spotlightLimit={SPOTLIGHT_LIMIT}
+                frameWidth={frameWidth}
+                frameHeight={frameHeight}
+                viewportMode={viewportMode}
+                viewportScale={viewportScale}
             />
         {/key}
     {:else}
@@ -208,7 +269,7 @@
 
     <!-- Spotlight project info panel -->
     {#if spotlightProject}
-        <aside class="spotlight-info">
+        <aside class="spotlight-info mode-{viewportMode}" style={spotlightInfoStyle}>
             <div class="info-content">
                 <h2 class="project-title" style="text-transform: lowercase;">
                     {spotlightProject.title}
@@ -220,25 +281,6 @@
             </div>
         </aside>
     {/if}
-
-    <!-- Scroll hint -->
-    <div class="scroll-hint">
-        <span>Scroll to explore</span>
-        <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-        >
-            <path
-                d="M12 5v14M5 12l7 7 7-7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            />
-        </svg>
-    </div>
 
     <!-- Settings toggle button -->
     <button
@@ -262,6 +304,7 @@
             />
         </svg>
     </button>
+    </div>
 </div>
 
 <!-- Cover controls panel -->
@@ -273,6 +316,65 @@
         inset: 0;
         background: black;
         overflow: hidden;
+    }
+
+    .projects-frame {
+        position: relative;
+        z-index: 200;
+        height: 100%;
+        margin: 0 auto;
+        overflow: hidden;
+    }
+
+    .projects-frame::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: min(12vw, 180px);
+        background: linear-gradient(
+            to right,
+            rgba(0, 0, 0, 0.98) 0%,
+            rgba(0, 0, 0, 0.85) 35%,
+            rgba(0, 0, 0, 0) 100%
+        );
+        pointer-events: none;
+        z-index: 110;
+        display: none;
+    }
+
+    .projects-frame::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: min(10vh, 110px);
+        background: linear-gradient(
+            to top,
+            rgba(0, 0, 0, 0.95) 0%,
+            rgba(0, 0, 0, 0.82) 28%,
+            rgba(0, 0, 0, 0) 100%
+        );
+        pointer-events: none;
+        z-index: 110;
+        display: block;
+    }
+
+    .projects-frame .top-gradient {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: min(10vh, 110px);
+        background: linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0.95) 0%,
+            rgba(0, 0, 0, 0.82) 28%,
+            rgba(0, 0, 0, 0) 100%
+        );
+        pointer-events: none;
+        z-index: 110;
     }
 
     .projects-page::before {
@@ -335,11 +437,11 @@
 
     .spotlight-info {
         position: absolute;
-        right: 5%;
+        right: var(--info-right, 20%);
         top: 50%;
         transform: translateY(-50%);
-        width: 500px;
-        z-index: 50;
+        width: min(var(--info-width, 500px), calc(100vw - 32px));
+        z-index: 260;
         pointer-events: none;
         opacity: 0;
         animation: fadeInInfo 0.3s ease-out forwards;
@@ -359,19 +461,25 @@
     .info-content {
         padding: 0;
         position: relative;
+        text-align: right;
+        background: transparent;
     }
 
     .project-title {
-        font-size: 3.3rem;
+        font-size: clamp(2.1rem, 4vw, 3.3rem);
         font-weight: 700;
         color: white;
         margin: 0 0 8px 0;
+        max-width: min(100%, var(--title-max-width, 500px));
+        margin-left: auto;
         background: linear-gradient(to bottom, white, rgba(255, 255, 255, 0.7));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
         font-family: var(--heading-font, "Italiana", serif);
         text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5);
+        transform: scale(var(--title-scale, 1));
+        transform-origin: right center;
     }
 
     .project-year {
@@ -383,57 +491,111 @@
     }
 
     .project-description {
-        font-size: 1.39rem;
-        line-height: 1.7;
+        font-size: 1.11rem;
+        line-height: 1.36;
         color: rgba(255, 255, 255, 0.7);
         margin: 0;
-        max-width: 500px;
+        max-width: min(100%, var(--description-max-width, 500px));
+        margin-left: auto;
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
     }
 
-    .scroll-hint {
-        position: absolute;
-        bottom: 32px;
-        left: 50%;
-        transform: translateX(-50%);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        color: rgba(255, 255, 255, 0.4);
-        font-size: 0.75rem;
-        letter-spacing: 0.1em;
-        animation: pulse 2s ease-in-out infinite;
-        pointer-events: none;
+    .mode-widescreen .project-year {
+        margin-bottom: 19px;
     }
 
-    .scroll-hint svg {
-        animation: bounce 1.5s ease-in-out infinite;
+    .mode-widescreen .project-description {
+        font-size: 1.11rem;
+        line-height: 1.36;
     }
 
-    @keyframes pulse {
-        0%,
-        100% {
-            opacity: 0.4;
-        }
-        50% {
-            opacity: 0.7;
-        }
+    .mode-widescreen .projects-frame::before {
+        display: block;
     }
 
-    @keyframes bounce {
-        0%,
-        100% {
-            transform: translateY(0);
-        }
-        50% {
-            transform: translateY(4px);
-        }
+    .mode-square .spotlight-info,
+    .mode-mobile .spotlight-info {
+        top: auto;
+        transform: none;
+    }
+
+    .mode-square .spotlight-info {
+        right: 0;
+        left: auto;
+        bottom: var(--info-bottom, 0);
+        width: min(var(--info-width, 42rem), calc(100vw - 32px));
+        padding: 0 var(--info-right, 18px) 18px 0;
+    }
+
+    .mode-mobile .spotlight-info {
+        right: var(--info-right, 0);
+        left: 0;
+        bottom: var(--info-bottom, 0);
+        width: min(100%, var(--info-width, 100%));
+        padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .mode-square .info-content {
+        padding: 16px 18px 18px;
+        width: min(100%, 40rem);
+        margin-left: auto;
+        text-align: right;
+        background: transparent;
+        backdrop-filter: blur(12px);
+        border-radius: 14px;
+    }
+
+    .mode-mobile .info-content {
+        padding: 10px 12px 12px;
+        width: 100%;
+        margin-left: auto;
+        text-align: right;
+        background: transparent;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .mode-square .project-title {
+        font-size: clamp(3rem, 5.5vw, 4.6rem);
+    }
+
+    .mode-square .project-year {
+        font-size: 1.36rem;
+        margin-bottom: 18px;
+    }
+
+    .mode-square .project-description {
+        font-size: 1.29rem;
+        line-height: 1.55;
+        max-width: 100%;
+    }
+
+    .mode-mobile .project-title {
+        font-size: clamp(2rem, 9.6vw, 3.2rem);
+        max-width: 76vw;
+        margin-left: auto;
+        overflow-wrap: anywhere;
+    }
+
+    .mode-mobile .project-year {
+        font-size: 1rem;
+        margin-bottom: 10px;
+    }
+
+    .mode-mobile .project-description {
+        font-size: clamp(0.92rem, 3.4vw, 1.12rem);
+        line-height: 1.35;
+        max-width: 100%;
+        line-clamp: 4;
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
 
     .settings-toggle {
         position: fixed;
-        bottom: 24px;
+        top: 24px;
         right: 24px;
         width: 44px;
         height: 44px;
@@ -445,7 +607,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        z-index: 200;
+        z-index: 999;
         transition: all 0.2s ease;
     }
 
@@ -462,14 +624,6 @@
         }
 
         .spotlight-info {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            top: auto;
-            width: 100%;
-            transform: none;
-            padding: 0 16px 16px;
             animation: fadeInInfoMobile 0.3s ease-out forwards;
         }
 
@@ -484,26 +638,8 @@
             }
         }
 
-        .info-content {
-            padding: 20px;
-            max-height: 40vh;
-            overflow-y: auto;
-            background: rgba(0, 0, 0, 0.4);
-            backdrop-filter: blur(12px);
-            border-radius: 12px;
-        }
-
-        .project-title {
-            font-size: 2.31rem;
-        }
-
-        .project-description {
-            font-size: 1.25rem;
-            line-height: 1.6;
-        }
-
         .settings-toggle {
-            bottom: 16px;
+            top: 16px;
             right: 16px;
             width: 40px;
             height: 40px;
@@ -519,21 +655,9 @@
             top: 24px;
         }
 
-        .info-content {
-            padding: 16px;
-            max-height: 35vh;
-        }
-
-        .project-title {
-            font-size: 1.98rem;
-        }
-
-        .project-year {
-            font-size: 1.12rem;
-        }
-
-        .project-description {
-            font-size: 1.19rem;
+        .mode-mobile .project-title {
+            font-size: clamp(2.1rem, 11vw, 3.4rem);
+            max-width: 80vw;
         }
     }
 
