@@ -4,7 +4,7 @@
     import { fade, fly, scale } from "svelte/transition";
     import { cubicOut, quintOut } from "svelte/easing";
     import BackButton from "$lib/components/BackButton.svelte";
-    import RadialProcessWheel from "$lib/components/RadialProcessWheel.svelte";
+    import CylinderNavigator from "$lib/components/CylinderNavigator.svelte";
     import Lenis from "lenis";
 
     // ============ STATE ============
@@ -320,11 +320,21 @@
         };
     }
 
-    // Handle process step change from RadialProcessWheel
+    // Handle process step change from CylinderNavigator
     function handleProcessStepChange(stepIndex, step) {
         currentProcessStep = step;
-        if (step && step.bgColor) {
-            imageBgColor = step.bgColor;
+        // Background color change feature removed as requested
+    }
+
+    // Handle cylinder click → open lightbox with the step's image
+    function handleCylinderClick(stepIndex, step) {
+        if (step && step.images && step.images.length > 0) {
+            lightboxLoading = true;
+            lightboxImage = step.images[0];
+            const img = new Image();
+            img.src = step.images[0];
+            img.onload = () => { lightboxLoading = false; };
+            img.onerror = () => { lightboxLoading = false; };
         }
     }
 
@@ -587,15 +597,6 @@
                                 </div>
                             {/key}
                         </div>
-                        <div class="header-step-desc-group">
-                            {#key currentProcessStep.id}
-                                <span
-                                    class="header-step-desc"
-                                    transition:fade={{ duration: 250 }}
-                                    >{currentProcessStep.description}</span
-                                >
-                            {/key}
-                        </div>
                     {/if}
                 </div>
             </div>
@@ -649,11 +650,11 @@
             </div>
         </section>
 
-        <!-- Radial Process Wheel - Main Discovery Element -->
+        <!-- Cylinder Navigator - Main Discovery Element -->
         <section class="process-wheel-section" bind:this={processWheelRef}>
-            <RadialProcessWheel
+            <CylinderNavigator
                 onStepChange={handleProcessStepChange}
-                bgColor={imageBgColor || "#ffffff"}
+                onCylinderClick={handleCylinderClick}
             />
         </section>
 
@@ -1315,11 +1316,17 @@
     /* ============ PROCESS WHEEL SECTION ============ */
     .process-wheel-section {
         width: 100%;
-        min-height: 100svh;
+        min-height: 100vh;
         display: flex;
-        align-items: stretch;
+        align-items: center;
         justify-content: center;
-        /* No padding — the inner container handles all sizing */
+        /* No vertical padding — the inner container manages its own height */
+    }
+    @media (max-width: 600px) {
+        .process-wheel-section {
+            min-height: 100dvh;
+            padding: 0;
+        }
     }
 
     /* ============ FOOTER ============ */

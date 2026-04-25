@@ -365,19 +365,20 @@
 
     function handleResize() {
         if (!container || !canvas) return;
-        const rect = container.getBoundingClientRect();
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
         if (shapeMode === 'polygon') {
             // Polygon mode: use full container dimensions (not square)
-            const pw = Math.round(rect.width * dpr);
-            const ph = Math.round(rect.height * dpr);
+            const pw = Math.round(cw * dpr);
+            const ph = Math.round(ch * dpr);
 
             if ((pw !== lastCanvasW || ph !== lastCanvasH) && pw > 0 && ph > 0) {
                 canvas.width = pw;
                 canvas.height = ph;
-                canvas.style.width = rect.width + "px";
-                canvas.style.height = rect.height + "px";
+                canvas.style.width = cw + "px";
+                canvas.style.height = ch + "px";
                 lastCanvasW = pw;
                 lastCanvasH = ph;
 
@@ -388,7 +389,7 @@
             }
         } else {
             // Circle mode: force square canvas
-            const size = Math.min(rect.width, rect.height);
+            const size = Math.min(cw, ch);
             const pixelSize = Math.round(size * dpr);
 
             if (pixelSize !== lastCanvasSize && pixelSize > 0) {
