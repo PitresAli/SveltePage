@@ -577,31 +577,9 @@
                 class="project-logo"
             />
 
-            <div
-                class="header-step-info"
-                class:visible={currentProcessStep && isProcessWheelVisible}
-            >
-                <span class="header-step-divider">|</span>
-                <div class="header-step-text">
-                    {#if currentProcessStep}
-                        <div class="header-step-title-group">
-                            {#key currentProcessStep.id}
-                                <div
-                                    class="header-step-title"
-                                    transition:fade={{ duration: 250 }}
-                                >
-                                    <span class="step-num"
-                                        >0{currentProcessStep.id} /&nbsp;</span
-                                    >
-                                    <span>{currentProcessStep.title}</span>
-                                </div>
-                            {/key}
-                        </div>
-                    {/if}
-                </div>
-            </div>
+
         </div>
-    </header>der>
+    </header>
 
     <!-- Main Content -->
     <main class="main-content">
