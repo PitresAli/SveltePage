@@ -261,11 +261,13 @@
     {@const yOffset = (isActive ? -15 : 0)}
     {@const rotZ = colType === 'left' ? 30 : colType === 'right' ? -30 : 30}
     {@const finalLightOp = 0.4}
+    {@const scaleVal = isActive ? 1 : 0.6}
 
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
         class="cylinder-scene"
+        class:dimmed={hoveredIdx !== -1 && hoveredIdx !== i}
         data-idx={i}
         bind:this={itemRefs[i]}
         onmouseenter={() => handleHover(i)}
@@ -302,6 +304,24 @@
         <div class="scene-inner" style:transform="rotateZ({rotZ}deg) rotateX(-50deg) scale({itemScales[i]})">
             <div class="cylinder" class:active={isActive} style:transform="translate3d(0, {yOffset}px, 0)">
                 <div class="cyl-body" style:transform-style="preserve-3d">
+                    <!-- HOVER PIE PROJECTION (Sibling rendered underneath) -->
+                    <div 
+                        class="hover-pie-outer" 
+                        style:opacity={isActive ? 0.95 : 0}
+                        style:left="-300px"
+                        style:top="-300px"
+                        style:transform="rotateX(90deg) rotateZ({-rotZ}deg) translateZ({CYL_HEIGHT / 2 - 1}px) scale({scaleVal})"
+                        style:filter="blur({isActive ? 1 : 12}px)"
+                        style:mask-image="radial-gradient(circle, #000 0%, #000 15%, transparent 50%)"
+                        style:-webkit-mask-image="radial-gradient(circle, #000 0%, #000 15%, transparent 50%)"
+                    >
+                        <div 
+                            class="hover-pie-inner" 
+                            style:background-image="url('/images/projects/projects/noid/noid_pie_texture.png')"
+                            style:background-size="cover"
+                        ></div>
+                    </div>
+
                     <!-- TOP FACE -->
                     <div
                         class="cyl-top"
@@ -567,7 +587,7 @@
         width: 280px;
         opacity: 0;
         pointer-events: none;
-        transition: opacity 0.4s ease, transform 0.4s ease;
+        transition: opacity 1.5s cubic-bezier(0.02, 0.9, 0.08, 1), transform 1.5s cubic-bezier(0.02, 0.9, 0.08, 1);
         z-index: 100;
     }
 
@@ -640,6 +660,11 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
+        transition: opacity 1.5s cubic-bezier(0.02, 0.9, 0.08, 1);
+    }
+
+    .cylinder-scene.dimmed {
+        opacity: 0.7;
     }
 
     .scene-inner {
@@ -647,10 +672,33 @@
         transform-style: preserve-3d;
     }
 
+    /* Pie-slice flow projection */
+    .hover-pie-outer {
+        position: absolute;
+        width: 600px;
+        height: 600px;
+        pointer-events: none;
+        z-index: 3;
+        overflow: visible;
+        transition: 
+            opacity 1.8s cubic-bezier(0.02, 0.9, 0.08, 1), 
+            transform 1.8s cubic-bezier(0.02, 0.9, 0.08, 1),
+            filter 1.8s cubic-bezier(0.02, 0.9, 0.08, 1);
+    }
+
+    .hover-pie-inner {
+        width: 100%;
+        height: 100%;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-color: rgba(255, 255, 255, 0.25);
+        opacity: 0.95;
+    }
+
     .cylinder {
         position: relative;
         transform-style: preserve-3d;
-        transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: transform 1.5s cubic-bezier(0.02, 0.9, 0.08, 1);
         pointer-events: none;
     }
 
@@ -672,6 +720,7 @@
         pointer-events: auto;
         border: 2px solid rgba(255, 255, 255, 0.4);
         box-sizing: border-box;
+        overflow: visible !important;
     }
 
     .top-glass {

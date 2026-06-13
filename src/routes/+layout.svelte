@@ -25,10 +25,6 @@
 
   // Enable View Transitions API for navigation
   onNavigate((navigation) => {
-    // TEMPORARY DEBUG: disable all view transitions to rule out
-    // fullscreen transition snapshots masking route content.
-    return;
-
     const isBackToHome =
       navigation.to?.route.id === "/" && navigation.from?.route.id !== "/";
     if (isBackToHome) {
