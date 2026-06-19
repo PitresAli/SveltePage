@@ -289,6 +289,7 @@ void main() {
 
     // ──── Fresnel reflection ────
     float fresnelFactor = 0.0;
+    float edgeFade = smoothstep(0.0, 10.0, nmerged);
     if (u_fresnelFactor > 0.001) { // Removed quality check to force simplify debugging
         vec3 viewDir = vec3(0.0, 0.0, 1.0);
         float NdotV = max(0.0, dot(normal3D, viewDir));
@@ -301,7 +302,7 @@ void main() {
 
         // Additive mix for "glowing" reflection instead of just mix-to-white
         // This ensures it adds light even if the base is dark
-        vec3 reflectionColor = vec3(1.0) * fresnelFactor * u_fresnelFactor;
+        vec3 reflectionColor = vec3(1.0) * fresnelFactor * u_fresnelFactor * edgeFade;
         tintedColor.rgb += reflectionColor;
     }
 
@@ -328,7 +329,7 @@ void main() {
             0.0, 1.0
         );
 
-        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5);
+        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5 * edgeFade);
     }
 
     // ──── Legacy shine (edge highlight with angle) ────
@@ -336,9 +337,9 @@ void main() {
     float angle = atan(toCenter.y, toCenter.x);
     float edgeDistNorm = dist / radius;
     float shine = pow(max(edgeDistNorm - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
-    vec3 shineColor = vec3(shine);
-    shineColor.r += shine * 0.32 * u_hovered;
-    shineColor.g += shine * 0.22 * u_hovered;
+    vec3 shineColor = vec3(shine * edgeFade);
+    shineColor.r += shine * 0.32 * u_hovered * edgeFade;
+    shineColor.g += shine * 0.22 * u_hovered * edgeFade;
     tintedColor.rgb += shineColor;
 
     // ──── Final composite ────
@@ -368,7 +369,7 @@ export const mainFragmentShaderPolygon = `#version 300 es
 precision highp float;
 
 #define PI 3.14159265359
-#define MAX_POLY_VERTS 20
+#define MAX_POLY_VERTS 200
 
 in vec2 v_uv;
 out vec4 fragColor;
@@ -446,11 +447,6 @@ float sdPolygon(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
     float d = dot(p - v[0], p - v[0]);
     float s = 1.0;
 
-    // Smoothing factor (squared distance space). 
-    // Adjust k to control how much the corners blend. 
-    // ~1000-5000 for squared pixels offers visible smoothing for typical sizes.
-    float k = 2000.0; 
-
     for (int i = 0, j = n - 1; i < MAX_POLY_VERTS; i++) {
         if (i >= n) break;
 
@@ -458,8 +454,7 @@ float sdPolygon(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
         vec2 w = p - v[i];
         vec2 b = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
         
-        float d_edge = dot(b, b);
-        d = smin(d, d_edge, k);
+        d = min(d, dot(b, b));
 
         bvec3 cond = bvec3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
         if (all(cond) || all(not(cond))) s *= -1.0;
@@ -499,14 +494,17 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 }
 
 // ──────── Aspect-correct UV ────────
-vec2 getTexUV(vec2 uv, vec2 size) {
-    if (size.x <= 0.0 || size.y <= 0.0) return uv;
-    float texAspect = size.x / size.y;
+vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
+    if (size.x <= 0.0 || size.y <= 0.0 || resolution.x <= 0.0 || resolution.y <= 0.0) return uv;
+    float screenAspect = resolution.x / resolution.y;
+    float imageAspect = size.x / size.y;
+    float aspect = screenAspect / imageAspect;
+    
     vec2 tUV = uv;
-    if (texAspect > 1.0) {
-        tUV.x = (uv.x - 0.5) / texAspect + 0.5;
+    if (aspect < 1.0) { 
+        tUV.x = (uv.x - 0.5) * aspect + 0.5;
     } else {
-        tUV.y = (uv.y - 0.5) * texAspect + 0.5;
+        tUV.y = (uv.y - 0.5) * (1.0 / aspect) + 0.5;
     }
     return tUV;
 }
@@ -569,7 +567,7 @@ void main() {
 
     // Normalized edge distance (0 = edge, 1 = center)
     float edgeDistNorm = clamp(depth / max(maxD, 1.0), 0.0, 1.0);
-    // Invert for compatibility with circle shader conventions (0 = center, 1 = edge)
+    // Invert: 0 = center, 1 = edge
     float edgeDistInv = 1.0 - edgeDistNorm;
 
     // SDF gradient (outward pointing 2D normal at this pixel)
@@ -580,11 +578,12 @@ void main() {
     vec2 normal = normal3D.xy;
 
     // Texture UVs with aspect correction
-    vec2 texUVNew = getTexUV(uv, u_textureSize);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld);
+    vec2 texUVNew = getTexUV(uv, u_textureSize, u_resolution);
+    vec2 texUVOld = getTexUV(uv, u_textureSizeOld, u_resolution);
 
-    // ──── Snell's Law edge refraction ────
-    float nmerged = depth; // already in pixels
+    // ──── Combined refraction: Snell edge + spherical-lens center ────
+    // Edge-band Snell refraction
+    float nmerged = depth;
     float edgeFactor = 0.0;
     float thickness = u_refThickness;
     if (nmerged > 0.0 && nmerged < thickness) {
@@ -594,49 +593,77 @@ void main() {
         edgeFactor = -1.0 * tan(thetaT - thetaI);
     }
 
-    float edgeH = clamp(nmerged / thickness, 0.0, 1.0);
-    float effectStrength = u_transition;
+    // Whole-surface spherical-lens displacement: pushes UVs outward from center
+    // Strength is proportional to how deep we are (strongest at center)
+    vec2 centerVec = pixelPos - u_cellCenter;
+    float centerDist = length(centerVec) / max(maxD, 1.0);
+    // Gentle barrel distortion across full face (IOR-based)
+    float lensStrength = (u_refFactor - 1.0) * 0.04 * edgeDistNorm;
+    vec2 lensOffset = -normalize(centerVec + vec2(0.001)) * lensStrength;
+    lensOffset /= u_resolution; // convert to UV space
 
-    // ──── Dispersion-aware refracted color ────
+    // Total displacement = Snell edge bend + spherical lens center
+    float effectStrength = u_transition;
     float dispersionAmount = mix(u_baseDispersion, u_hoverDispersion, u_hovered) * u_transition;
-    float blurMix = edgeFactor > 0.0 ? edgeH : 1.0;
+
+    // Edge factor drives directional bend; add lens offset for center
+    float edgeH = clamp(nmerged / thickness, 0.0, 1.0);
+    // blurMix: blend sharp→blurred as we approach edge
+    float blurMix = clamp(edgeDistInv * 0.8, 0.0, 1.0);
 
     vec4 refractedNew;
     vec4 refractedOld;
 
     if (edgeFactor > 0.0) {
+        // Edge zone: Snell refraction dominates
         refractedNew = getTextureDispersionPoly(
             u_texture, u_blurred, blurMix,
-            texUVNew, normal, edgeFactor, dispersionAmount * 2.0
+            texUVNew + lensOffset, normal, edgeFactor, dispersionAmount * 2.0
         );
         refractedOld = u_hasOld > 0.5
             ? getTextureDispersionPoly(
                 u_textureOld, u_blurred, blurMix,
-                texUVOld, normal, edgeFactor, dispersionAmount * 2.0
+                texUVOld + lensOffset, normal, edgeFactor, dispersionAmount * 2.0
             )
             : refractedNew;
     } else {
-        refractedNew = texture(u_texture, texUVNew);
-        refractedOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : refractedNew;
+        // Interior: spherical lens displacement + blur frosting
+        vec2 disp = lensOffset * 3.0;
+        float bgR_s = texture(u_texture, texUVNew + disp + vec2(dispersionAmount * 0.001 * u_dispersionR, 0.0)).r;
+        float bgG_s = texture(u_texture, texUVNew + disp).g;
+        float bgB_s = texture(u_texture, texUVNew + disp - vec2(dispersionAmount * 0.001 * u_dispersionB, 0.0)).b;
+        float bgR_b = texture(u_blurred, texUVNew + disp).r;
+        float bgG_b = texture(u_blurred, texUVNew + disp).g;
+        float bgB_b = texture(u_blurred, texUVNew + disp).b;
+        refractedNew = vec4(
+            mix(bgR_s, bgR_b, blurMix),
+            mix(bgG_s, bgG_b, blurMix),
+            mix(bgB_s, bgB_b, blurMix),
+            1.0
+        );
+        if (u_hasOld > 0.5) {
+            float oR = texture(u_textureOld, texUVOld + disp).r;
+            float oG = texture(u_textureOld, texUVOld + disp).g;
+            float oB = texture(u_textureOld, texUVOld + disp).b;
+            refractedOld = vec4(oR, oG, oB, 1.0);
+        } else {
+            refractedOld = refractedNew;
+        }
     }
 
     vec4 refractedColor = mix(refractedOld, refractedNew, u_imageMix);
-
-    // ──── Clear center ────
-    vec4 clearNew = texture(u_texture, texUVNew);
-    vec4 clearOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : clearNew;
-    vec4 clearColor = mix(clearOld, clearNew, u_imageMix);
 
     // ──── Tint ────
     vec4 tintedColor = mix(refractedColor, vec4(u_tint.rgb, 1.0), u_tint.a * 0.8);
 
     // ──── Fresnel reflection ────
+    float edgeFade = smoothstep(0.0, 10.0, depth);
     if (u_fresnelFactor > 0.001) {
         vec3 viewDir = vec3(0.0, 0.0, 1.0);
         float NdotV = max(0.0, dot(normal3D, viewDir));
         float fres = pow(1.0 - NdotV, 2.0);
         fres = smoothstep(1.0 - u_fresnelHardness, 1.0, fres);
-        vec3 reflectionColor = vec3(1.0) * fres * u_fresnelFactor;
+        vec3 reflectionColor = vec3(1.0) * fres * u_fresnelFactor * edgeFade;
         tintedColor.rgb += reflectionColor;
     }
 
@@ -663,23 +690,23 @@ void main() {
             0.0, 1.0
         );
 
-        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5);
+        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5 * edgeFade);
     }
 
-    // ──── Shine ────
+    // ──── Shine (edge rim highlight) ────
     float highlightMask = mix(0.2, 1.0, u_highlight);
     vec2 toCenter = pixelPos - u_cellCenter;
     float angle = atan(toCenter.y, toCenter.x);
     float shine = pow(max(edgeDistInv - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
-    vec3 shineColor = vec3(shine);
-    shineColor.r += shine * 0.32 * u_hovered;
-    shineColor.g += shine * 0.22 * u_hovered;
+    vec3 shineColor = vec3(shine * edgeFade);
+    shineColor.r += shine * 0.32 * u_hovered * edgeFade;
+    shineColor.g += shine * 0.22 * u_hovered * edgeFade;
     tintedColor.rgb += shineColor;
 
-    // ──── Final composite ────
-    float glassBlend = pow(smoothstep(0.55, 1.0, edgeDistInv), 0.6);
-    vec4 finalColor = mix(clearColor, tintedColor, glassBlend * effectStrength);
-    finalColor = mix(clearColor, finalColor, u_transition);
+    // ──── Final composite: full-surface refraction, no flat center ────
+    // The glass effect now applies uniformly across the whole surface
+    vec4 finalColor = mix(tintedColor, tintedColor * effectStrength, 0.0);
+    finalColor = tintedColor;
 
     // 3D curvature lighting
     float hIntensity = u_lightingIntensity * 0.1;
@@ -688,6 +715,9 @@ void main() {
     float lightingMask = pow(edgeDistInv, 2.0);
     finalColor.rgb += highlight3D * lightingMask;
     finalColor.rgb -= shadow3D * lightingMask;
+
+    // Fade in with transition
+    finalColor = mix(vec4(texture(u_texture, texUVNew).rgb, 1.0), finalColor, effectStrength);
 
     finalColor.a *= aa;
     fragColor = finalColor;

@@ -136,13 +136,13 @@
 
         // Enable alpha blending
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
         // Add render passes: vBlur → hBlur → main (to screen)
         renderer.addPass('vBlur', vertexShader, blurVShader, false);
         renderer.addPass('hBlur', vertexShader, blurHShader, false);
         // Choose shader based on shape mode
-        const fragShader = shapeMode === 'polygon' ? mainFragmentShaderPolygon : mainFragmentShader;
+        const fragShader = (shapeMode === 'polygon' || shapeMode === 'rectangle') ? mainFragmentShaderPolygon : mainFragmentShader;
         renderer.addPass('main', vertexShader, fragShader, true);
 
         // Create image textures
@@ -224,12 +224,6 @@
         // Smooth image crossfade
         imageMix += (1.0 - imageMix) * 0.08;
 
-        // Skip rendering if not visible (off-screen)
-        if (!isVisible) {
-            isAnimating = false;
-            return;
-        }
-
         // Recompute blur weights if radius changed (clamp to shader max)
         const curBlurRadius = Math.min(effectiveBlurRadius, 64);
         if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
@@ -289,18 +283,42 @@
 
         // Glass shape
         if (shapeMode === 'polygon') {
+            const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
             // Polygon mode: set polygon uniforms
-            const MAX_VERTS = 20;
+            const MAX_VERTS = 200;
             const polyData = new Float32Array(MAX_VERTS * 2);
             const vertCount = Math.min(polygonVertices.length / 2, MAX_VERTS);
             for (let i = 0; i < vertCount * 2; i++) {
-                polyData[i] = polygonVertices[i];
+                polyData[i] = polygonVertices[i] * dpr;
             }
             main.setUniform2fv('u_polyVertices', polyData);
             main.setUniformInt('u_polyCount', vertCount);
-            main.setUniform('u_cornerRadius', cornerRadius);
-            main.setUniform('u_cellCenter', cellCenter);
-            main.setUniform('u_maxDepth', maxDepth);
+            main.setUniform('u_cornerRadius', cornerRadius * dpr);
+            main.setUniform('u_cellCenter', [cellCenter[0] * dpr, cellCenter[1] * dpr]);
+            main.setUniform('u_maxDepth', maxDepth * dpr);
+        } else if (shapeMode === 'rectangle') {
+            // Rectangle mode: automatically construct standard rectangle vertices
+            const w = canvas.width;
+            const h = canvas.height;
+            const polyVertices = [0, 0, w, 0, w, h, 0, h];
+            const centerPt = [w / 2, h / 2];
+            const maxD = Math.min(w, h) / 2;
+
+            const MAX_VERTS = 200;
+            const polyData = new Float32Array(MAX_VERTS * 2);
+            for (let i = 0; i < 8; i++) {
+                polyData[i] = polyVertices[i];
+            }
+            
+            // Adjust corner radius relative to DPR scaling
+            const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
+            const scaledRadius = cornerRadius * dpr;
+
+            main.setUniform2fv('u_polyVertices', polyData);
+            main.setUniformInt('u_polyCount', 4);
+            main.setUniform('u_cornerRadius', scaledRadius);
+            main.setUniform('u_cellCenter', centerPt);
+            main.setUniform('u_maxDepth', maxD);
         } else {
             main.setUniform('u_maskRadius', effectiveMaskRadius);
         }
@@ -369,7 +387,7 @@
         const ch = container.clientHeight;
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
-        if (shapeMode === 'polygon') {
+        if (shapeMode === 'polygon' || shapeMode === 'rectangle') {
             // Polygon mode: use full container dimensions (not square)
             const pw = Math.round(cw * dpr);
             const ph = Math.round(ch * dpr);
@@ -412,22 +430,6 @@
             resizeObserver = new ResizeObserver(handleResize);
             resizeObserver.observe(container);
 
-            intersectionObserver = new IntersectionObserver(
-                (entries) => {
-                    const entry = entries[0];
-                    if (entry.isIntersecting) {
-                        isVisible = true;
-                        wake();
-                    } else {
-                        isVisible = false;
-                        isAnimating = false;
-                        if (animationId) cancelAnimationFrame(animationId);
-                    }
-                },
-                { threshold: 0 },
-            );
-            intersectionObserver.observe(container);
-
             handleResize();
             initWebGL();
             loadTexture();
@@ -445,9 +447,6 @@
         }
         if (resizeObserver) {
             resizeObserver.disconnect();
-        }
-        if (intersectionObserver) {
-            intersectionObserver.disconnect();
         }
     });
 
@@ -475,11 +474,11 @@
     });
 </script>
 
-<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon'} bind:this={container}>
+<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon' || shapeMode === 'rectangle'} bind:this={container}>
     <canvas
         bind:this={canvas}
         class="liquid-glass-canvas"
-        class:polygon-canvas={shapeMode === 'polygon'}
+        class:polygon-canvas={shapeMode === 'polygon' || shapeMode === 'rectangle'}
         onmousemove={handleMouseMove}
         style="opacity: {canvasOpacity};"
     ></canvas>

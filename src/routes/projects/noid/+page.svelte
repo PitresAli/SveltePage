@@ -5,7 +5,6 @@
     import { cubicOut, quintOut } from "svelte/easing";
     import BackButton from "$lib/components/BackButton.svelte";
     import CylinderNavigator from "$lib/components/CylinderNavigator.svelte";
-    import Lenis from "lenis";
 
     // ============ STATE ============
     let mounted = $state(false);
@@ -38,7 +37,6 @@
     let scrollY = $state(0);
     let scrollContainer = $state(null);
     let showBackToTop = $state(false);
-    let lenisInstance = null;
     let isSnapping = $state(false);
     let snapTimeout = $state(null);
     let snapSafetyTimeout = $state(null); // Safety timeout to prevent stuck state
@@ -289,7 +287,6 @@
         }, 150);
     }
 
-    // FIX: Use Lenis for smooth scroll to top instead of native
     function scrollToTop() {
         if (!scrollContainer) return;
 
@@ -297,18 +294,7 @@
         imageBgColor = "#ffffff";
         hasReachedBottom = true; // Trigger hero cycle on reaching top
 
-        if (lenisInstance) {
-            lenisInstance.scrollTo(0, {
-                duration: 1.2,
-                easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-                onComplete: () => {
-                    // Ensure background is white when animation completes
-                    imageBgColor = "#ffffff";
-                },
-            });
-        } else {
-            scrollContainer.scrollTo({ top: 0, behavior: "smooth" });
-        }
+        scrollContainer.scrollTo({ top: 0, behavior: "auto" });
     }
 
     function scaleX(node, { duration = 300, easing = cubicOut } = {}) {
@@ -380,35 +366,12 @@
         window.addEventListener("mousemove", handleGlobalMouse);
         window.addEventListener("keydown", handleLightboxKeydown);
 
-        // Initialize Lenis Smooth Scroll
-        lenisInstance = new Lenis({
-            wrapper: scrollContainer,
-            duration: 0.8,
-            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-            orientation: "vertical",
-            gestureOrientation: "vertical",
-            smoothWheel: true,
-            wheelMultiplier: 1.1,
-            touchMultiplier: 2,
-        });
-
-        function raf(time) {
-            if (!lenisInstance) return;
-            lenisInstance.raf(time);
-            requestAnimationFrame(raf);
-        }
-        requestAnimationFrame(raf);
-
         return () => {
             window.removeEventListener("mousemove", handleGlobalMouse);
             window.removeEventListener("keydown", handleLightboxKeydown);
             if (controlsTimeout) clearTimeout(controlsTimeout);
             if (snapTimeout) clearTimeout(snapTimeout);
             if (snapSafetyTimeout) clearTimeout(snapSafetyTimeout);
-            if (lenisInstance) {
-                lenisInstance.destroy();
-                lenisInstance = null;
-            }
             if (wheelObserver && processWheelRef) {
                 wheelObserver.unobserve(processWheelRef);
             }
@@ -571,11 +534,13 @@
                 </div>
             {/if}
 
-            <img
-                src={projectData.logoSrc}
-                alt="NOID Logo"
-                class="project-logo"
-            />
+            <div class="header-logo-desc-group">
+                <img
+                    src={projectData.logoSrc}
+                    alt="NOID Logo"
+                    class="project-logo"
+                />
+            </div>
 
 
         </div>
@@ -715,7 +680,7 @@
     }
 
     :global(html) {
-        scroll-behavior: smooth;
+        scroll-behavior: auto;
     }
 
     /* ============ FULLSCREEN VIDEO ============ */
@@ -908,6 +873,12 @@
             invert(1);
     }
 
+    .header-logo-desc-group {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     .header-step-info {
         display: flex;
         align-items: center;
@@ -917,16 +888,16 @@
         overflow: hidden;
         margin-left: 0;
         transition:
-            max-width 0.3s linear,
-            margin-left 0.3s linear,
-            opacity 0.3s linear;
+            max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+            margin-left 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+            opacity 0.3s ease;
         pointer-events: none;
     }
 
     .header-step-info.visible {
         max-width: 600px;
         opacity: 1;
-        margin-left: 0px; /* Using parent gap instead */
+        margin-left: 16px;
         pointer-events: auto;
     }
 
