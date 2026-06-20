@@ -20,6 +20,7 @@
         // Glass shape control
         maskRadius = 0.5,
         maskRadiusPxOffset = 0,
+        logicalWidth = 1600, // The baseline width the polygon vertices were calculated against
         // Legacy props (still accepted for backward compat, mapped internally)
         innerRadius = 0.15,
         outerRadius = null,
@@ -56,6 +57,8 @@
         lightingIntensity = 0.42,
         // Tint (RGBA, A controls opacity)
         tintColor = [1, 1, 1, 0],
+        // Image transform: [scale, offsetX, offsetY] — 1=100%, 0=no offset
+        imageTransform = [1.0, 0.0, 0.0],
         // Performance: 'high' | 'medium' | 'low' | 'auto'
         quality = 'auto',
     } = $props();
@@ -120,7 +123,9 @@
         glareAngle, glareFactor, glareConvergence, glareRange, glareHardness,
         shineStrength, lightingIntensity, tintColor, resolvedQuality, highlightBias,
         // Polygon mode deps
-        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth
+        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth,
+        // Image transform dep
+        imageTransform
     });
 
     function initWebGL() {
@@ -283,19 +288,23 @@
 
         // Glass shape
         if (shapeMode === 'polygon') {
-            const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
+            // Calculate the uniform scale factor from logical coordinates to physical canvas pixels
+            const scale = canvas.width / logicalWidth;
+            
             // Polygon mode: set polygon uniforms
             const MAX_VERTS = 200;
             const polyData = new Float32Array(MAX_VERTS * 2);
             const vertCount = Math.min(polygonVertices.length / 2, MAX_VERTS);
-            for (let i = 0; i < vertCount * 2; i++) {
-                polyData[i] = polygonVertices[i] * dpr;
+            for (let i = 0; i < vertCount * 2; i += 2) {
+                // We use scale (which already includes dpr via canvas.width)
+                polyData[i] = polygonVertices[i] * scale;
+                polyData[i+1] = polygonVertices[i+1] * scale;
             }
             main.setUniform2fv('u_polyVertices', polyData);
             main.setUniformInt('u_polyCount', vertCount);
-            main.setUniform('u_cornerRadius', cornerRadius * dpr);
-            main.setUniform('u_cellCenter', [cellCenter[0] * dpr, cellCenter[1] * dpr]);
-            main.setUniform('u_maxDepth', maxDepth * dpr);
+            main.setUniform('u_cornerRadius', cornerRadius * scale);
+            main.setUniform('u_cellCenter', [cellCenter[0] * scale, cellCenter[1] * scale]);
+            main.setUniform('u_maxDepth', maxDepth * scale);
         } else if (shapeMode === 'rectangle') {
             // Rectangle mode: automatically construct standard rectangle vertices
             const w = canvas.width;
@@ -354,6 +363,10 @@
 
         // Tint
         main.setUniform('u_tint', tintColor);
+
+        // Image transform
+        main.setUniform('u_imageTransform', imageTransform);
+        main.setUniform('u_imageTransformOld', imageTransform); // same for old during crossfade
 
         // Quality
         main.setUniform('u_quality', qualityValue);
@@ -430,6 +443,13 @@
             resizeObserver = new ResizeObserver(handleResize);
             resizeObserver.observe(container);
 
+            intersectionObserver = new IntersectionObserver((entries) => {
+                const entry = entries[0];
+                isVisible = entry.isIntersecting;
+                if (isVisible) wake();
+            }, { rootMargin: '200px' });
+            intersectionObserver.observe(container);
+
             handleResize();
             initWebGL();
             loadTexture();
@@ -447,6 +467,9 @@
         }
         if (resizeObserver) {
             resizeObserver.disconnect();
+        }
+        if (intersectionObserver) {
+            intersectionObserver.disconnect();
         }
     });
 

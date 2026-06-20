@@ -96,6 +96,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Glass shape
@@ -151,6 +153,14 @@ vec3 getNormal(vec2 center, vec2 p, float r) {
 }
 
 // ──────── Aspect-correct UV ────────
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUV(vec2 uv, vec2 size) {
     if (size.x <= 0.0 || size.y <= 0.0) return uv;
     float texAspect = size.x / size.y;
@@ -226,8 +236,8 @@ void main() {
     float dpr = 1.0; // we handle DPR in canvas sizing
 
     // Texture UVs with aspect correction
-    vec2 texUVNew = getTexUV(uv, u_textureSize);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld);
+    vec2 texUVNew = applyTransform(getTexUV(uv, u_textureSize), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(uv, u_textureSizeOld), u_imageTransformOld);
 
     // ──── Snell's Law edge refraction factor ────
     float edgeFactor = 0.0;
@@ -392,6 +402,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Polygon shape
@@ -494,6 +506,14 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 }
 
 // ──────── Aspect-correct UV ────────
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
     if (size.x <= 0.0 || size.y <= 0.0 || resolution.x <= 0.0 || resolution.y <= 0.0) return uv;
     float screenAspect = resolution.x / resolution.y;
@@ -551,11 +571,15 @@ void main() {
     // used by d3-delaunay layout engine
     vec2 pixelPos = vec2(uv.x, 1.0 - uv.y) * u_resolution;
 
-    // Compute polygon SDF in pixel space
-    float sdf = sdRoundedPolygon(pixelPos, u_polyVertices, u_polyCount, u_cornerRadius);
+    // Compute raw polygon SDF (strict bounds, replicating CSS clip-path: polygon)
+    float rawSdf = sdPolygon(pixelPos, u_polyVertices, u_polyCount);
+    
+    // Compute rounded polygon SDF for glass depth and visual edges
+    float sdf = rawSdf - u_cornerRadius;
 
-    // Anti-aliased edge (1px smooth in pixel space)
-    float aa = smoothstep(1.0, -1.0, sdf);
+    // Anti-aliased edge: combine rounded visual edge with strict boundary mask
+    float maskAa = smoothstep(1.0, -1.0, rawSdf);
+    float aa = smoothstep(1.0, -1.0, sdf) * maskAa;
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
@@ -578,8 +602,8 @@ void main() {
     vec2 normal = normal3D.xy;
 
     // Texture UVs with aspect correction
-    vec2 texUVNew = getTexUV(uv, u_textureSize, u_resolution);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld, u_resolution);
+    vec2 texUVNew = applyTransform(getTexUV(uv, u_textureSize, u_resolution), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(uv, u_textureSizeOld, u_resolution), u_imageTransformOld);
 
     // ──── Combined refraction: Snell edge + spherical-lens center ────
     // Edge-band Snell refraction
@@ -597,8 +621,8 @@ void main() {
     // Strength is proportional to how deep we are (strongest at center)
     vec2 centerVec = pixelPos - u_cellCenter;
     float centerDist = length(centerVec) / max(maxD, 1.0);
-    // Gentle barrel distortion across full face (IOR-based)
-    float lensStrength = (u_refFactor - 1.0) * 0.04 * edgeDistNorm;
+    // Gentle barrel distortion across full face (IOR-based) - increased by 5x
+    float lensStrength = (u_refFactor - 1.0) * 0.20 * edgeDistNorm;
     vec2 lensOffset = -normalize(centerVec + vec2(0.001)) * lensStrength;
     lensOffset /= u_resolution; // convert to UV space
 
@@ -752,6 +776,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Organic Voronoi parameters
@@ -863,6 +889,14 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 }
 
 // ──────── Aspect-correct UV (Cover logic) ────────
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
     if (size.x <= 0.0 || size.y <= 0.0 || resolution.x <= 0.0 || resolution.y <= 0.0) return uv;
     
@@ -951,8 +985,8 @@ void main() {
     vec2 normal = normal3D.xy;
 
     // Texture UVs with aspect correction (Use updated getTexUV)
-    vec2 texUVNew = getTexUV(uv, u_textureSize, u_resolution);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld, u_resolution);
+    vec2 texUVNew = applyTransform(getTexUV(uv, u_textureSize, u_resolution), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(uv, u_textureSizeOld, u_resolution), u_imageTransformOld);
 
     // ──── Snell's Law edge refraction ────
     float nmerged = depth;
@@ -1097,6 +1131,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Polygon shape
@@ -1189,6 +1225,14 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 }
 
 // Aspect-correct UV (cover) — applied in petal-relative space
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUV(vec2 petalUV, vec2 size) {
     // petalUV is [0,1] within the petal's inscribed area
     if (size.x <= 0.0 || size.y <= 0.0) return petalUV;
@@ -1209,6 +1253,14 @@ vec2 getTexUV(vec2 petalUV, vec2 size) {
 }
 
 // Aspect-correct cover for rectangular pods
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUVRect(vec2 rawUV, vec2 texSize, vec2 canvasSize) {
     if (texSize.x <= 0.0 || texSize.y <= 0.0) return rawUV;
     float texAspect = texSize.x / texSize.y;
@@ -1251,10 +1303,13 @@ void main() {
     // Y-flip: SVG/HTML top-left origin
     vec2 px = vec2(uv.x, 1.0 - uv.y) * u_resolution;
 
-    float sdf = sdRoundedPetalPolygon(px, u_polyVertices, u_polyCount, u_cornerRadius);
+    // Calculate both rounded distance (for glass effects) and strict raw distance (for bounds)
+    float rawDist = sdPolygonPrecise(px, u_polyVertices, u_polyCount);
+    float sdf = rawDist - u_cornerRadius;
 
-    // Anti-aliased edge — only render inside petal
-    float aa = smoothstep(1.5, -1.5, sdf);
+    // Combine rounded AA with a strict raw bounds mask (replicating CSS clip-path: polygon)
+    float maskAa = clamp(0.5 - rawDist, 0.0, 1.0);
+    float aa = clamp(0.5 - sdf, 0.0, 1.0) * maskAa;
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
@@ -1279,14 +1334,14 @@ void main() {
         // uv is the raw varying (usually 0->1 from bottom to top in WebGL)
         // No need to use 'px' which is flipped for SDF math.
         vec2 rawUV = uv;
-        texUVNew = getTexUVRect(rawUV, u_textureSize, u_resolution);
-        texUVOld = getTexUVRect(rawUV, u_textureSizeOld, u_resolution);
+        texUVNew = applyTransform(getTexUVRect(rawUV, u_textureSize, u_resolution), u_imageTransform);
+        texUVOld = applyTransform(getTexUVRect(rawUV, u_textureSizeOld, u_resolution), u_imageTransformOld);
     } else {
         // Petal uses local circular centroid mapping
         float petalDiam = u_maxDepth * 2.4;
         vec2 petalRelUV = (px - u_cellCenter) / petalDiam + 0.5;
-        texUVNew = getTexUV(petalRelUV, u_textureSize);
-        texUVOld = getTexUV(petalRelUV, u_textureSizeOld);
+        texUVNew = applyTransform(getTexUV(petalRelUV, u_textureSize), u_imageTransform);
+        texUVOld = applyTransform(getTexUV(petalRelUV, u_textureSizeOld), u_imageTransformOld);
     }
 
     // ──── Snell edge refraction ────

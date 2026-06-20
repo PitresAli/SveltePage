@@ -4,7 +4,7 @@
     import { fade } from "svelte/transition";
     import { Spring } from "svelte/motion";
 
-    let { onStepChange, onCylinderClick, logoSrc = "/assets/projects/noid/Logo.svg" } = $props();
+    let { onStepChange, onCylinderClick, logoSrc = "/assets/projects/noid/Logo.svg", isCellEntered = false } = $props();
 
     // ── Data ──────────────────────────────────────────────────────────────
     // ── Data ──────────────────────────────────────────────────────────────
@@ -104,6 +104,8 @@
     let isMobile = $state(false);
     let showBottomGradient = $state(true);
     let pendingOpenIdx = $state(-1);
+    let parallaxY = $state(0);
+    const SCROLL_MULTIPLIER = 1.6;
 
     $effect(() => {
         if (typeof window !== "undefined") {
@@ -120,21 +122,35 @@
                 if (!ticking) {
                     requestAnimationFrame(() => {
                         const container = document.querySelector('.stack-container');
-                        if (!container) {
+                        const navWrap = document.querySelector('.rect-nav-wrap');
+                        if (!container || !navWrap) {
                             ticking = false;
                             return;
                         }
 
-                        const containerRect = container.getBoundingClientRect();
-                        const centerY = window.innerHeight * 0.58;
-                        const scale = containerRect.height / maxVirtualH;
-                        const virtualY = (centerY - containerRect.top) / scale;
+                        const wrapRect = navWrap.getBoundingClientRect();
+                        const windowH = window.innerHeight;
+                        const containerW = Math.min(window.innerWidth, 1600);
+                        const containerH = containerW * (maxVirtualH / 1600);
+                        const scrollableDistance = maxVirtualH * SCROLL_MULTIPLIER;
+                        const wrapH = scrollableDistance + windowH;
 
-                        const navWrap = document.querySelector('.rect-nav-wrap');
-                        if (navWrap) {
-                            const navRect = navWrap.getBoundingClientRect();
-                            showBottomGradient = navRect.top < window.innerHeight && navRect.bottom > 0;
-                        }
+                        let stickyProgress = -wrapRect.top / scrollableDistance;
+                        stickyProgress = Math.max(0, Math.min(1, stickyProgress));
+
+                        // Use a purely linear speed that is faster overall
+                        let easedProgress = stickyProgress;
+
+                        const targetVirtualY = scrollTargets[0] + easedProgress * (scrollTargets[N-1] - scrollTargets[0]);
+
+                        const scale = containerH / maxVirtualH;
+                        const centerY = windowH * 0.58;
+                        const simulatedTop = centerY - targetVirtualY * scale;
+                        parallaxY = simulatedTop - (windowH / 2) + (containerH / 2);
+
+                        const virtualY = targetVirtualY;
+
+                        showBottomGradient = wrapRect.top < windowH && wrapRect.bottom > 0;
 
                         let floatIdx = 0;
                         if (virtualY <= scrollTargets[0]) {
@@ -159,12 +175,6 @@
                             return i + newR;
                         }
                         floatIdxSpring.target = getStaircaseFloat(floatIdx);
-                        
-                        let nearestIdx = Math.round(floatIdx);
-                        if (selectedIdx !== nearestIdx) {
-                            selectedIdx = nearestIdx;
-                            if (onStepChange) onStepChange(nearestIdx, processSteps[nearestIdx]);
-                        }
                         ticking = false;
                     });
                     ticking = true;
@@ -186,14 +196,16 @@
     );
 
     function scrollToCell(i) {
-        const container = document.querySelector('.stack-container');
-        const scrollEl = document.querySelector('.page-container');
-        if (container && scrollEl) {
-            const containerRect = container.getBoundingClientRect();
-            const centerY = window.innerHeight * 0.58;
-            const scale = containerRect.height / maxVirtualH;
-            const scrollTop = scrollEl.scrollTop;
-            const targetScrollTop = (scrollTop + containerRect.top) - (centerY - scrollTargets[i] * scale);
+        const navWrap = document.querySelector('.rect-nav-wrap');
+        const scrollEl = document.querySelector('.page-container') || window;
+        if (navWrap && scrollEl) {
+            const scrollableDistance = maxVirtualH * SCROLL_MULTIPLIER;
+            const targetStickyProgress = (scrollTargets[i] - scrollTargets[0]) / (scrollTargets[N-1] - scrollTargets[0]);
+            const targetWrapTop = -targetStickyProgress * scrollableDistance;
+
+            const wrapRect = navWrap.getBoundingClientRect();
+            const scrollTop = scrollEl.scrollTop !== undefined ? scrollEl.scrollTop : window.scrollY;
+            const targetScrollTop = (scrollTop + wrapRect.top) - targetWrapTop;
             
             scrollEl.scrollTo({ top: targetScrollTop, behavior: "smooth" });
         }
@@ -239,6 +251,17 @@
                 selectedIdx = idx;
                 if (onStepChange) onStepChange(idx, processSteps[idx]);
                 if (onCylinderClick) onCylinderClick(idx, processSteps[idx]);
+            }
+        }
+    });
+
+    $effect(() => {
+        const currentFloat = floatIdxSpring.current;
+        if (pendingOpenIdx === -1) {
+            const nearestIdx = Math.round(currentFloat);
+            if (selectedIdx !== nearestIdx && nearestIdx >= 0 && nearestIdx < N) {
+                selectedIdx = nearestIdx;
+                if (onStepChange) onStepChange(nearestIdx, processSteps[nearestIdx]);
             }
         }
     });
@@ -406,20 +429,12 @@
         onclick={() => handleInteraction(i)}
         style:top="{(Y[i] / maxVirtualH) * 100}%"
         style:height="{((maxHeight + SLANT) / maxVirtualH) * 100}%"
-        style:opacity="{0.4 + clampedAct * 0.6}"
-        style:filter="brightness({0.5 + clampedAct * 0.5}) saturate({0.3 + clampedAct * 0.7})"
         style:transform="scale({0.95 + clampedAct * 0.05})"
         style:transform-origin="center {cellH / 2 + SLANT / 2}px"
+        style:z-index={isActive ? 10 : 1}
+        style:backface-visibility="hidden"
     >
-        <svg style="position: absolute; width: 0; height: 0; overflow: hidden;" aria-hidden="true">
-            <defs>
-                <clipPath id="clip-path-box-{i}" clipPathUnits="objectBoundingBox">
-                    <path d="{pathD}" transform="scale({1/1600}, {1/(maxHeight + SLANT)})" />
-                </clipPath>
-            </defs>
-        </svg>
-
-        <div class="rect-container-outer" style="clip-path: url(#clip-path-box-{i});">
+        <div class="rect-container-outer">
             <LiquidGlass
                 imageSrc={step.images[0]}
                 isHovered={isActive}
@@ -439,7 +454,7 @@
                 refractionIOR_B={glassSettings.values.refractionIOR_B}
                 shineStrength={glassSettings.values.shineStrength}
                 lightingIntensity={0}
-                refThickness={glassSettings.values.refThickness * 3.5}
+                refThickness={glassSettings.values.refThickness * 5.25}
                 refFactor={glassSettings.values.refFactor}
                 dispersionR={glassSettings.values.dispersionR}
                 dispersionG={glassSettings.values.dispersionG}
@@ -453,16 +468,12 @@
                 glareConvergence={glassSettings.values.glareConvergence}
                 glareRange={glassSettings.values.glareRange}
                 glareHardness={glassSettings.values.glareHardness}
+                tintColor={[1, 1, 1, (1 - clampedAct) * 0.55]}
             />
         </div>
 
-        <!-- SVG Border and Clip Path Overlay -->
+        <!-- SVG Border Overlay -->
         <svg class="rect-svg-overlay" viewBox="0 0 1600 {containerH}" preserveAspectRatio="none">
-            <defs>
-                <clipPath id="clip-path-{i}">
-                    <path class="clip-path-el" d={pathD} />
-                </clipPath>
-            </defs>
             <path
                 class="border-path"
                 d={pathD}
@@ -487,11 +498,13 @@
     </div>
 {/snippet}
 
-<div class="rect-nav-wrap">
-    <div class="stack-container" style:aspect-ratio="1600 / {maxVirtualH}">
-        {#each processSteps as step, idx}
-            {@render rectScene(step, idx)}
-        {/each}
+<div class="rect-nav-wrap" style="height: calc({maxVirtualH * SCROLL_MULTIPLIER}px + 100vh);">
+    <div class="sticky-viewport">
+        <div class="stack-container" style:aspect-ratio="1600 / {maxVirtualH}" style:transform="translateY({parallaxY}px)">
+            {#each processSteps as step, idx}
+                {@render rectScene(step, idx)}
+            {/each}
+        </div>
     </div>
     
     <!-- Left and Right Edge Fade/Blur Overlays -->
@@ -499,7 +512,7 @@
     <div class="edge-fade edge-fade-right"></div>
 
     <!-- Triangular Info Box -->
-    {#if selectedIdx !== -1 && !isMobile && showBottomGradient}
+    {#if selectedIdx !== -1 && pendingOpenIdx === -1 && !isMobile && showBottomGradient && !isCellEntered}
         <div class="triangle-info-wrapper" transition:fade={{ duration: 400 }}>
             <!-- Background remains persistent -->
             <div class="triangle-bg"></div>
@@ -526,13 +539,19 @@
     .rect-nav-wrap {
         position: relative;
         width: 100%;
-        padding-top: 50vh;
-        padding-bottom: 50vh;
-        overflow-x: clip;
-        overflow-y: visible;
+        overflow: visible;
+        display: block;
+    }
+
+    .sticky-viewport {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        width: 100%;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: center;
     }
 
 
@@ -549,6 +568,9 @@
         width: 100%;
         cursor: pointer;
         pointer-events: none;
+        /* will-change: transform keeps the cell on its own GPU layer without
+           breaking WebGL compositing (unlike filter/opacity which flatten everything) */
+        will-change: transform;
     }
 
     /* ── Shared Text Styles (Used by Mobile) ── */
@@ -666,8 +688,6 @@
         width: 30%;
         pointer-events: none;
         z-index: 99999;
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
     }
     .edge-fade-left {
         left: 0;
@@ -704,15 +724,15 @@
     .triangle-bg {
         position: absolute;
         inset: 0;
-        mask-image: linear-gradient(225deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 50%);
-        -webkit-mask-image: linear-gradient(225deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 50%);
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        mask-image: linear-gradient(225deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.89) 30%, rgba(0,0,0,0.68) 35%, rgba(0,0,0,0.43) 40%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0) 50%);
+        -webkit-mask-image: linear-gradient(225deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.89) 30%, rgba(0,0,0,0.68) 35%, rgba(0,0,0,0.43) 40%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0) 50%);
+        background: linear-gradient(to top, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
+        backdrop-filter: blur(7px);
+        -webkit-backdrop-filter: blur(7px);
     }
 
     :global(.dark-mode) .triangle-bg {
-        background: rgba(15, 15, 15, 0.92);
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.3) 100%);
     }
 
     .triangle-content {
