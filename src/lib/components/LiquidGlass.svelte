@@ -100,6 +100,10 @@
     let lastCanvasH = 0;
     let isAnimating = false;
 
+    // Pre-allocate WebGL mask buffer to prevent heavy memory GC thrashing
+    const MAX_VERTS = 200;
+    const polyData = new Float32Array(MAX_VERTS * 2);
+
     // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
         if (quality === 'auto') return mobilePerformance.recommendedQuality;
@@ -243,23 +247,29 @@
         const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
         const resolution = [w, h];
 
-        // ──── Pass 1: Vertical blur ────
-        const vBlur = renderer.getPass('vBlur');
-        gl.useProgram(vBlur.program);
-        vBlur.setUniform('u_source', texture, 0);
-        vBlur.setUniform('u_resolution', resolution);
-        vBlur.setUniformInt('u_blurRadius', curBlurRadius);
-        gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
-        vBlur.render();
+        let blurredTex = texture;
+        
+        if (resolvedQuality !== 'low') {
+            // ──── Pass 1: Vertical blur ────
+            const vBlur = renderer.getPass('vBlur');
+            gl.useProgram(vBlur.program);
+            vBlur.setUniform('u_source', texture, 0);
+            vBlur.setUniform('u_resolution', resolution);
+            vBlur.setUniformInt('u_blurRadius', curBlurRadius);
+            gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
+            vBlur.render();
 
-        // ──── Pass 2: Horizontal blur ────
-        const hBlur = renderer.getPass('hBlur');
-        gl.useProgram(hBlur.program);
-        hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
-        hBlur.setUniform('u_resolution', resolution);
-        hBlur.setUniformInt('u_blurRadius', curBlurRadius);
-        gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
-        hBlur.render();
+            // ──── Pass 2: Horizontal blur ────
+            const hBlur = renderer.getPass('hBlur');
+            gl.useProgram(hBlur.program);
+            hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
+            hBlur.setUniform('u_resolution', resolution);
+            hBlur.setUniformInt('u_blurRadius', curBlurRadius);
+            gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
+            hBlur.render();
+            
+            blurredTex = hBlur.getOutputTexture();
+        }
 
         // ──── Pass 3: Main compositing ────
         const main = renderer.getPass('main');
@@ -269,7 +279,7 @@
         let texUnit = 0;
         main.setUniform('u_texture', texture, texUnit++);
         main.setUniform('u_textureOld', textureOld, texUnit++);
-        main.setUniform('u_blurred', hBlur.getOutputTexture(), texUnit++);
+        main.setUniform('u_blurred', blurredTex, texUnit++);
 
         // Resolution & time
         main.setUniform('u_resolution', resolution);
@@ -292,8 +302,6 @@
             const scale = canvas.width / logicalWidth;
             
             // Polygon mode: set polygon uniforms
-            const MAX_VERTS = 200;
-            const polyData = new Float32Array(MAX_VERTS * 2);
             const vertCount = Math.min(polygonVertices.length / 2, MAX_VERTS);
             for (let i = 0; i < vertCount * 2; i += 2) {
                 // We use scale (which already includes dpr via canvas.width)
@@ -384,7 +392,7 @@
         const deltaImageMix = Math.abs(imageMix - 1.0);
 
         // If physics have settled, stop rendering to save CPU
-        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
+        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001 && !isHovered) {
             hoverValue = targetHover;
             transitionValue = transitionTarget;
             imageMix = 1.0;

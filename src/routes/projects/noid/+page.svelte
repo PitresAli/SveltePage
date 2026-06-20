@@ -382,11 +382,11 @@
 <svelte:window bind:innerWidth />
 
 <svelte:head>
-    <title>noid - robot project</title>
-    <meta
-        name="description"
-        content="NOID - A fully articulated humanoid robot design project"
-    />
+    <title>{projectData.title} | Pitres</title>
+    <!-- Preload the main hero image to crush the LCP score -->
+    {#if heroImages && heroImages.length > 0}
+        <link rel="preload" as="image" href={heroImages[0]} fetchpriority="high" />
+    {/if}
 </svelte:head>
 
 <!-- Main Page Container -->
@@ -564,9 +564,12 @@
                         src={heroSrc}
                         alt="NOID Hero"
                         class="hero-image"
+                        class:absolute={index > 0}
                         class:active={index === currentHeroIndex}
                         class:transitioning={heroTransitioning &&
                             index === currentHeroIndex}
+                        loading={index === 0 ? "eager" : "lazy"}
+                        fetchpriority={index === 0 ? "high" : "auto"}
                     />
                 {/each}
             </div>
@@ -598,6 +601,7 @@
             <CylinderNavigator
                 onStepChange={handleProcessStepChange}
                 onCylinderClick={handleCylinderClick}
+                isCellEntered={!!lightboxImage}
             />
         </section>
 
@@ -1126,14 +1130,19 @@
     }
 
     .hero-image {
-        position: absolute;
-        width: 2000px;
-        max-width: none;
-        height: auto;
+        width: 100%;
+        max-width: 100%;
         display: block;
         opacity: 0;
         transition: opacity 0.15s ease-out;
-        pointer-events: none;
+    }
+
+    .hero-image.absolute {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        object-fit: cover;
     }
 
     .hero-image.active {
@@ -1218,7 +1227,7 @@
     .insight-section {
         max-width: 900px;
         width: 100%;
-        margin: 0 auto clamp(50px, 10vw, 100px);
+        margin: 0 auto clamp(250px, 20vw, 300px);
         padding: 0 clamp(16px, 4vw, 32px);
         box-sizing: border-box;
     }
@@ -1265,15 +1274,11 @@
     /* ============ PROCESS WHEEL SECTION ============ */
     .process-wheel-section {
         width: 100%;
-        min-height: 100vh;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        display: block;
         /* No vertical padding — the inner container manages its own height */
     }
     @media (max-width: 600px) {
         .process-wheel-section {
-            min-height: 100dvh;
             padding: 0;
         }
     }

@@ -3,6 +3,7 @@
     import { glassSettings } from "$lib/glassSettings.svelte.js";
     import { fade } from "svelte/transition";
     import { Spring } from "svelte/motion";
+    import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let { onStepChange, onCylinderClick, logoSrc = "/assets/projects/noid/Logo.svg", isCellEntered = false } = $props();
 
@@ -144,7 +145,9 @@
                         const targetVirtualY = scrollTargets[0] + easedProgress * (scrollTargets[N-1] - scrollTargets[0]);
 
                         const scale = containerH / maxVirtualH;
-                        const centerY = windowH * 0.58;
+                        // On mobile, focus the cell higher up the screen (e.g., 40%) so it doesn't feel too low
+                        const centerRatio = mobilePerformance.isMobile ? 0.40 : 0.58;
+                        const centerY = windowH * centerRatio;
                         const simulatedTop = centerY - targetVirtualY * scale;
                         parallaxY = simulatedTop - (windowH / 2) + (containerH / 2);
 
@@ -234,7 +237,17 @@
     // ── Physics & Organic Shape Generator ────────────────────────────────
     let floatIdxSpring = new Spring(0, { stiffness: 0.08, damping: 1.0, precision: 0.001 });
     // ONLY used for smooth hover expansion over the frozen wave
-    let hoverActivations = processSteps.map(() => new Spring(0, { stiffness: 0.15, damping: 1.0, precision: 0.001 }));
+    // Mobile overrides for spring physics
+    $effect(() => {
+        if (mobilePerformance.isMobile) {
+            // Snap fast and stop ASAP — every extra tick re-renders all N cells
+            floatIdxSpring.stiffness = 0.4;
+            floatIdxSpring.damping = 1.0; // critically damped = no oscillation, stops fastest
+            floatIdxSpring.precision = 0.01; // settle 10x earlier
+        }
+    });
+
+    const hoverActivations = processSteps.map(() => new Spring(0, { stiffness: 0.15, damping: 1.0, precision: 0.01 }));
 
     $effect(() => {
         for (let i = 0; i < N; i++) {
@@ -267,8 +280,8 @@
     });
 
     const SLANT = 1600;
-    const minHeight = 50;
-    const maxHeight = 600;
+    const minHeight = $derived(mobilePerformance.isMobile ? 125 : 50); // 2.5x on mobile
+    const maxHeight = $derived(mobilePerformance.isMobile ? 1500 : 600); // 2.5x on mobile
     const decay = 0.55;
 
     function getCellHeightWhenFocused(j, k) {
@@ -288,7 +301,7 @@
     // Pre-calculate uniformly-spaced scroll targets so every cell transition
     // requires the same amount of scrolling. We anchor the first and last
     // targets at their natural layout positions and linearly interpolate.
-    const scrollTargets = (() => {
+    const scrollTargets = $derived.by(() => {
         const rawTargets = processSteps.map((_, k) => {
             const y = getExpectedY(k, k);
             const h = getCellHeightWhenFocused(k, k); // Exactly maxHeight
@@ -298,10 +311,12 @@
         const last = rawTargets[rawTargets.length - 1];
         const step = (last - first) / (N - 1);
         return rawTargets.map((_, i) => first + i * step);
-    })();
+    });
 
     // The total virtual height of the container must encompass the largest possible layout configuration
-    const maxVirtualH = Math.max(...processSteps.map((_, k) => getExpectedY(N-1, k) + getCellHeightWhenFocused(N-1, k))) + SLANT;
+    const maxVirtualH = $derived.by(() => {
+        return Math.max(...processSteps.map((_, k) => getExpectedY(N-1, k) + getCellHeightWhenFocused(N-1, k))) + SLANT;
+    });
 
     let H = $derived.by(() => {
         let currentFloat = floatIdxSpring.current;
@@ -419,6 +434,9 @@
     
     {@const dynamicR = 15 + clampedAct * 60}
     {@const pathD = getParallelogramPath(cellH, dynamicR)}
+    <!-- clip-path: polygon() is GPU-composited — zero CPU per frame -->
+    <!-- bottom-right Y = (cellH + SLANT)/containerH so inactive cells clip correctly too -->
+    {@const clipPercent = `polygon(0% 0%, 100% ${(SLANT / containerH * 100).toFixed(2)}%, 100% ${((cellH + SLANT) / containerH * 100).toFixed(2)}%, 0% ${(cellH / containerH * 100).toFixed(2)}%)`}
 
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -434,7 +452,9 @@
         style:z-index={isActive ? 10 : 1}
         style:backface-visibility="hidden"
     >
-        <div class="rect-container-outer">
+        <div class="rect-container-outer" style:clip-path={clipPercent}>
+            <!-- Always keep LiquidGlass mounted — it self-sleeps via isAnimating=false when idle.
+                 Using {#if} would destroy/recreate the WebGL canvas causing black flashes. -->
             <LiquidGlass
                 imageSrc={step.images[0]}
                 isHovered={isActive}
@@ -454,7 +474,7 @@
                 refractionIOR_B={glassSettings.values.refractionIOR_B}
                 shineStrength={glassSettings.values.shineStrength}
                 lightingIntensity={0}
-                refThickness={glassSettings.values.refThickness * 5.25}
+                refThickness={glassSettings.values.refThickness * 5.25 * (mobilePerformance.isMobile ? 0.5 : 1)}
                 refFactor={glassSettings.values.refFactor}
                 dispersionR={glassSettings.values.dispersionR}
                 dispersionG={glassSettings.values.dispersionG}
@@ -483,22 +503,28 @@
             />
         </svg>
 
-        {#if isMobile}
-            <div class="mobile-text-overlay" class:active={isActive}>
-                <div class="mobile-header">
-                    <span class="step-number-glow">{String(step.id).padStart(2, '0')}</span>
-                    <div class="title-wrap">
-                        <span class="inline-icon">{@html step.icon}</span>
-                        <h4 class="step-title">{step.title}</h4>
-                    </div>
-                </div>
-                <p class="step-desc mobile-desc">{step.description}</p>
-            </div>
-        {/if}
     </div>
 {/snippet}
 
-<div class="rect-nav-wrap" style="height: calc({maxVirtualH * SCROLL_MULTIPLIER}px + 100vh);">
+<svelte:head>
+    {#if mobilePerformance.isMobile}
+        <style>
+            html, body {
+                scroll-snap-type: y mandatory;
+            }
+        </style>
+    {/if}
+</svelte:head>
+
+<div class="rect-nav-wrap" class:is-mobile={mobilePerformance.isMobile} style="height: calc({maxVirtualH * SCROLL_MULTIPLIER}px + 100vh);">
+    {#if mobilePerformance.isMobile}
+        <div class="scroll-snap-targets" style="position: absolute; top: 0; left: 0; width: 10px; height: 100%; pointer-events: none; z-index: 0;">
+            {#each scrollTargets as target, idx}
+                {@const scrollPosition = (target - scrollTargets[0]) / (scrollTargets[N-1] - scrollTargets[0]) * (maxVirtualH * SCROLL_MULTIPLIER)}
+                <div style="position: absolute; top: {scrollPosition}px; height: 100vh; width: 10px; scroll-snap-align: start; scroll-snap-stop: always;"></div>
+            {/each}
+        </div>
+    {/if}
     <div class="sticky-viewport">
         <div class="stack-container" style:aspect-ratio="1600 / {maxVirtualH}" style:transform="translateY({parallaxY}px)">
             {#each processSteps as step, idx}
@@ -512,8 +538,10 @@
     <div class="edge-fade edge-fade-right"></div>
 
     <!-- Triangular Info Box -->
-    {#if selectedIdx !== -1 && pendingOpenIdx === -1 && !isMobile && showBottomGradient && !isCellEntered}
-        <div class="triangle-info-wrapper" transition:fade={{ duration: 400 }}>
+    {#if selectedIdx !== -1 && pendingOpenIdx === -1 && showBottomGradient && !isCellEntered}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="triangle-info-wrapper" class:is-mobile={mobilePerformance.isMobile} transition:fade={{ duration: 400 }}>
             <!-- Background remains persistent -->
             <div class="triangle-bg"></div>
 
@@ -689,6 +717,9 @@
         pointer-events: none;
         z-index: 99999;
     }
+    .rect-nav-wrap.is-mobile .edge-fade {
+        opacity: 0.5;
+    }
     .edge-fade-left {
         left: 0;
         background: linear-gradient(to right, rgba(255, 255, 255, 1.0) 0%, rgba(255, 255, 255, 0) 100%);
@@ -721,6 +752,15 @@
         pointer-events: none;
     }
 
+    .triangle-info-wrapper.is-mobile {
+        top: auto;
+        bottom: 0;
+        right: auto;
+        left: 0;
+        width: 100vw;
+        height: 180px;
+    }
+
     .triangle-bg {
         position: absolute;
         inset: 0;
@@ -731,8 +771,20 @@
         -webkit-backdrop-filter: blur(7px);
     }
 
+    .triangle-info-wrapper.is-mobile .triangle-bg {
+        /* Remove the diagonal triangle cut-out on mobile */
+        mask-image: none;
+        -webkit-mask-image: none;
+        /* 50% more opaque background */
+        background: linear-gradient(to top, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%);
+    }
+
     :global(.dark-mode) .triangle-bg {
         background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.3) 100%);
+    }
+
+    :global(.dark-mode) .triangle-info-wrapper.is-mobile .triangle-bg {
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.8) 50%, rgba(0, 0, 0, 0) 100%);
     }
 
     .triangle-content {
@@ -744,6 +796,16 @@
         text-align: right;
     }
 
+    .triangle-info-wrapper.is-mobile .triangle-content {
+        position: absolute;
+        top: auto;
+        bottom: 40px;
+        left: 20px;
+        width: calc(100% - 40px);
+        padding: 0;
+        text-align: left;
+    }
+
     .triangle-shape-float {
         float: left;
         width: 680px; /* 800px - 120px padding = 680px */
@@ -752,12 +814,20 @@
         margin-right: 30px;
     }
 
+    .triangle-info-wrapper.is-mobile .triangle-shape-float {
+        display: none;
+    }
+
     .info-header {
         display: inline-flex;
         align-items: center;
         justify-content: flex-end;
         gap: 16px;
         margin-bottom: 12px;
+    }
+
+    .triangle-info-wrapper.is-mobile .info-header {
+        justify-content: flex-start;
     }
 
     .info-logo {
