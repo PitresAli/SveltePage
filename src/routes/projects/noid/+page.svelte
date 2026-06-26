@@ -1758,8 +1758,17 @@
         top: 0;
         bottom: 0;
         right: 100%;
-        width: 5vw;
-        background: linear-gradient(to right, rgba(252, 250, 248, 0) 0%, #fcfaf8 100%);
+        width: 8vw;
+        background: linear-gradient(
+            to right, 
+            rgba(252, 250, 248, 0) 0%, 
+            rgba(252, 250, 248, 0.04) 15%, 
+            rgba(252, 250, 248, 0.15) 35%, 
+            rgba(252, 250, 248, 0.35) 55%, 
+            rgba(252, 250, 248, 0.7) 75%, 
+            rgba(252, 250, 248, 0.95) 90%, 
+            #fcfaf8 100%
+        );
         pointer-events: none;
         z-index: 2;
     }
