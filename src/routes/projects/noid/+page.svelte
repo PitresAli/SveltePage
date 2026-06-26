@@ -1695,7 +1695,7 @@
         inset: 0;
         pointer-events: none;
         z-index: 2;
-        transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
     }
 
 
