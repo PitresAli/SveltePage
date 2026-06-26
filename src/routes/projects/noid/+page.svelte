@@ -1,5 +1,5 @@
 <script>
-    import { onMount, onDestroy } from "svelte";
+    import { onMount, onDestroy, tick } from "svelte";
     import { browser } from "$app/environment";
     import { fade, fly, scale } from "svelte/transition";
     import { cubicOut, quintOut } from "svelte/easing";
@@ -25,9 +25,33 @@
     let videoEnded = $state(false);
     let videoLoaded = $state(false);
 
-    // Lightbox states
+    // Hero lightbox state
     let lightboxImage = $state(null);
     let lightboxLoading = $state(false);
+
+    // Cell lightbox — multi-image carousel state
+    let lightboxOpen = $state(false);
+    let activeCellStep = $state(null);
+    let activeCellIdx = $state(-1);
+    let activeCarouselIdx = $state(0);
+    let expandedCellIdxState = $state(-1);
+
+    // Derived: flat list of images across all groups in active cell
+    let flatImages = $derived(
+        activeCellStep
+            ? activeCellStep.imageGroups.flatMap((g, gIdx) =>
+                  g.images.map((src) => ({ src, gIdx }))
+              )
+            : []
+    );
+    let activeGroupIdx = $derived(
+        flatImages.length > 0 && activeCarouselIdx < flatImages.length
+            ? flatImages[activeCarouselIdx].gIdx
+            : 0
+    );
+    let activeGroup = $derived(
+        activeCellStep?.imageGroups?.[activeGroupIdx] ?? null
+    );
 
     // Mouse activity
     let mouseTimeout = $state(null);
@@ -210,12 +234,8 @@
         lightboxImage = heroImages[currentHeroIndex];
         const img = new Image();
         img.src = heroImages[currentHeroIndex];
-        img.onload = () => {
-            lightboxLoading = false;
-        };
-        img.onerror = () => {
-            lightboxLoading = false;
-        };
+        img.onload = () => { lightboxLoading = false; };
+        img.onerror = () => { lightboxLoading = false; };
     }
 
     function closeLightbox() {
@@ -223,11 +243,68 @@
         lightboxLoading = false;
     }
 
+    function openCellLightbox(step, idx) {
+        activeCellStep = step;
+        activeCellIdx = idx;
+        activeCarouselIdx = 0;
+        expandedCellIdxState = idx;
+        lightboxOpen = true;
+    }
+
+    function closeCellLightbox() {
+        lightboxOpen = false;
+        expandedCellIdxState = -1;
+        setTimeout(() => {
+            activeCellStep = null;
+            activeCellIdx = -1;
+            activeCarouselIdx = 0;
+        }, 350);
+    }
+
+    function nextCarouselImage() {
+        if (activeCarouselIdx < flatImages.length - 1) activeCarouselIdx++;
+    }
+
+    function prevCarouselImage() {
+        if (activeCarouselIdx > 0) activeCarouselIdx--;
+    }
+
+    // Computes 3D coverflow transform per image based on its offset from active
+    function getCarouselTransform(offset) {
+        const abs = Math.abs(offset);
+        const sign = offset > 0 ? 1 : offset < 0 ? -1 : 0;
+        if (abs === 0) {
+            return `perspective(1400px) translateX(0%) rotateY(0deg) scale(1)`;
+        } else if (abs === 1) {
+            return `perspective(1400px) translateX(${sign * 56}%) rotateY(${sign * 38}deg) scale(0.78)`;
+        } else if (abs === 2) {
+            return `perspective(1400px) translateX(${sign * 84}%) rotateY(${sign * 60}deg) scale(0.57)`;
+        } else {
+            return `perspective(1400px) translateX(${sign * 102}%) rotateY(${sign * 74}deg) scale(0.42)`;
+        }
+    }
+
+    function getCarouselOpacity(offset) {
+        const abs = Math.abs(offset);
+        if (abs === 0) return 1;
+        if (abs === 1) return 0.68;
+        if (abs === 2) return 0.38;
+        return 0.15;
+    }
+
+    function getCarouselZIndex(offset) {
+        return 20 - Math.abs(offset) * 5;
+    }
+
     function handleLightboxKeydown(e) {
-        if (!lightboxImage) return;
-        if (e.key === "Escape") {
+        if (lightboxImage && e.key === "Escape") {
             closeLightbox();
             e.preventDefault();
+        }
+        if (lightboxOpen) {
+            if (e.key === "Escape") { closeCellLightbox(); e.preventDefault(); }
+            else if (e.key === "ArrowRight") { nextCarouselImage(); e.preventDefault(); }
+            else if (e.key === "ArrowLeft") { prevCarouselImage(); e.preventDefault(); }
         }
     }
 
@@ -312,15 +389,17 @@
         // Background color change feature removed as requested
     }
 
-    // Handle cylinder click → open lightbox with the step's image
+    // Handle cylinder click → open multi-image carousel lightbox
     function handleCylinderClick(stepIndex, step) {
-        if (step && step.images && step.images.length > 0) {
-            lightboxLoading = true;
-            lightboxImage = step.images[0];
-            const img = new Image();
-            img.src = step.images[0];
-            img.onload = () => { lightboxLoading = false; };
-            img.onerror = () => { lightboxLoading = false; };
+        if (step && step.imageGroups && step.imageGroups.length > 0) {
+            if (typeof document !== "undefined" && document.startViewTransition) {
+                document.startViewTransition(async () => {
+                    openCellLightbox(step, stepIndex);
+                    await tick();
+                });
+            } else {
+                openCellLightbox(step, stepIndex);
+            }
         }
     }
 
@@ -601,7 +680,8 @@
             <CylinderNavigator
                 onStepChange={handleProcessStepChange}
                 onCylinderClick={handleCylinderClick}
-                isCellEntered={!!lightboxImage}
+                isCellEntered={lightboxOpen}
+                expandedCellIdx={expandedCellIdxState}
             />
         </section>
 
@@ -649,17 +729,126 @@
                     class:loaded={!lightboxLoading}
                 />
             </div>
-            <button
-                class="lightbox-close"
-                onclick={closeLightbox}
-                aria-label="Close"
-            >
+            <button class="lightbox-close" onclick={closeLightbox} aria-label="Close">
                 <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path
-                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                    />
+                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
                 </svg>
             </button>
+        </div>
+    {/if}
+
+    <!-- Cell Lightbox — Multi-image 3D carousel with image groups -->
+    {#if lightboxOpen && activeCellStep}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+            class="cell-lightbox-overlay"
+            in:fade={{ duration: 280 }}
+            out:fade={{ duration: 220 }}
+        >
+            <!-- 3D Coverflow carousel side -->
+            <div class="lb-carousel-area">
+                <div class="lb-carousel-stage">
+                    {#each flatImages as img, i}
+                        {@const offset = i - activeCarouselIdx}
+                        {#if Math.abs(offset) <= 2}
+                            <!-- svelte-ignore a11y_no_static_element_interactions -->
+                            <div
+                                class="lb-carousel-item"
+                                class:lb-item-active={offset === 0}
+                                style:transform={getCarouselTransform(offset)}
+                                style:opacity={getCarouselOpacity(offset)}
+                                style:z-index={getCarouselZIndex(offset)}
+                                onclick={() => { if (offset !== 0) activeCarouselIdx = i; }}
+                                onkeydown={(e) => e.key === 'Enter' && offset !== 0 && (activeCarouselIdx = i)}
+                                role="button"
+                                tabindex={offset === 0 ? -1 : 0}
+                            >
+                                <div class="lb-image-frame">
+                                    <img
+                                        src={img.src}
+                                        alt="Process detail"
+                                        class="lb-image"
+                                        loading="lazy"
+                                    />
+                                </div>
+                            </div>
+                        {/if}
+                    {/each}
+                </div>
+
+                <!-- Navigation row: prev | dots | next -->
+                <div class="lb-nav-row">
+                    <button
+                        class="lb-nav-btn"
+                        class:lb-nav-hidden={activeCarouselIdx === 0}
+                        onclick={prevCarouselImage}
+                        aria-label="Previous image"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+
+                    <div class="lb-dots">
+                        {#each flatImages as _, i}
+                            <button
+                                class="lb-dot"
+                                class:lb-dot-active={i === activeCarouselIdx}
+                                onclick={() => (activeCarouselIdx = i)}
+                                aria-label="Image {i + 1}"
+                            ></button>
+                        {/each}
+                    </div>
+
+                    <button
+                        class="lb-nav-btn"
+                        class:lb-nav-hidden={activeCarouselIdx === flatImages.length - 1}
+                        onclick={nextCarouselImage}
+                        aria-label="Next image"
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right gradient text panel (1/3 window width) -->
+            <div class="lb-text-panel">
+                <div class="lb-panel-content">
+                    <!-- Back button (pictures-lightbox style) -->
+                    <div class="lb-back-wrap">
+                        <BackButton onclick={closeCellLightbox} rippleOpacityFactor={0.35} />
+                    </div>
+
+                    <!-- Cell title with view-transition from navigator -->
+                    <h2 class="lb-cell-title" style="view-transition-name: noid-cell-title;">
+                        {activeCellStep.title}
+                    </h2>
+
+                    <!-- Group content fades when image group changes -->
+                    {#key activeGroupIdx}
+                        <div
+                            class="lb-group-content"
+                            in:fade={{ duration: 380, delay: 100 }}
+                            out:fade={{ duration: 200 }}
+                        >
+                            {#if activeGroup}
+                                <h3 class="lb-group-title">{activeGroup.title}</h3>
+                                <p class="lb-group-desc">{activeGroup.description}</p>
+                            {/if}
+                        </div>
+                    {/key}
+
+                    <!-- Image counter -->
+                    <div class="lb-counter">
+                        <span class="lb-count-num">{String(activeCarouselIdx + 1).padStart(2, '0')}</span>
+                        <span class="lb-count-sep">&thinsp;/&thinsp;</span>
+                        <span class="lb-count-total">{String(flatImages.length).padStart(2, '0')}</span>
+                    </div>
+                </div>
+            </div>
         </div>
     {/if}
 </div>
@@ -1349,11 +1538,11 @@
         height: 18px;
     }
 
-    /* ============ LIGHTBOX ============ */
+    /* ============ HERO LIGHTBOX ============ */
     .lightbox-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(255, 255, 255, 0.95);
+        background: rgba(255, 255, 255, 0.96);
         backdrop-filter: blur(20px);
         z-index: 4000;
         display: flex;
@@ -1375,15 +1564,19 @@
         width: auto;
         height: auto;
         display: block;
-        border-radius: 44px;
+        /* Conical / chamfered corners instead of border-radius */
+        clip-path: polygon(
+            18px 0%, calc(100% - 18px) 0%,
+            100% 18px, 100% calc(100% - 18px),
+            calc(100% - 18px) 100%, 18px 100%,
+            0% calc(100% - 18px), 0% 18px
+        );
         opacity: 0;
         transition: opacity 0.3s;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
     }
 
-    .lightbox-image.loaded {
-        opacity: 1;
-    }
+    .lightbox-image.loaded { opacity: 1; }
 
     .lightbox-loading {
         position: absolute;
@@ -1392,15 +1585,16 @@
         transform: translate(-50%, -50%);
         color: #111;
         font-size: 14px;
+        font-family: "Inter", system-ui, sans-serif;
     }
 
     .lightbox-close {
         position: fixed;
         top: 24px;
         right: 24px;
-        width: 48px;
-        height: 48px;
-        background: rgba(0, 0, 0, 0.05);
+        width: 44px;
+        height: 44px;
+        background: rgba(0, 0, 0, 0.06);
         border: 1px solid rgba(0, 0, 0, 0.1);
         border-radius: 50%;
         color: #111;
@@ -1410,14 +1604,240 @@
         justify-content: center;
         transition: background 0.2s;
     }
+    .lightbox-close:hover { background: rgba(0, 0, 0, 0.12); }
+    .lightbox-close svg { width: 20px; height: 20px; }
 
-    .lightbox-close:hover {
-        background: rgba(0, 0, 0, 0.1);
+    /* ============ CELL LIGHTBOX ============ */
+    .cell-lightbox-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 4500;
+        /* Warm white base that lets the gradient panel stand out */
+        background: rgba(252, 250, 248, 0.985);
+        backdrop-filter: blur(28px);
+        -webkit-backdrop-filter: blur(28px);
+        display: flex;
+        align-items: stretch;
+        overflow: hidden;
     }
 
-    .lightbox-close svg {
-        width: 24px;
-        height: 24px;
+    /* ─ Carousel side ───────────────────────────────────────────── */
+    .lb-carousel-area {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 52px 52px 76px;
+    }
+
+    .lb-carousel-stage {
+        position: relative;
+        width: 100%;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Each carousel item sits absolutely, enabling 3D coverflow stacking */
+    .lb-carousel-item {
+        position: absolute;
+        transition:
+            transform 0.54s cubic-bezier(0.16, 1, 0.3, 1),
+            opacity   0.54s cubic-bezier(0.16, 1, 0.3, 1);
+        cursor: pointer;
+        /* Enable GPU-accelerated 3D transforms */
+        will-change: transform;
+        transform-style: preserve-3d;
+    }
+    .lb-carousel-item.lb-item-active { cursor: default; }
+
+    /* Conical / chamfered corners — octagonal clip-path */
+    .lb-image-frame {
+        clip-path: polygon(
+            14px 0%, calc(100% - 14px) 0%,
+            100% 14px, 100% calc(100% - 14px),
+            calc(100% - 14px) 100%, 14px 100%,
+            0% calc(100% - 14px), 0% 14px
+        );
+        overflow: hidden;
+        line-height: 0;
+        /* Subtle shadow only on the active image — applied via parent opacity */
+        filter: drop-shadow(0 18px 48px rgba(0, 0, 0, 0.12));
+    }
+
+    .lb-image {
+        display: block;
+        max-height: 56vh;
+        max-width: 46vw;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+    }
+
+    /* ─ Navigation row ─────────────────────────────────────────── */
+    .lb-nav-row {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-top: 26px;
+        flex-shrink: 0;
+    }
+
+    .lb-nav-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.055);
+        border: 1px solid rgba(0, 0, 0, 0.09);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: #555;
+        flex-shrink: 0;
+        transition:
+            background 0.2s,
+            transform  0.2s,
+            opacity    0.3s;
+    }
+    .lb-nav-btn:hover {
+        background: rgba(0, 0, 0, 0.1);
+        transform: scale(1.1);
+    }
+    .lb-nav-btn svg { width: 15px; height: 15px; }
+    .lb-nav-hidden { opacity: 0; pointer-events: none; }
+
+    .lb-dots {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .lb-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.18);
+        border: none;
+        cursor: pointer;
+        padding: 0;
+        transition:
+            background 0.3s,
+            transform  0.3s;
+    }
+    .lb-dot.lb-dot-active {
+        background: #111;
+        transform: scale(1.55);
+    }
+
+    /* ─ Right text panel ───────────────────────────────────────── */
+    .lb-text-panel {
+        width: 33vw;
+        flex-shrink: 0;
+        /* White gradient from right edge going transparent — 1/3 of window */
+        background: linear-gradient(
+            to left,
+            #f9f8f6 0%,
+            #f9f8f6 60%,
+            rgba(249, 248, 246, 0) 100%
+        );
+        display: flex;
+        flex-direction: column;
+        position: relative;
+    }
+
+    .lb-panel-content {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 52px 44px 52px 28px;
+        height: 100%;
+        box-sizing: border-box;
+    }
+
+    /* Make BackButton dark on the light panel background */
+    .lb-back-wrap {
+        filter: brightness(0) contrast(5.5);
+        display: inline-block;
+        transition: opacity 0.2s;
+    }
+    .lb-back-wrap:hover { opacity: 0.7; }
+
+    /* Cell title — view-transitioned from navigator on open */
+    .lb-cell-title {
+        font-family: "Italiana", serif;
+        font-size: clamp(2rem, 3vw, 3.4rem);
+        font-weight: 400;
+        color: #111;
+        margin: 0;
+        line-height: 1.0;
+        text-transform: lowercase;
+        letter-spacing: -0.01em;
+    }
+
+    .lb-group-content {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    /* Image group sub-title */
+    .lb-group-title {
+        font-family: "Italiana", serif;
+        font-size: 1.15rem;
+        font-weight: 400;
+        color: #666;
+        margin: 0;
+        text-transform: lowercase;
+        letter-spacing: 0.04em;
+        border-left: 2px solid rgba(0, 0, 0, 0.1);
+        padding-left: 10px;
+    }
+
+    /* Image group description */
+    .lb-group-desc {
+        font-family: "Inter", system-ui, sans-serif;
+        font-size: 0.83rem;
+        line-height: 1.84;
+        color: #888;
+        margin: 0;
+        max-width: 300px;
+    }
+
+    /* Image counter pinned to bottom of panel */
+    .lb-counter {
+        display: flex;
+        align-items: baseline;
+        gap: 2px;
+        margin-top: auto;
+        padding-top: 20px;
+    }
+    .lb-count-num {
+        font-family: "Courier New", monospace;
+        font-size: 1.55rem;
+        font-weight: 600;
+        color: #222;
+        line-height: 1;
+    }
+    .lb-count-sep {
+        font-family: "Courier New", monospace;
+        font-size: 0.85rem;
+        color: #ccc;
+        margin: 0 2px;
+    }
+    .lb-count-total {
+        font-family: "Courier New", monospace;
+        font-size: 0.85rem;
+        color: #ccc;
+    }
+
+    /* View transition: title morphs from navigator triangle to lightbox panel */
+    :global(::view-transition-group(noid-cell-title)) {
+        animation-duration: 0.55s;
+        animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     /* ============ RESPONSIVE ============ */

@@ -5,7 +5,7 @@
     import { Spring } from "svelte/motion";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
-    let { onStepChange, onCylinderClick, logoSrc = "/assets/projects/noid/Logo.svg", isCellEntered = false } = $props();
+    let { onStepChange, onCylinderClick, logoSrc = "/assets/projects/noid/Logo.svg", isCellEntered = false, expandedCellIdx = -1 } = $props();
 
     // ── Data ──────────────────────────────────────────────────────────────
     // ── Data ──────────────────────────────────────────────────────────────
@@ -20,7 +20,19 @@
                 "/images/projects/projects/noid/1/RobotPoseFirst.webp",
             ],
             bgColor: "#f5f0eb",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "initial gestures",
+                    description: "The first marks on paper — loose, exploratory, searching for the humanoid's essential gesture. These sketches prioritize feeling over precision, capturing emotional intent before rational structure is imposed.",
+                    images: ["/images/gallery_2.png", "/images/gallery_3.png"]
+                },
+                {
+                    title: "form studies",
+                    description: "Secondary studies pushing proportions further, testing where the inhuman meets the elegant. Each line argues for a particular relationship between mass and movement — a conversation between constraint and freedom.",
+                    images: ["/images/gallery_4.png"]
+                }
+            ]
         },
         {
             id: 2,
@@ -29,7 +41,19 @@
             description: "Deep-dive into humanoid robotics and designs.",
             images: ["/images/projects/projects/noid/2/step2.webp"],
             bgColor: "#e8f0f5",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m21 21-4.3-4.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m21 21-4.3-4.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "reference mapping",
+                    description: "A systematic survey of existing humanoid platforms — Atlas, Phoenix, Tesla Optimus — deconstructed into constituent design decisions. Understanding what exists is prerequisite to understanding what is possible.",
+                    images: ["/images/gallery_5.png", "/images/gallery_6.png"]
+                },
+                {
+                    title: "precedent analysis",
+                    description: "Beyond robotics, this research pulled from automotive design philosophy, prosthetics, and high-performance equipment. Form following function, but function redefined by aesthetic ambition and material truth.",
+                    images: ["/images/gallery_7.png"]
+                }
+            ]
         },
         {
             id: 3,
@@ -38,7 +62,19 @@
             description: "Defining functional specifications and targets.",
             images: ["/images/projects/projects/noid/3/step3.webp"],
             bgColor: "#f0f5e8",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 12h6M9 16h6M9 8h6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 12h6M9 16h6M9 8h6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "technical constraints",
+                    description: "Translating ambition into specification — load-bearing limits, joint actuation ranges, sensor placement windows. The creative brief becomes an engineering boundary condition to design within, not around.",
+                    images: ["/images/gallery_8.png", "/images/gallery_9.png"]
+                },
+                {
+                    title: "performance targets",
+                    description: "Defined by the gap between current humanoid benchmarks and the aspirational use-cases that make NOID relevant. Each metric chosen for its downstream design implications and material consequences.",
+                    images: ["/images/gallery_10.png"]
+                }
+            ]
         },
         {
             id: 4,
@@ -47,7 +83,19 @@
             description: "Developmental sketches evolving into finalized concepts.",
             images: ["/images/projects/projects/noid/4/step4.webp"],
             bgColor: "#f5f5f0",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275Z" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275Z" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "convergent sketches",
+                    description: "Decisions crystallize. The loose exploration of stage one becomes a disciplined refinement — every line now accountable to both aesthetic intent and mechanical logic simultaneously, with no compromise between them.",
+                    images: ["/images/gallery_11.png", "/images/gallery_12.png"]
+                },
+                {
+                    title: "presentation views",
+                    description: "Three-quarter, profile, and frontal studies that lock the silhouette. The character of NOID — synthetic nature made tangible — begins to resolve fully across every viewing angle and distance.",
+                    images: ["/images/gallery_13.png"]
+                }
+            ]
         },
         {
             id: 5,
@@ -56,7 +104,19 @@
             description: "Iterating and developing the design through digital sculpting.",
             images: ["/images/projects/projects/noid/5/step5.webp"],
             bgColor: "#f0e8f5",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "digital clay",
+                    description: "Moving from flat sketches into volumetric form — ZBrush iterations where the surface logic of each body segment is worked out in three dimensions before any mechanical constraint is applied.",
+                    images: ["/images/gallery_14.png", "/images/gallery_15.png"]
+                },
+                {
+                    title: "surface articulation",
+                    description: "The boundary between panels, the depth of recesses, the character of edges — each decision carries an aesthetic argument about what premium robotics should feel like to perceive and interact with.",
+                    images: ["/images/gallery_2.png"]
+                }
+            ]
         },
         {
             id: 6,
@@ -65,7 +125,19 @@
             description: "Optimizing the model and mechanisms for manufacturing.",
             images: ["/images/projects/projects/noid/6/step6.webp"],
             bgColor: "#e8f5f0",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 18a4 4 0 0 0-8 0" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v3M12 15v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 18a4 4 0 0 0-8 0" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v3M12 15v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "structural topology",
+                    description: "Balancing material economy with structural integrity — identifying load paths, reducing mass in non-critical regions while reinforcing critical articulation points. Optimization understood as an act of design.",
+                    images: ["/images/gallery_3.png", "/images/gallery_4.png"]
+                },
+                {
+                    title: "joint architecture",
+                    description: "The hinges, pivots, and actuator housings that make the sculpted form mechanically viable. Where sculptural intention encounters engineering necessity — and negotiates a considered resolution.",
+                    images: ["/images/gallery_5.png"]
+                }
+            ]
         },
         {
             id: 7,
@@ -74,7 +146,19 @@
             description: "Bringing the digital model into physical reality.",
             images: ["/images/projects/projects/noid/7/step7.webp"],
             bgColor: "#f5e8e8",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 16.5c-1.5 1.26-2.5 3.19-2.5 5.5h20c0-2.31-1-4.24-2.5-5.5M12 2v12M12 14l4-4M12 14l-4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 16.5c-1.5 1.26-2.5 3.19-2.5 5.5h20c0-2.31-1-4.24-2.5-5.5M12 2v12M12 14l4-4M12 14l-4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "material selection",
+                    description: "Carbon fibre composite shells over aluminium subframes — the choice that enables NOID's signature slenderness without compromising the structural requirements demanded of a fully functional humanoid platform.",
+                    images: ["/images/gallery_6.png", "/images/gallery_7.png"]
+                },
+                {
+                    title: "assembly logic",
+                    description: "How physical components fit together — snap-fit panels, recessed fasteners, accessible maintenance points. The product must be serviceable as well as beautiful; durability is a core design value, not a footnote.",
+                    images: ["/images/gallery_8.png"]
+                }
+            ]
         },
         {
             id: 8,
@@ -87,7 +171,19 @@
                 "/images/projects/projects/noid/8/Obrázek2.webp",
             ],
             bgColor: "#f0f0f5",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707-.707" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707-.707" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+            imageGroups: [
+                {
+                    title: "lighting & environment",
+                    description: "Studio lighting carefully tuned to reveal surface quality — the subtle curvatures, micro-texture of matte surfaces, and chrome accents that only become fully legible under calibrated, intentional illumination.",
+                    images: ["/images/gallery_9.png", "/images/gallery_10.png"]
+                },
+                {
+                    title: "final composition",
+                    description: "The rendered frames that represent NOID to the world — each camera angle selected for its ability to communicate the project's central argument: that utility and beauty are not in opposition but in dialogue.",
+                    images: ["/images/gallery_11.png"]
+                }
+            ]
         },
     ];
 
@@ -106,6 +202,9 @@
     let showBottomGradient = $state(true);
     let pendingOpenIdx = $state(-1);
     let parallaxY = $state(0);
+    // Cell height expansion state (for 2× scale animation on lightbox open)
+    let cellScaleYArr = $state(Array(N).fill(1));
+    let scaleAnimRef = null;
     const SCROLL_MULTIPLIER = 1.6;
 
     $effect(() => {
@@ -279,6 +378,40 @@
         }
     });
 
+    // ── Cell Height Expansion (for lightbox open/close) ───────────────────
+    function animateCellScale(idx, from, to, duration) {
+        if (scaleAnimRef) cancelAnimationFrame(scaleAnimRef);
+        const start = performance.now();
+        const fromVal = from;
+        function tick(now) {
+            const elapsed = now - start;
+            const t = Math.min(elapsed / duration, 1);
+            const ease = 1 - Math.pow(1 - t, 3);
+            cellScaleYArr[idx] = fromVal + (to - fromVal) * ease;
+            if (t < 1) {
+                scaleAnimRef = requestAnimationFrame(tick);
+            } else {
+                scaleAnimRef = null;
+            }
+        }
+        scaleAnimRef = requestAnimationFrame(tick);
+    }
+
+    $effect(() => {
+        const target = expandedCellIdx;
+        if (target !== -1 && target >= 0 && target < N) {
+            animateCellScale(target, 1, 2, 440);
+        } else {
+            // Animate any expanded cell back to 1
+            for (let i = 0; i < N; i++) {
+                if (Math.abs(cellScaleYArr[i] - 1) > 0.02) {
+                    animateCellScale(i, cellScaleYArr[i], 1, 380);
+                    break;
+                }
+            }
+        }
+    });
+
     const SLANT = 1600;
     const minHeight = $derived(mobilePerformance.isMobile ? 125 : 50); // 2.5x on mobile
     const maxHeight = $derived(mobilePerformance.isMobile ? 1500 : 600); // 2.5x on mobile
@@ -434,9 +567,7 @@
     
     {@const dynamicR = 15 + clampedAct * 60}
     {@const pathD = getParallelogramPath(cellH, dynamicR)}
-    <!-- clip-path: polygon() is GPU-composited — zero CPU per frame -->
-    <!-- bottom-right Y = (cellH + SLANT)/containerH so inactive cells clip correctly too -->
-    {@const clipPercent = `polygon(0% 0%, 100% ${(SLANT / containerH * 100).toFixed(2)}%, 100% ${((cellH + SLANT) / containerH * 100).toFixed(2)}%, 0% ${(cellH / containerH * 100).toFixed(2)}%)`}
+    <!-- Shader SDF handles polygon clipping — no CSS clip-path needed (avoids url() blink) -->
 
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -447,12 +578,12 @@
         onclick={() => handleInteraction(i)}
         style:top="{(Y[i] / maxVirtualH) * 100}%"
         style:height="{((maxHeight + SLANT) / maxVirtualH) * 100}%"
-        style:transform="scale({0.95 + clampedAct * 0.05})"
+        style:transform="scale({0.95 + clampedAct * 0.05}) scaleY({cellScaleYArr[i]})"
         style:transform-origin="center {cellH / 2 + SLANT / 2}px"
         style:z-index={isActive ? 10 : 1}
         style:backface-visibility="hidden"
     >
-        <div class="rect-container-outer" style:clip-path={clipPercent}>
+        <div class="rect-container-outer">
             <!-- Always keep LiquidGlass mounted — it self-sleeps via isAnimating=false when idle.
                  Using {#if} would destroy/recreate the WebGL canvas causing black flashes. -->
             <LiquidGlass
@@ -552,7 +683,7 @@
                     <div class="triangle-shape-float"></div>
                     <div class="info-header">
                         <span class="inline-icon info-logo">{@html activeStep.icon}</span>
-                        <h3 class="info-title">
+                        <h3 class="info-title" style="view-transition-name: noid-cell-title;">
                             <span class="step-num">{String(activeStep.id).padStart(2, '0')}.</span>&nbsp;{activeStep.title}
                         </h3>
                     </div>
