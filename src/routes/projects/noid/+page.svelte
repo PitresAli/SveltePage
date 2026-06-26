@@ -1642,7 +1642,6 @@
         justify-content: center;
         position: relative;
         padding: 0;
-        background: #000;
     }
 
     .lb-carousel-stage {
@@ -1688,7 +1687,7 @@
         display: block;
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
     }
 
     .lb-image-fade {
@@ -1743,20 +1742,24 @@
     .lb-text-panel {
         width: 33vw;
         flex-shrink: 0;
-        /* Smoother, non-linear easing gradient */
-        background: linear-gradient(
-            to left,
-            #fcfaf8 0%,
-            #fcfaf8 60%,
-            rgba(252, 250, 248, 0.95) 70%,
-            rgba(252, 250, 248, 0.8) 80%,
-            rgba(252, 250, 248, 0.4) 90%,
-            rgba(252, 250, 248, 0) 100%
-        );
+        background: #fcfaf8;
         display: flex;
         flex-direction: column;
         position: relative;
         z-index: 100;
+    }
+
+    /* Gradient that bleeds over the image to the left for a seamless edge */
+    .lb-text-panel::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 100%;
+        width: 15vw;
+        background: linear-gradient(to right, rgba(252, 250, 248, 0) 0%, #fcfaf8 100%);
+        pointer-events: none;
+        z-index: 2;
     }
 
     .lb-panel-content {
