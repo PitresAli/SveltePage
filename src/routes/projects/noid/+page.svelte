@@ -1778,8 +1778,11 @@
         display: flex;
         flex-direction: column;
         gap: 20px;
-        padding: 52px 44px 52px 28px;
+        padding: 52px 0;
         height: 100%;
+        width: 75%;
+        max-width: 400px;
+        margin: 0 auto;
         box-sizing: border-box;
     }
 
