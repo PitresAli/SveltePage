@@ -273,15 +273,46 @@
     function getCarouselTransform(offset) {
         const abs = Math.abs(offset);
         const sign = offset > 0 ? 1 : offset < 0 ? -1 : 0;
+        
+        // Clean Flat Stack Style
         if (abs === 0) {
-            return `perspective(1400px) translateX(0%) rotateY(0deg) scale(1)`;
-        } else if (abs === 1) {
-            return `perspective(1400px) translateX(${sign * 56}%) rotateY(${sign * 38}deg) scale(0.78)`;
-        } else if (abs === 2) {
-            return `perspective(1400px) translateX(${sign * 84}%) rotateY(${sign * 60}deg) scale(0.57)`;
+            return `translate(-50%, -50%)`;
         } else {
-            return `perspective(1400px) translateX(${sign * 102}%) rotateY(${sign * 74}deg) scale(0.42)`;
+            // Slide horizontally, perfectly aligned to Y-axis center
+            const shiftX = 85 + (abs - 1) * 30;
+            return `translate(calc(-50% + ${sign * shiftX}%), -50%)`;
         }
+    }
+
+    let carouselScrollTimeout = null;
+    function handleCarouselWheel(e) {
+        if (!carouselScrollTimeout) {
+            if (e.deltaY > 20 || e.deltaX > 20) {
+                nextCarouselImage();
+                carouselScrollTimeout = setTimeout(() => carouselScrollTimeout = null, 400);
+            } else if (e.deltaY < -20 || e.deltaX < -20) {
+                prevCarouselImage();
+                carouselScrollTimeout = setTimeout(() => carouselScrollTimeout = null, 400);
+            }
+        }
+    }
+
+    let touchStartX = 0;
+    function handleTouchStart(e) { touchStartX = e.touches[0].clientX; }
+    function handleTouchEnd(e) {
+        const touchEndX = e.changedTouches[0].clientX;
+        const diff = touchStartX - touchEndX;
+        if (diff > 50) nextCarouselImage();
+        else if (diff < -50) prevCarouselImage();
+    }
+
+    function openFullImage(src) {
+        lightboxLoading = true;
+        lightboxImage = src;
+        const img = new Image();
+        img.src = src;
+        img.onload = () => { lightboxLoading = false; };
+        img.onerror = () => { lightboxLoading = false; };
     }
 
     function getCarouselOpacity(offset) {
@@ -747,7 +778,11 @@
             out:fade={{ duration: 220 }}
         >
             <!-- 3D Coverflow carousel side -->
-            <div class="lb-carousel-area">
+            <div class="lb-carousel-area"
+                onwheel={handleCarouselWheel}
+                ontouchstart={handleTouchStart}
+                ontouchend={handleTouchEnd}
+            >
                 <div class="lb-carousel-stage">
                     {#each flatImages as img, i}
                         {@const offset = i - activeCarouselIdx}
@@ -759,7 +794,11 @@
                                 style:transform={getCarouselTransform(offset)}
                                 style:opacity={getCarouselOpacity(offset)}
                                 style:z-index={getCarouselZIndex(offset)}
-                                onclick={() => { if (offset !== 0) activeCarouselIdx = i; }}
+                                style:filter={offset === 0 ? 'blur(0px)' : 'blur(4px)'}
+                                onclick={() => { 
+                                    if (offset !== 0) activeCarouselIdx = i; 
+                                    else openFullImage(img.src);
+                                }}
                                 onkeydown={(e) => e.key === 'Enter' && offset !== 0 && (activeCarouselIdx = i)}
                                 role="button"
                                 tabindex={offset === 0 ? -1 : 0}
@@ -771,25 +810,22 @@
                                         class="lb-image"
                                         loading="lazy"
                                     />
+                                    <div 
+                                        class="lb-image-fade" 
+                                        style="background: linear-gradient(to right, #fcfaf8 0%, #fcfaf8 45%, rgba(252, 250, 248, 0) 95%); opacity: {offset < 0 ? 1 : 0};"
+                                    ></div>
+                                    <div 
+                                        class="lb-image-fade" 
+                                        style="background: linear-gradient(to left, #fcfaf8 0%, #fcfaf8 45%, rgba(252, 250, 248, 0) 95%); opacity: {offset > 0 ? 1 : 0};"
+                                    ></div>
                                 </div>
                             </div>
                         {/if}
                     {/each}
                 </div>
 
-                <!-- Navigation row: prev | dots | next -->
+                <!-- Navigation row: dots only -->
                 <div class="lb-nav-row">
-                    <button
-                        class="lb-nav-btn"
-                        class:lb-nav-hidden={activeCarouselIdx === 0}
-                        onclick={prevCarouselImage}
-                        aria-label="Previous image"
-                    >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                            <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
-
                     <div class="lb-dots">
                         {#each flatImages as _, i}
                             <button
@@ -800,17 +836,6 @@
                             ></button>
                         {/each}
                     </div>
-
-                    <button
-                        class="lb-nav-btn"
-                        class:lb-nav-hidden={activeCarouselIdx === flatImages.length - 1}
-                        onclick={nextCarouselImage}
-                        aria-label="Next image"
-                    >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                            <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </button>
                 </div>
             </div>
 
@@ -840,13 +865,6 @@
                             {/if}
                         </div>
                     {/key}
-
-                    <!-- Image counter -->
-                    <div class="lb-counter">
-                        <span class="lb-count-num">{String(activeCarouselIdx + 1).padStart(2, '0')}</span>
-                        <span class="lb-count-sep">&thinsp;/&thinsp;</span>
-                        <span class="lb-count-total">{String(flatImages.length).padStart(2, '0')}</span>
-                    </div>
                 </div>
             </div>
         </div>
@@ -886,6 +904,8 @@
         align-items: center;
         justify-content: center;
     }
+
+
 
     .fullscreen-video {
         width: 100%;
@@ -1542,9 +1562,8 @@
     .lightbox-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(20px);
-        z-index: 4000;
+        background: #000;
+        z-index: 5000;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1553,27 +1572,19 @@
 
     .lightbox-content {
         position: relative;
-        max-width: 95vw;
-        max-height: 85vh;
+        width: 100vw;
+        height: 100vh;
         cursor: default;
     }
 
     .lightbox-image {
-        max-width: 95vw;
-        max-height: 85vh;
-        width: auto;
-        height: auto;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         display: block;
-        /* Conical / chamfered corners instead of border-radius */
-        clip-path: polygon(
-            18px 0%, calc(100% - 18px) 0%,
-            100% 18px, 100% calc(100% - 18px),
-            calc(100% - 18px) 100%, 18px 100%,
-            0% calc(100% - 18px), 0% 18px
-        );
         opacity: 0;
         transition: opacity 0.3s;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        cursor: zoom-out;
     }
 
     .lightbox-image.loaded { opacity: 1; }
@@ -1594,17 +1605,17 @@
         right: 24px;
         width: 44px;
         height: 44px;
-        background: rgba(0, 0, 0, 0.06);
-        border: 1px solid rgba(0, 0, 0, 0.1);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
         border-radius: 50%;
-        color: #111;
+        color: #fff;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
         transition: background 0.2s;
     }
-    .lightbox-close:hover { background: rgba(0, 0, 0, 0.12); }
+    .lightbox-close:hover { background: rgba(255, 255, 255, 0.2); }
     .lightbox-close svg { width: 20px; height: 20px; }
 
     /* ============ CELL LIGHTBOX ============ */
@@ -1612,10 +1623,8 @@
         position: fixed;
         inset: 0;
         z-index: 4500;
-        /* Warm white base that lets the gradient panel stand out */
-        background: rgba(252, 250, 248, 0.985);
-        backdrop-filter: blur(28px);
-        -webkit-backdrop-filter: blur(28px);
+        /* Fully opaque base to prevent background gradients from bleeding through */
+        background: #fcfaf8;
         display: flex;
         align-items: stretch;
         overflow: hidden;
@@ -1645,24 +1654,23 @@
     /* Each carousel item sits absolutely, enabling 3D coverflow stacking */
     .lb-carousel-item {
         position: absolute;
+        top: 50%;
+        left: 50%;
         transition:
-            transform 0.54s cubic-bezier(0.16, 1, 0.3, 1),
-            opacity   0.54s cubic-bezier(0.16, 1, 0.3, 1);
+            transform 0.85s cubic-bezier(0.16, 1, 0.3, 1),
+            opacity   0.85s cubic-bezier(0.16, 1, 0.3, 1),
+            filter    1.2s  cubic-bezier(0.16, 1, 0.3, 1);
         cursor: pointer;
         /* Enable GPU-accelerated 3D transforms */
-        will-change: transform;
+        will-change: transform, filter;
         transform-style: preserve-3d;
     }
     .lb-carousel-item.lb-item-active { cursor: default; }
 
-    /* Conical / chamfered corners — octagonal clip-path */
+    /* Conical / chamfered corners — normal radius now */
     .lb-image-frame {
-        clip-path: polygon(
-            14px 0%, calc(100% - 14px) 0%,
-            100% 14px, 100% calc(100% - 14px),
-            calc(100% - 14px) 100%, 14px 100%,
-            0% calc(100% - 14px), 0% 14px
-        );
+        position: relative;
+        border-radius: 32px;
         overflow: hidden;
         line-height: 0;
         /* Subtle shadow only on the active image — applied via parent opacity */
@@ -1671,82 +1679,76 @@
 
     .lb-image {
         display: block;
-        max-height: 56vh;
-        max-width: 46vw;
+        max-height: 80vh;
+        max-width: 60vw;
         width: auto;
         height: auto;
         object-fit: contain;
+    }
+
+    .lb-image-fade {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 2;
+        transition: opacity 1.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     /* ─ Navigation row ─────────────────────────────────────────── */
     .lb-nav-row {
         display: flex;
         align-items: center;
-        gap: 18px;
+        gap: 12px;
         margin-top: 26px;
         flex-shrink: 0;
     }
 
-    .lb-nav-btn {
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        background: rgba(0, 0, 0, 0.055);
-        border: 1px solid rgba(0, 0, 0, 0.09);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        color: #555;
-        flex-shrink: 0;
-        transition:
-            background 0.2s,
-            transform  0.2s,
-            opacity    0.3s;
-    }
-    .lb-nav-btn:hover {
-        background: rgba(0, 0, 0, 0.1);
-        transform: scale(1.1);
-    }
-    .lb-nav-btn svg { width: 15px; height: 15px; }
-    .lb-nav-hidden { opacity: 0; pointer-events: none; }
-
     .lb-dots {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
+        position: relative;
     }
     .lb-dot {
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: rgba(0, 0, 0, 0.18);
+        width: 10px;
+        height: 10px;
+        border-radius: 20px;
+        background: rgba(0, 0, 0, 0.12);
         border: none;
         cursor: pointer;
         padding: 0;
-        transition:
-            background 0.3s,
-            transform  0.3s;
+        z-index: 1;
+        transition: 
+            background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+            width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .lb-dot:hover {
+        background: rgba(0, 0, 0, 0.25);
     }
     .lb-dot.lb-dot-active {
-        background: #111;
-        transform: scale(1.55);
+        width: 28px;
+        background: #000;
+        z-index: 2;
     }
 
     /* ─ Right text panel ───────────────────────────────────────── */
     .lb-text-panel {
         width: 33vw;
         flex-shrink: 0;
-        /* White gradient from right edge going transparent — 1/3 of window */
+        /* Smoother, non-linear easing gradient */
         background: linear-gradient(
             to left,
-            #f9f8f6 0%,
-            #f9f8f6 60%,
-            rgba(249, 248, 246, 0) 100%
+            #fcfaf8 0%,
+            #fcfaf8 60%,
+            rgba(252, 250, 248, 0.95) 70%,
+            rgba(252, 250, 248, 0.8) 80%,
+            rgba(252, 250, 248, 0.4) 90%,
+            rgba(252, 250, 248, 0) 100%
         );
         display: flex;
         flex-direction: column;
         position: relative;
+        z-index: 100;
     }
 
     .lb-panel-content {
@@ -1807,32 +1809,7 @@
         max-width: 300px;
     }
 
-    /* Image counter pinned to bottom of panel */
-    .lb-counter {
-        display: flex;
-        align-items: baseline;
-        gap: 2px;
-        margin-top: auto;
-        padding-top: 20px;
-    }
-    .lb-count-num {
-        font-family: "Courier New", monospace;
-        font-size: 1.55rem;
-        font-weight: 600;
-        color: #222;
-        line-height: 1;
-    }
-    .lb-count-sep {
-        font-family: "Courier New", monospace;
-        font-size: 0.85rem;
-        color: #ccc;
-        margin: 0 2px;
-    }
-    .lb-count-total {
-        font-family: "Courier New", monospace;
-        font-size: 0.85rem;
-        color: #ccc;
-    }
+
 
     /* View transition: title morphs from navigator triangle to lightbox panel */
     :global(::view-transition-group(noid-cell-title)) {

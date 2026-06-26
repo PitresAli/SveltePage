@@ -846,7 +846,7 @@
         bottom: 0;
         width: 30%;
         pointer-events: none;
-        z-index: 99999;
+        z-index: 20;
     }
     .rect-nav-wrap.is-mobile .edge-fade {
         opacity: 0.5;
@@ -854,14 +854,10 @@
     .edge-fade-left {
         left: 0;
         background: linear-gradient(to right, rgba(255, 255, 255, 1.0) 0%, rgba(255, 255, 255, 0) 100%);
-        mask-image: linear-gradient(to right, rgba(0,0,0,1.0) 0%, rgba(0,0,0,0) 100%);
-        -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,1.0) 0%, rgba(0,0,0,0) 100%);
     }
     .edge-fade-right {
         right: 0;
         background: linear-gradient(to left, rgba(255, 255, 255, 1.0) 0%, rgba(255, 255, 255, 0) 100%);
-        mask-image: linear-gradient(to left, rgba(0,0,0,1.0) 0%, rgba(0,0,0,0) 100%);
-        -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,1.0) 0%, rgba(0,0,0,0) 100%);
     }
 
     /* Adjust for dark mode compatibility if needed */
@@ -879,7 +875,7 @@
         right: 0;
         width: 800px;
         height: 800px;
-        z-index: 100000;
+        z-index: 2000;
         pointer-events: none;
     }
 
