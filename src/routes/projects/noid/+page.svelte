@@ -1626,20 +1626,21 @@
         /* Fully opaque base to prevent background gradients from bleeding through */
         background: #fcfaf8;
         display: flex;
+        justify-content: flex-end; /* Keep text panel on the right */
         align-items: stretch;
         overflow: hidden;
     }
 
     /* ─ Carousel side ───────────────────────────────────────────── */
     .lb-carousel-area {
-        flex: 1;
-        min-width: 0;
+        position: absolute;
+        inset: 0;
+        padding: 12px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        position: relative;
-        padding: 52px 52px 76px;
+        z-index: 1;
     }
 
     .lb-carousel-stage {
@@ -1670,7 +1671,7 @@
     /* Conical / chamfered corners — normal radius now */
     .lb-image-frame {
         position: relative;
-        border-radius: 32px;
+        border-radius: 16px;
         overflow: hidden;
         line-height: 0;
         /* Subtle shadow only on the active image — applied via parent opacity */
@@ -1679,11 +1680,9 @@
 
     .lb-image {
         display: block;
-        max-height: 80vh;
-        max-width: 60vw;
-        width: auto;
-        height: auto;
-        object-fit: contain;
+        width: calc(100vw - 24px);
+        height: calc(100vh - 24px);
+        object-fit: cover;
     }
 
     .lb-image-fade {
@@ -1696,11 +1695,15 @@
 
     /* ─ Navigation row ─────────────────────────────────────────── */
     .lb-nav-row {
+        position: absolute;
+        bottom: 36px;
+        left: calc((100vw - 33vw) / 2);
+        transform: translateX(-50%);
         display: flex;
         align-items: center;
         gap: 12px;
-        margin-top: 26px;
-        flex-shrink: 0;
+        z-index: 10;
+        mix-blend-mode: difference;
     }
 
     .lb-dots {
@@ -1713,7 +1716,7 @@
         width: 10px;
         height: 10px;
         border-radius: 20px;
-        background: rgba(0, 0, 0, 0.12);
+        background: rgba(255, 255, 255, 0.4);
         border: none;
         cursor: pointer;
         padding: 0;
@@ -1723,11 +1726,11 @@
             width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .lb-dot:hover {
-        background: rgba(0, 0, 0, 0.25);
+        background: rgba(255, 255, 255, 0.8);
     }
     .lb-dot.lb-dot-active {
         width: 28px;
-        background: #000;
+        background: #ffffff;
         z-index: 2;
     }
 
