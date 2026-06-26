@@ -242,7 +242,7 @@ export class MultiPassRenderer {
             alpha: true,
             antialias: false,
             premultipliedAlpha: false,
-            preserveDrawingBuffer: true,
+            preserveDrawingBuffer: false,
             powerPreference: 'high-performance',
         });
 

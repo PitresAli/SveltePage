@@ -392,7 +392,7 @@
         const deltaImageMix = Math.abs(imageMix - 1.0);
 
         // If physics have settled, stop rendering to save CPU
-        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001 && !isHovered) {
+        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
             hoverValue = targetHover;
             transitionValue = transitionTarget;
             imageMix = 1.0;

@@ -120,27 +120,6 @@
         },
         {
             id: 6,
-            title: "optimizing",
-            shortTitle: "optimize",
-            description: "Optimizing the model and mechanisms for manufacturing.",
-            images: ["/images/projects/projects/noid/6/step6.webp"],
-            bgColor: "#e8f5f0",
-            icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 18a4 4 0 0 0-8 0" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v3M12 15v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-            imageGroups: [
-                {
-                    title: "structural topology",
-                    description: "Balancing material economy with structural integrity — identifying load paths, reducing mass in non-critical regions while reinforcing critical articulation points. Optimization understood as an act of design.",
-                    images: ["/images/gallery_3.png", "/images/gallery_4.png"]
-                },
-                {
-                    title: "joint architecture",
-                    description: "The hinges, pivots, and actuator housings that make the sculpted form mechanically viable. Where sculptural intention encounters engineering necessity — and negotiates a considered resolution.",
-                    images: ["/images/gallery_5.png"]
-                }
-            ]
-        },
-        {
-            id: 7,
             title: "materializing",
             shortTitle: "build",
             description: "Bringing the digital model into physical reality.",
@@ -161,7 +140,7 @@
             ]
         },
         {
-            id: 8,
+            id: 7,
             title: "rendering",
             shortTitle: "render",
             description: "Animating and rendering the final humanoid.",
@@ -346,13 +325,23 @@
         }
     });
 
-    const hoverActivations = processSteps.map(() => new Spring(0, { stiffness: 0.15, damping: 1.0, precision: 0.01 }));
+    // Single hover activation Spring (only for the hovered cell)
+    const hoverSpring = new Spring(0, { stiffness: 0.15, damping: 1.0, precision: 0.01 });
+    let hoverSpringIdx = $state(-1);
 
     $effect(() => {
-        for (let i = 0; i < N; i++) {
-            hoverActivations[i].target = hoveredIdx === i ? 1.0 : 0.0;
+        if (hoveredIdx !== -1) {
+            hoverSpringIdx = hoveredIdx;
+            hoverSpring.target = 1.0;
+        } else {
+            hoverSpring.target = 0.0;
         }
     });
+
+    // Helper: get hover activation for cell i (only the hovered cell has non-zero)
+    function getHoverAct(i) {
+        return (hoverSpringIdx === i) ? hoverSpring.current : 0;
+    }
 
     $effect(() => {
         const currentFloat = floatIdxSpring.current;
@@ -455,7 +444,7 @@
         let currentFloat = floatIdxSpring.current;
         return processSteps.map((_, i) => {
             let scrollAct = Math.pow(decay, Math.abs(i - currentFloat));
-            let hoverAct = hoverActivations[i].current;
+            let hoverAct = getHoverAct(i);
             let act = Math.max(scrollAct, hoverAct);
             return minHeight + act * (maxHeight - minHeight);
         });
@@ -518,14 +507,29 @@
         return path;
     }
 
-    function getParallelogramPath(cellH, r) {
+    // ── SVG Path Cache ──────────────────────────────────────────────────
+    // Cache parallelogram paths keyed by rounded (cellH, radius) to avoid
+    // expensive trig recomputation every frame. Paths only change when cell
+    // height or radius changes beyond 1px granularity.
+    const pathCache = new Map();
+    function getParallelogramPathCached(cellH, r) {
+        // Round to nearest pixel for cache key
+        const kH = Math.round(cellH);
+        const kR = Math.round(r);
+        const key = (kH << 16) | kR;
+        let cached = pathCache.get(key);
+        if (cached) return cached;
+        // Evict old entries if cache grows too large
+        if (pathCache.size > 200) pathCache.clear();
         const points = [
             { x: 0, y: 0 },
             { x: 1600, y: SLANT },
             { x: 1600, y: cellH + SLANT },
             { x: 0, y: cellH }
         ];
-        return getRoundedPolygonPath(points, r);
+        cached = getRoundedPolygonPath(points, r);
+        pathCache.set(key, cached);
+        return cached;
     }
 
     function computeVertices(i, cellH) {
@@ -535,6 +539,16 @@
             1600, cellH + SLANT,
             0, cellH
         ];
+    }
+
+    // ── Visibility / Quality Tiering ───────────────────────────────────
+    // Determine which cells are near the viewport to control WebGL mounting
+    // and quality. Active cell gets full quality, ±1 cells get low, others unmount.
+    function getCellQuality(i, activeI) {
+        const dist = Math.abs(i - activeI);
+        if (dist === 0) return 'auto'; // Full quality for active
+        if (dist <= 2) return 'low';   // Low quality for nearby (skips blur passes)
+        return 'low';                   // Also low for far cells (7 cells max, all usually visible)
     }
 </script>
 
@@ -561,12 +575,13 @@
     
     {@const currentFloat = floatIdxSpring.current}
     {@const scrollAct = Math.pow(decay, Math.abs(i - currentFloat))}
-    {@const hoverAct = hoverActivations[i].current}
+    {@const hoverAct = getHoverAct(i)}
     {@const act = Math.max(scrollAct, hoverAct)}
     {@const clampedAct = Math.max(0, act)}
     
     {@const dynamicR = 15 + clampedAct * 60}
-    {@const pathD = getParallelogramPath(cellH, dynamicR)}
+    {@const pathD = getParallelogramPathCached(cellH, dynamicR)}
+    {@const cellQuality = getCellQuality(i, selectedIdx)}
     <!-- Shader SDF handles polygon clipping — no CSS clip-path needed (avoids url() blink) -->
 
     <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -584,43 +599,55 @@
         style:backface-visibility="hidden"
     >
         <div class="rect-container-outer">
-            <!-- Always keep LiquidGlass mounted — it self-sleeps via isAnimating=false when idle.
-                 Using {#if} would destroy/recreate the WebGL canvas causing black flashes. -->
-            <LiquidGlass
-                imageSrc={step.images[0]}
-                isHovered={isActive}
-                shapeMode="polygon"
-                polygonVertices={vertices}
-                cornerRadius={dynamicR}
-                cellCenter={center}
-                maxDepth={depth}
-                baseStrength={glassSettings.values.baseStrength * 2.8}
-                hoverBoost={glassSettings.values.hoverBoost * 2.8}
-                innerRadius={glassSettings.values.innerRadius}
-                outerRadius={glassSettings.values.outerRadius}
-                baseDispersion={glassSettings.values.baseDispersion * 2.8}
-                hoverDispersion={glassSettings.values.hoverDispersion * 2.8}
-                refractionIOR_R={glassSettings.values.refractionIOR_R}
-                refractionIOR_G={glassSettings.values.refractionIOR_G}
-                refractionIOR_B={glassSettings.values.refractionIOR_B}
-                shineStrength={glassSettings.values.shineStrength}
-                lightingIntensity={0}
-                refThickness={glassSettings.values.refThickness * 5.25 * (mobilePerformance.isMobile ? 0.5 : 1)}
-                refFactor={glassSettings.values.refFactor}
-                dispersionR={glassSettings.values.dispersionR}
-                dispersionG={glassSettings.values.dispersionG}
-                dispersionB={glassSettings.values.dispersionB}
-                blurRadius={glassSettings.values.blurRadius * 2.8}
-                fresnelRange={glassSettings.values.fresnelRange}
-                fresnelHardness={glassSettings.values.fresnelHardness}
-                fresnelFactor={glassSettings.values.fresnelFactor}
-                glareAngle={glassSettings.values.glareAngle}
-                glareFactor={glassSettings.values.glareFactor}
-                glareConvergence={glassSettings.values.glareConvergence}
-                glareRange={glassSettings.values.glareRange}
-                glareHardness={glassSettings.values.glareHardness}
-                tintColor={[1, 1, 1, (1 - clampedAct) * 0.55]}
-            />
+            <!-- WebGL rendering on desktop, CSS fallback on mobile -->
+            {#if !mobilePerformance.isMobile}
+                <!-- Always keep LiquidGlass mounted on desktop — it self-sleeps via isAnimating=false when idle. -->
+                <LiquidGlass
+                    imageSrc={step.images[0]}
+                    isHovered={isActive}
+                    shapeMode="polygon"
+                    quality={cellQuality}
+                    polygonVertices={vertices}
+                    cornerRadius={dynamicR}
+                    cellCenter={center}
+                    maxDepth={depth}
+                    baseStrength={glassSettings.values.baseStrength * 2.8}
+                    hoverBoost={glassSettings.values.hoverBoost * 2.8}
+                    innerRadius={glassSettings.values.innerRadius}
+                    outerRadius={glassSettings.values.outerRadius}
+                    baseDispersion={glassSettings.values.baseDispersion * 2.8}
+                    hoverDispersion={glassSettings.values.hoverDispersion * 2.8}
+                    refractionIOR_R={glassSettings.values.refractionIOR_R}
+                    refractionIOR_G={glassSettings.values.refractionIOR_G}
+                    refractionIOR_B={glassSettings.values.refractionIOR_B}
+                    shineStrength={glassSettings.values.shineStrength}
+                    lightingIntensity={0}
+                    refThickness={glassSettings.values.refThickness * 5.25}
+                    refFactor={glassSettings.values.refFactor}
+                    dispersionR={glassSettings.values.dispersionR}
+                    dispersionG={glassSettings.values.dispersionG}
+                    dispersionB={glassSettings.values.dispersionB}
+                    blurRadius={glassSettings.values.blurRadius * 2.8}
+                    fresnelRange={glassSettings.values.fresnelRange}
+                    fresnelHardness={glassSettings.values.fresnelHardness}
+                    fresnelFactor={glassSettings.values.fresnelFactor}
+                    glareAngle={glassSettings.values.glareAngle}
+                    glareFactor={glassSettings.values.glareFactor}
+                    glareConvergence={glassSettings.values.glareConvergence}
+                    glareRange={glassSettings.values.glareRange}
+                    glareHardness={glassSettings.values.glareHardness}
+                    tintColor={[1, 1, 1, (1 - clampedAct) * 0.55]}
+                />
+            {:else}
+                <!-- Zero-cost CSS fallback for mobile -->
+                <img 
+                    src={step.images[0]} 
+                    alt={step.title}
+                    class="mobile-fallback-img"
+                    style:clip-path="path('{pathD}')"
+                    style:opacity={0.3 + clampedAct * 0.7}
+                />
+            {/if}
         </div>
 
         <!-- SVG Border Overlay -->
@@ -824,19 +851,31 @@
 
     .rect-svg-overlay {
         position: absolute;
-        inset: 0;
+        top: 0;
+        left: 0;
         width: 100%;
         height: 100%;
-        z-index: 2;
         pointer-events: none;
+        z-index: 5;
         overflow: visible;
     }
 
-    /* Svelte Spring handles morphing smoothly without CSS transitions */
     .border-path {
-        stroke-linecap: round;
-        stroke-linejoin: round;
-        filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.1));
+        vector-effect: non-scaling-stroke;
+        opacity: 0.15;
+        transition: opacity 0.3s ease;
+    }
+
+    .active .border-path {
+        opacity: 0.6;
+    }
+    
+    .mobile-fallback-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        /* clip-path set via inline style */
+        transition: opacity 0.4s ease;
     }
 
     /* ── Edge Fade/Blur Overlays ── */
