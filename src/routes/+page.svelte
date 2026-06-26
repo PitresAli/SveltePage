@@ -42,8 +42,8 @@
         },
         {
             id: "TR",
-            label: "work",
-            route: "/work",
+            label: "about",
+            route: "/about",
             src: "/images/NewFrontPage/Highlight_TR_trimmed_web.webp",
             css: "bottom-1/2 left-1/2",
             origin: "origin-bottom-left",
