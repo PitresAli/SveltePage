@@ -803,18 +803,21 @@
                                 role="button"
                                 tabindex={offset === 0 ? -1 : 0}
                             >
-                                <div 
-                                    class="lb-image-frame"
-                                    style:-webkit-mask-image={offset === 0 ? 'none' : 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)'}
-                                    style:mask-image={offset === 0 ? 'none' : 'linear-gradient(to right, transparent, black 15%, black 85%, transparent)'}
-                                    style:transition="mask-image 0.8s ease, -webkit-mask-image 0.8s ease"
-                                >
+                                <div class="lb-image-frame">
                                     <img
                                         src={img.src}
                                         alt="Process detail"
                                         class="lb-image"
                                         loading="lazy"
                                     />
+                                    <div 
+                                        class="lb-image-fade" 
+                                        style="background: linear-gradient(to right, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset < 0 ? 1 : 0};"
+                                    ></div>
+                                    <div 
+                                        class="lb-image-fade" 
+                                        style="background: linear-gradient(to left, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset > 0 ? 1 : 0};"
+                                    ></div>
                                 </div>
                             </div>
                         {/if}
@@ -1685,6 +1688,14 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+    }
+
+    .lb-image-fade {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 2;
+        transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
 
