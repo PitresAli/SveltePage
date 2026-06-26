@@ -812,11 +812,11 @@
                                     />
                                     <div 
                                         class="lb-image-fade" 
-                                        style="background: linear-gradient(to right, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset < 0 ? 1 : 0};"
+                                        style="background: linear-gradient(to left, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset < 0 ? 1 : 0};"
                                     ></div>
                                     <div 
                                         class="lb-image-fade" 
-                                        style="background: linear-gradient(to left, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset > 0 ? 1 : 0};"
+                                        style="background: linear-gradient(to right, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset > 0 ? 1 : 0};"
                                     ></div>
                                 </div>
                             </div>
@@ -1661,7 +1661,7 @@
         transition:
             transform 0.85s cubic-bezier(0.16, 1, 0.3, 1),
             opacity   0.85s cubic-bezier(0.16, 1, 0.3, 1),
-            filter    1.2s  cubic-bezier(0.16, 1, 0.3, 1);
+            filter    1.2s  cubic-bezier(0.16, 1, 0.3, 1) 0.25s;
         cursor: pointer;
         /* Enable GPU-accelerated 3D transforms */
         will-change: transform, filter;
