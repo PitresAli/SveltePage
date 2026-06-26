@@ -824,19 +824,6 @@
                     {/each}
                 </div>
 
-                <!-- Navigation row: dots only -->
-                <div class="lb-nav-row">
-                    <div class="lb-dots">
-                        {#each flatImages as _, i}
-                            <button
-                                class="lb-dot"
-                                class:lb-dot-active={i === activeCarouselIdx}
-                                onclick={() => (activeCarouselIdx = i)}
-                                aria-label="Image {i + 1}"
-                            ></button>
-                        {/each}
-                    </div>
-                </div>
             </div>
 
             <!-- Right gradient text panel (1/3 window width) -->
@@ -865,6 +852,20 @@
                             {/if}
                         </div>
                     {/key}
+                    
+                    <!-- Navigation row: dots only -->
+                    <div class="lb-nav-row">
+                        <div class="lb-dots">
+                            {#each flatImages as _, i}
+                                <button
+                                    class="lb-dot"
+                                    class:lb-dot-active={i === activeCarouselIdx}
+                                    onclick={() => (activeCarouselIdx = i)}
+                                    aria-label="Image {i + 1}"
+                                ></button>
+                            {/each}
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1633,14 +1634,15 @@
 
     /* ─ Carousel side ───────────────────────────────────────────── */
     .lb-carousel-area {
-        position: absolute;
-        inset: 0;
-        padding: 12px;
+        flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        z-index: 1;
+        position: relative;
+        padding: 0;
+        background: #000;
     }
 
     .lb-carousel-stage {
@@ -1665,13 +1667,17 @@
         /* Enable GPU-accelerated 3D transforms */
         will-change: transform, filter;
         transform-style: preserve-3d;
+        width: 100%;
+        height: 100%;
     }
     .lb-carousel-item.lb-item-active { cursor: default; }
 
     /* Conical / chamfered corners — normal radius now */
     .lb-image-frame {
         position: relative;
-        border-radius: 16px;
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
         overflow: hidden;
         line-height: 0;
         /* Subtle shadow only on the active image — applied via parent opacity */
@@ -1680,9 +1686,9 @@
 
     .lb-image {
         display: block;
-        width: calc(100vw - 24px);
-        height: calc(100vh - 24px);
-        object-fit: cover;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
     }
 
     .lb-image-fade {
@@ -1695,20 +1701,19 @@
 
     /* ─ Navigation row ─────────────────────────────────────────── */
     .lb-nav-row {
-        position: absolute;
-        bottom: 36px;
-        left: calc((100vw - 33vw) / 2);
-        transform: translateX(-50%);
+        margin-top: auto;
         display: flex;
         align-items: center;
-        gap: 12px;
-        z-index: 10;
-        mix-blend-mode: difference;
+        justify-content: center;
+        width: 100%;
+        padding-top: 24px;
+        flex-shrink: 0;
     }
 
     .lb-dots {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 8px;
         position: relative;
     }
@@ -1716,7 +1721,7 @@
         width: 10px;
         height: 10px;
         border-radius: 20px;
-        background: rgba(255, 255, 255, 0.4);
+        background: rgba(0, 0, 0, 0.12);
         border: none;
         cursor: pointer;
         padding: 0;
@@ -1726,11 +1731,11 @@
             width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .lb-dot:hover {
-        background: rgba(255, 255, 255, 0.8);
+        background: rgba(0, 0, 0, 0.25);
     }
     .lb-dot.lb-dot-active {
         width: 28px;
-        background: #ffffff;
+        background: #000;
         z-index: 2;
     }
 
