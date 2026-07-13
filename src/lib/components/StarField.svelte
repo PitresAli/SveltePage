@@ -9,92 +9,116 @@
         const ctx = canvas.getContext("2d");
         let width, height;
         let stars = [];
-        let destroyed = false; // Flag to stop animation on unmount
 
         function init() {
             if (!canvas) return;
             width = canvas.width = window.innerWidth;
             height = canvas.height = window.innerHeight;
             stars = [];
-            // Create a dense field of stars
-            for (let i = 0; i < 800; i++) {
-                const x = Math.random() * width * 2 - width;
-                const y = Math.random() * height * 2 - height;
+
+            const starColors = ["#ffffff", "#f8f7ff", "#e0edff", "#ffebd1", "#ffdfc4"];
+
+            for (let i = 0; i < 2500; i++) {
+                // Place stars in normalized space [-1, 1] from center
+                const nx = Math.random() * 2 - 1;
+                const ny = Math.random() * 2 - 1;
+
+                // Exponential distribution: many tiny stars, very few bright ones
+                const size = Math.pow(Math.random(), 4) * 2.5 + 0.15;
+
                 stars.push({
-                    x,
-                    y,
-                    size: Math.random() * 1.2,
-                    opacity: Math.random() * 0.8 + 0.2,
-                    // Subtle twinkle speed
-                    twinkle: Math.random() * 0.02,
+                    nx,
+                    ny,
+                    size,
+                    opacity: Math.random() * 0.7 + 0.3,
+                    color: starColors[Math.floor(Math.random() * starColors.length)]
                 });
             }
+
+            draw();
         }
 
-        let angle = 0;
-        let lastTime = 0;
+        function draw() {
+            if (!canvas) return;
+            ctx.clearRect(0, 0, width, height);
 
-        function animate(time) {
-            // Stop if component is destroyed or canvas is null
-            if (destroyed || !canvas) return;
+            // Deep space background
+            const grad = ctx.createRadialGradient(
+                width / 2, height / 2, 0,
+                width / 2, height / 2, width * 0.7
+            );
+            grad.addColorStop(0, "#060609");
+            grad.addColorStop(1, "#000000");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
 
-            const deltaTime = time - lastTime;
-            lastTime = time;
+            const cx = width / 2;
+            const cy = height / 2;
+            // Use the diagonal as the max radius for normalization
+            const maxR = Math.sqrt(cx * cx + cy * cy);
 
-            // Safe check for canvas.style
-            const canvasOpacity = canvas?.style?.opacity ?? "0";
-            if (active || parseFloat(canvasOpacity) > 0) {
-                ctx.clearRect(0, 0, width, height);
+            stars.forEach((star) => {
+                // Convert normalized coords to pixel offset from center
+                let px = star.nx * cx;
+                let py = star.ny * cy;
 
-                // Draw a very subtle deep space gradient
-                const grad = ctx.createRadialGradient(
-                    width / 2,
-                    height / 2,
-                    0,
-                    width / 2,
-                    height / 2,
-                    width,
-                );
-                grad.addColorStop(0, "#050508");
-                grad.addColorStop(1, "#000000");
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, width, height);
+                // Distance from center, normalized to [0,1] across the diagonal
+                const dist = Math.sqrt(px * px + py * py);
+                const normDist = dist / maxR;
 
-                ctx.save();
-                ctx.translate(width / 2, height / 2);
-                ctx.rotate(angle);
+                // Barrel distortion: push stars outward near edges
+                // The distortion factor increases with distance from center
+                // Using a smooth power curve so the center stays undistorted
+                const distortionStrength = 0.35;
+                const distortionPower = 2.5;
+                const distortionFactor = 1.0 + distortionStrength * Math.pow(normDist, distortionPower);
 
-                stars.forEach((star) => {
-                    // Twinkle effect
-                    star.opacity += Math.sin(time * star.twinkle) * 0.01;
-                    const alpha = Math.max(0.1, Math.min(1, star.opacity));
+                let drawX, drawY;
+                if (dist > 0.001) {
+                    drawX = cx + (px / dist) * dist * distortionFactor;
+                    drawY = cy + (py / dist) * dist * distortionFactor;
+                } else {
+                    drawX = cx;
+                    drawY = cy;
+                }
 
-                    ctx.beginPath();
-                    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-                    ctx.fill();
+                // Stars near edges get slightly larger (stretched by distortion)
+                const sizeScale = 1.0 + 0.8 * Math.pow(normDist, 2.0);
+                const drawSize = star.size * sizeScale;
 
-                    // Add a tiny bit of glow to some stars
-                    if (star.size > 1) {
-                        ctx.shadowBlur = 4;
-                        ctx.shadowColor = "white";
-                        ctx.fill();
+                // Slight brightness boost at edges for the stretching effect
+                const alpha = Math.min(1.0, star.opacity * (1.0 + 0.3 * Math.pow(normDist, 2.0)));
+
+                // Only draw if on screen (with margin)
+                if (drawX > -20 && drawX < width + 20 && drawY > -20 && drawY < height + 20) {
+                    const hex = star.color.replace('#', '');
+                    const r = parseInt(hex.substring(0, 2), 16);
+                    const g = parseInt(hex.substring(2, 4), 16);
+                    const b = parseInt(hex.substring(4, 6), 16);
+
+                    // Glow on brighter stars
+                    if (drawSize > 1.5) {
+                        ctx.shadowBlur = drawSize * 4;
+                        ctx.shadowColor = star.color;
+                    } else {
                         ctx.shadowBlur = 0;
                     }
-                });
 
-                ctx.restore();
-                angle += 0.0001; // Extremely slow rotation
-            }
-            requestAnimationFrame(animate);
+                    ctx.beginPath();
+                    ctx.arc(drawX, drawY, drawSize, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                    ctx.fill();
+                }
+            });
+
+            // Reset shadow after drawing
+            ctx.shadowBlur = 0;
         }
 
         init();
-        requestAnimationFrame(animate);
 
         window.addEventListener("resize", init);
         return () => {
-            destroyed = true; // Stop animation loop
             window.removeEventListener("resize", init);
         };
     });

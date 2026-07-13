@@ -7,6 +7,7 @@
 
     let {
         imageSrc = "",
+        sourceElement = null, // new prop to accept external canvas/video
         isHovered = false,
         highlightBias = 1,
         transitionDelay = 0,
@@ -157,7 +158,22 @@
     }
 
     function loadTexture() {
-        if (!gl || !texture || !imageSrc) return;
+        if (!gl || !texture) return;
+        if (!imageSrc && !sourceElement) return;
+
+        // If sourceElement is provided, we don't need to load an image
+        if (sourceElement) {
+            hasOldTexture = false;
+            textureSize = {
+                width: sourceElement.width || sourceElement.videoWidth || 1,
+                height: sourceElement.height || sourceElement.videoHeight || 1,
+            };
+            transitionValue = 0;
+            transitionTarget = 1;
+            canvasOpacity = 1;
+            wake();
+            return;
+        }
 
         // Swap textures for crossfade
         if (img && img.complete) {
@@ -228,6 +244,25 @@
         if (!isVisible) {
             isAnimating = false;
             return;
+        }
+
+        // Dynamically update texture if sourceElement is provided (e.g. animated canvas)
+        if (sourceElement) {
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceElement);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            
+            // Generate mipmaps if needed, or stick to linear
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+            textureSize = {
+                width: sourceElement.width || sourceElement.videoWidth || 1,
+                height: sourceElement.height || sourceElement.videoHeight || 1,
+            };
         }
 
         // Recompute blur weights if radius changed (clamp to shader max)
@@ -352,8 +387,8 @@
         const deltaTransition = Math.abs(transitionValue - transitionTarget);
         const deltaImageMix = Math.abs(imageMix - 1.0);
 
-        // If physics have settled, stop rendering to save CPU
-        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
+        // If physics have settled and there's no dynamic source element, stop rendering to save CPU
+        if (!sourceElement && deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
             hoverValue = targetHover;
             transitionValue = transitionTarget;
             imageMix = 1.0;
@@ -471,6 +506,13 @@
     $effect(() => {
         const _ = renderingDeps;
         wake();
+    });
+
+    // Wake up and reload if sourceElement changes
+    $effect(() => {
+        if (sourceElement && isInitialized) {
+            loadTexture();
+        }
     });
 </script>
 
