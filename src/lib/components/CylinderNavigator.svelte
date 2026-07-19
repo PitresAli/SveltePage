@@ -197,11 +197,14 @@
             window.addEventListener("resize", update);
 
             let ticking = false;
+            // Cache the DOM lookups — these ran on every scroll frame
+            let container = null;
+            let navWrap = null;
             const handleScroll = () => {
                 if (!ticking) {
                     requestAnimationFrame(() => {
-                        const container = document.querySelector('.stack-container');
-                        const navWrap = document.querySelector('.rect-nav-wrap');
+                        if (!container || !container.isConnected) container = document.querySelector('.stack-container');
+                        if (!navWrap || !navWrap.isConnected) navWrap = document.querySelector('.rect-nav-wrap');
                         if (!container || !navWrap) {
                             ticking = false;
                             return;
@@ -711,7 +714,7 @@
                     <div class="info-header">
                         <span class="inline-icon info-logo">{@html activeStep.icon}</span>
                         <h3 class="info-title" style="view-transition-name: noid-cell-title;">
-                            <span class="step-num">{String(activeStep.id).padStart(2, '0')}.</span>&nbsp;{activeStep.title}
+                            {activeStep.title}
                         </h3>
                     </div>
                     <p class="info-description">{activeStep.description}</p>
@@ -911,9 +914,21 @@
     .triangle-info-wrapper {
         position: fixed;
         top: var(--header-height, 80px);
-        right: 0;
-        width: 800px;
-        height: 800px;
+        /* The artwork (.stack-container) caps at max-width:1600px and centers
+           inside this full-bleed wrapper, so on wide viewports its right edge
+           sits inboard of the viewport edge. Shift left by that same gap so
+           this panel's edge lines up with the artwork's edge instead of
+           floating past it. */
+        right: max(0px, calc((100vw - 1600px) / 2));
+        /* Sized off the actual remaining viewport height below the header
+           (not vw) so the box's bottom edge reaches the bottom of the
+           viewport on (nearly) any window size — previously it was sized off
+           vw alone, so on tall/narrow windows its diagonal fade ran out well
+           before the last parallelogram cell did. Still scales down on
+           viewports narrower than the 1600px artwork cap so it doesn't
+           swallow the whole width. */
+        width: clamp(360px, 60vw, 800px);
+        height: clamp(360px, calc(100vh - var(--header-height, 80px)), 1100px);
         z-index: 2000;
         pointer-events: none;
     }
@@ -930,8 +945,27 @@
     .triangle-bg {
         position: absolute;
         inset: 0;
-        mask-image: linear-gradient(225deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.89) 30%, rgba(0,0,0,0.68) 35%, rgba(0,0,0,0.43) 40%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0) 50%);
-        -webkit-mask-image: linear-gradient(225deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%, rgba(0,0,0,0.89) 30%, rgba(0,0,0,0.68) 35%, rgba(0,0,0,0.43) 40%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0) 50%);
+        /* Fade is 25%-45% (33% shorter than the previous 20%-50% band). The
+           curve is a smooth zero-derivative blend-in (25%-37%, half a
+           smoothstep so it leaves the opaque zone with no kink) that hands
+           off — at matching slope, so no kink at the join either — to a
+           dead-straight linear ramp (37%-45%) that commits to fully
+           transparent instead of tapering off with a long, soft, "rounded"
+           tail. */
+        mask-image: linear-gradient(225deg,
+            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%,
+            rgba(0,0,0,0.98) 27%, rgba(0,0,0,0.926) 29%,
+            rgba(0,0,0,0.844) 31%, rgba(0,0,0,0.741) 33%,
+            rgba(0,0,0,0.624) 35%, rgba(0,0,0,0.5) 37%,
+            rgba(0,0,0,0.375) 39%, rgba(0,0,0,0.25) 41%,
+            rgba(0,0,0,0.125) 43%, rgba(0,0,0,0) 45%);
+        -webkit-mask-image: linear-gradient(225deg,
+            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%,
+            rgba(0,0,0,0.98) 27%, rgba(0,0,0,0.926) 29%,
+            rgba(0,0,0,0.844) 31%, rgba(0,0,0,0.741) 33%,
+            rgba(0,0,0,0.624) 35%, rgba(0,0,0,0.5) 37%,
+            rgba(0,0,0,0.375) 39%, rgba(0,0,0,0.25) 41%,
+            rgba(0,0,0,0.125) 43%, rgba(0,0,0,0) 45%);
         background: linear-gradient(to top, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
         backdrop-filter: blur(7px);
         -webkit-backdrop-filter: blur(7px);
@@ -974,8 +1008,10 @@
 
     .triangle-shape-float {
         float: left;
-        width: 680px; /* 800px - 120px padding = 680px */
-        height: 680px;
+        /* Fills the padded content box so it scales with the now-responsive
+           .triangle-info-wrapper instead of assuming a fixed 800px parent. */
+        width: 100%;
+        height: 100%;
         shape-outside: polygon(0 0, 100% 100%, 0 100%);
         margin-right: 30px;
     }
@@ -1015,7 +1051,7 @@
 
     .info-title {
         font-family: "Italiana", serif;
-        font-size: 2.2rem;
+        font-size: 2.7rem;
         font-weight: 600;
         color: #111;
         margin: 0;
@@ -1026,13 +1062,9 @@
         color: #eee;
     }
 
-    .info-title .step-num {
-        opacity: 0.5;
-    }
-
     .info-description {
         font-family: "Inter", system-ui, sans-serif;
-        font-size: 1.15rem;
+        font-size: 1.35rem;
         line-height: 1.4;
         color: #444;
         margin: 0;

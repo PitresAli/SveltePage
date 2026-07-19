@@ -379,7 +379,7 @@ export const mainFragmentShaderPolygon = `#version 300 es
 precision highp float;
 
 #define PI 3.14159265359
-#define MAX_POLY_VERTS 200
+#define MAX_POLY_VERTS 8
 
 in vec2 v_uv;
 out vec4 fragColor;

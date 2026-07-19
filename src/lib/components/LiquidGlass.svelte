@@ -99,9 +99,16 @@
     let lastCanvasW = 0;
     let lastCanvasH = 0;
     let isAnimating = false;
+    // Backing-store downscale applied by the pixel budget (1 = none). Several
+    // uniforms are expressed in canvas pixels, so they must be scaled by this
+    // to keep the effect looking identical at a lower render resolution.
+    let renderScale = 1;
 
-    // Pre-allocate WebGL mask buffer to prevent heavy memory GC thrashing
-    const MAX_VERTS = 200;
+    // Pre-allocate WebGL mask buffer to prevent heavy memory GC thrashing.
+    // Must stay in sync with MAX_POLY_VERTS in mainFragmentShaderPolygon.
+    // All callers use 4 vertices; 8 leaves headroom without reserving 200
+    // uniform vectors that weak drivers may spill.
+    const MAX_VERTS = 8;
     const polyData = new Float32Array(MAX_VERTS * 2);
 
     // Resolve quality level using centralized performance detection
@@ -233,8 +240,12 @@
         // Smooth image crossfade
         imageMix += (1.0 - imageMix) * 0.08;
 
-        // Recompute blur weights if radius changed (clamp to shader max)
-        const curBlurRadius = Math.min(effectiveBlurRadius, 64);
+        // Recompute blur weights if radius changed (clamp to shader max).
+        // Radius is in canvas pixels, so it tracks the backing-store downscale.
+        const curBlurRadius = Math.max(
+            1,
+            Math.round(Math.min(effectiveBlurRadius, 64) * renderScale)
+        );
         if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
             blurWeights = computeGaussianKernel(curBlurRadius);
         }
@@ -321,8 +332,7 @@
             const centerPt = [w / 2, h / 2];
             const maxD = Math.min(w, h) / 2;
 
-            const MAX_VERTS = 200;
-            const polyData = new Float32Array(MAX_VERTS * 2);
+            // Reuse the pre-allocated buffer — this runs every frame
             for (let i = 0; i < 8; i++) {
                 polyData[i] = polyVertices[i];
             }
@@ -340,8 +350,9 @@
             main.setUniform('u_maskRadius', effectiveMaskRadius);
         }
 
-        // Snell's law refraction
-        main.setUniform('u_refThickness', effectiveRefThickness);
+        // Snell's law refraction — thickness is compared against `depth`, which
+        // is in canvas pixels, so scale it with the backing store.
+        main.setUniform('u_refThickness', effectiveRefThickness * renderScale);
         main.setUniform('u_refFactor', effectiveRefFactor);
 
         // Chromatic dispersion
@@ -362,7 +373,9 @@
         main.setUniform('u_glareAngle', glareAngle);
         main.setUniform('u_glareFactor', glareFactor);
         main.setUniform('u_glareConvergence', glareConvergence);
-        main.setUniform('u_glareRange', glareRange);
+        // Glare geometry is `sdf/1500 * (500/range)^2`, so keeping it invariant
+        // under a linear scale of sdf needs range * sqrt(renderScale).
+        main.setUniform('u_glareRange', glareRange * Math.sqrt(renderScale));
         main.setUniform('u_glareHardness', glareHardness);
 
         // Shine & lighting
@@ -409,9 +422,16 @@
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
         if (shapeMode === 'polygon' || shapeMode === 'rectangle') {
-            // Polygon mode: use full container dimensions (not square)
-            const pw = Math.round(cw * dpr);
-            const ph = Math.round(ch * dpr);
+            // Polygon mode: use full container dimensions (not square).
+            // Clamp the backing store to a pixel budget — uniformly on both
+            // axes so the aspect ratio (and therefore the single logical→pixel
+            // scale used for the polygon uniforms) stays valid.
+            const budget = mobilePerformance.maxGlassPixels;
+            const wanted = (cw * dpr) * (ch * dpr);
+            renderScale = wanted > budget ? Math.sqrt(budget / wanted) : 1;
+
+            const pw = Math.round(cw * dpr * renderScale);
+            const ph = Math.round(ch * dpr * renderScale);
 
             if ((pw !== lastCanvasW || ph !== lastCanvasH) && pw > 0 && ph > 0) {
                 canvas.width = pw;
