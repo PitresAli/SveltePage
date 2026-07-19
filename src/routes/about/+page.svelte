@@ -1,19 +1,41 @@
 <script>
     import { onMount } from "svelte";
+    import { cloudSettings } from "$lib/cloudSettings.svelte.js";
     import BackButton from "$lib/components/BackButton.svelte";
     import VolumetricClouds from "$lib/components/VolumetricClouds.svelte";
+    import SkyboxViewer from "$lib/components/SkyboxViewer.svelte";
     import CloudGUI from "$lib/components/CloudGUI.svelte";
 
     let mounted = $state(false);
+    let volumetricRef = $state();
+    let selectedRenderUrl = $state('');
+
+    const s = cloudSettings.values;
 
     onMount(() => {
         setTimeout(() => (mounted = true), 50);
     });
+
+    async function handleRenderPanorama(width, height) {
+        if (!volumetricRef) throw new Error('Live renderer not available');
+        return await volumetricRef.renderPanorama(width, height);
+    }
+
+    function handleSelectRender(url) {
+        selectedRenderUrl = url;
+    }
 </script>
 
 <div class="about-page relative overflow-hidden">
-    <VolumetricClouds />
-    <CloudGUI />
+    {#if s.viewerMode === 'skybox' && selectedRenderUrl}
+        <SkyboxViewer imageUrl={selectedRenderUrl} />
+    {:else}
+        <VolumetricClouds bind:this={volumetricRef} />
+    {/if}
+    <CloudGUI
+        onRenderPanorama={handleRenderPanorama}
+        onSelectRender={handleSelectRender}
+    />
 
     <main class="about-main relative z-10">
         <header class="text-center transition-opacity duration-1000" class:opacity-0={!mounted}>
