@@ -7,7 +7,6 @@
 
     let {
         imageSrc = "",
-        sourceElement = null, // new prop to accept external canvas/video
         isHovered = false,
         highlightBias = 1,
         transitionDelay = 0,
@@ -21,6 +20,7 @@
         // Glass shape control
         maskRadius = 0.5,
         maskRadiusPxOffset = 0,
+        logicalWidth = 1600, // The baseline width the polygon vertices were calculated against
         // Legacy props (still accepted for backward compat, mapped internally)
         innerRadius = 0.15,
         outerRadius = null,
@@ -57,6 +57,8 @@
         lightingIntensity = 0.42,
         // Tint (RGBA, A controls opacity)
         tintColor = [1, 1, 1, 0],
+        // Image transform: [scale, offsetX, offsetY] — 1=100%, 0=no offset
+        imageTransform = [1.0, 0.0, 0.0],
         // Performance: 'high' | 'medium' | 'low' | 'auto'
         quality = 'auto',
     } = $props();
@@ -97,6 +99,17 @@
     let lastCanvasW = 0;
     let lastCanvasH = 0;
     let isAnimating = false;
+    // Backing-store downscale applied by the pixel budget (1 = none). Several
+    // uniforms are expressed in canvas pixels, so they must be scaled by this
+    // to keep the effect looking identical at a lower render resolution.
+    let renderScale = 1;
+
+    // Pre-allocate WebGL mask buffer to prevent heavy memory GC thrashing.
+    // Must stay in sync with MAX_POLY_VERTS in mainFragmentShaderPolygon.
+    // All callers use 4 vertices; 8 leaves headroom without reserving 200
+    // uniform vectors that weak drivers may spill.
+    const MAX_VERTS = 8;
+    const polyData = new Float32Array(MAX_VERTS * 2);
 
     // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
@@ -121,7 +134,9 @@
         glareAngle, glareFactor, glareConvergence, glareRange, glareHardness,
         shineStrength, lightingIntensity, tintColor, resolvedQuality, highlightBias,
         // Polygon mode deps
-        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth
+        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth,
+        // Image transform dep
+        imageTransform
     });
 
     function initWebGL() {
@@ -137,13 +152,13 @@
 
         // Enable alpha blending
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
         // Add render passes: vBlur → hBlur → main (to screen)
         renderer.addPass('vBlur', vertexShader, blurVShader, false);
         renderer.addPass('hBlur', vertexShader, blurHShader, false);
         // Choose shader based on shape mode
-        const fragShader = shapeMode === 'polygon' ? mainFragmentShaderPolygon : mainFragmentShader;
+        const fragShader = (shapeMode === 'polygon' || shapeMode === 'rectangle') ? mainFragmentShaderPolygon : mainFragmentShader;
         renderer.addPass('main', vertexShader, fragShader, true);
 
         // Create image textures
@@ -158,22 +173,7 @@
     }
 
     function loadTexture() {
-        if (!gl || !texture) return;
-        if (!imageSrc && !sourceElement) return;
-
-        // If sourceElement is provided, we don't need to load an image
-        if (sourceElement) {
-            hasOldTexture = false;
-            textureSize = {
-                width: sourceElement.width || sourceElement.videoWidth || 1,
-                height: sourceElement.height || sourceElement.videoHeight || 1,
-            };
-            transitionValue = 0;
-            transitionTarget = 1;
-            canvasOpacity = 1;
-            wake();
-            return;
-        }
+        if (!gl || !texture || !imageSrc) return;
 
         // Swap textures for crossfade
         if (img && img.complete) {
@@ -240,33 +240,12 @@
         // Smooth image crossfade
         imageMix += (1.0 - imageMix) * 0.08;
 
-        // Skip rendering if not visible (off-screen)
-        if (!isVisible) {
-            isAnimating = false;
-            return;
-        }
-
-        // Dynamically update texture if sourceElement is provided (e.g. animated canvas)
-        if (sourceElement) {
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceElement);
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-            
-            // Generate mipmaps if needed, or stick to linear
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-            textureSize = {
-                width: sourceElement.width || sourceElement.videoWidth || 1,
-                height: sourceElement.height || sourceElement.videoHeight || 1,
-            };
-        }
-
-        // Recompute blur weights if radius changed (clamp to shader max)
-        const curBlurRadius = Math.min(effectiveBlurRadius, 64);
+        // Recompute blur weights if radius changed (clamp to shader max).
+        // Radius is in canvas pixels, so it tracks the backing-store downscale.
+        const curBlurRadius = Math.max(
+            1,
+            Math.round(Math.min(effectiveBlurRadius, 64) * renderScale)
+        );
         if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
             blurWeights = computeGaussianKernel(curBlurRadius);
         }
@@ -279,23 +258,29 @@
         const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
         const resolution = [w, h];
 
-        // ──── Pass 1: Vertical blur ────
-        const vBlur = renderer.getPass('vBlur');
-        gl.useProgram(vBlur.program);
-        vBlur.setUniform('u_source', texture, 0);
-        vBlur.setUniform('u_resolution', resolution);
-        vBlur.setUniformInt('u_blurRadius', curBlurRadius);
-        gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
-        vBlur.render();
+        let blurredTex = texture;
+        
+        if (resolvedQuality !== 'low') {
+            // ──── Pass 1: Vertical blur ────
+            const vBlur = renderer.getPass('vBlur');
+            gl.useProgram(vBlur.program);
+            vBlur.setUniform('u_source', texture, 0);
+            vBlur.setUniform('u_resolution', resolution);
+            vBlur.setUniformInt('u_blurRadius', curBlurRadius);
+            gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
+            vBlur.render();
 
-        // ──── Pass 2: Horizontal blur ────
-        const hBlur = renderer.getPass('hBlur');
-        gl.useProgram(hBlur.program);
-        hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
-        hBlur.setUniform('u_resolution', resolution);
-        hBlur.setUniformInt('u_blurRadius', curBlurRadius);
-        gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
-        hBlur.render();
+            // ──── Pass 2: Horizontal blur ────
+            const hBlur = renderer.getPass('hBlur');
+            gl.useProgram(hBlur.program);
+            hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
+            hBlur.setUniform('u_resolution', resolution);
+            hBlur.setUniformInt('u_blurRadius', curBlurRadius);
+            gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
+            hBlur.render();
+            
+            blurredTex = hBlur.getOutputTexture();
+        }
 
         // ──── Pass 3: Main compositing ────
         const main = renderer.getPass('main');
@@ -305,7 +290,7 @@
         let texUnit = 0;
         main.setUniform('u_texture', texture, texUnit++);
         main.setUniform('u_textureOld', textureOld, texUnit++);
-        main.setUniform('u_blurred', hBlur.getOutputTexture(), texUnit++);
+        main.setUniform('u_blurred', blurredTex, texUnit++);
 
         // Resolution & time
         main.setUniform('u_resolution', resolution);
@@ -324,24 +309,50 @@
 
         // Glass shape
         if (shapeMode === 'polygon') {
+            // Calculate the uniform scale factor from logical coordinates to physical canvas pixels
+            const scale = canvas.width / logicalWidth;
+            
             // Polygon mode: set polygon uniforms
-            const MAX_VERTS = 20;
-            const polyData = new Float32Array(MAX_VERTS * 2);
             const vertCount = Math.min(polygonVertices.length / 2, MAX_VERTS);
-            for (let i = 0; i < vertCount * 2; i++) {
-                polyData[i] = polygonVertices[i];
+            for (let i = 0; i < vertCount * 2; i += 2) {
+                // We use scale (which already includes dpr via canvas.width)
+                polyData[i] = polygonVertices[i] * scale;
+                polyData[i+1] = polygonVertices[i+1] * scale;
             }
             main.setUniform2fv('u_polyVertices', polyData);
             main.setUniformInt('u_polyCount', vertCount);
-            main.setUniform('u_cornerRadius', cornerRadius);
-            main.setUniform('u_cellCenter', cellCenter);
-            main.setUniform('u_maxDepth', maxDepth);
+            main.setUniform('u_cornerRadius', cornerRadius * scale);
+            main.setUniform('u_cellCenter', [cellCenter[0] * scale, cellCenter[1] * scale]);
+            main.setUniform('u_maxDepth', maxDepth * scale);
+        } else if (shapeMode === 'rectangle') {
+            // Rectangle mode: automatically construct standard rectangle vertices
+            const w = canvas.width;
+            const h = canvas.height;
+            const polyVertices = [0, 0, w, 0, w, h, 0, h];
+            const centerPt = [w / 2, h / 2];
+            const maxD = Math.min(w, h) / 2;
+
+            // Reuse the pre-allocated buffer — this runs every frame
+            for (let i = 0; i < 8; i++) {
+                polyData[i] = polyVertices[i];
+            }
+            
+            // Adjust corner radius relative to DPR scaling
+            const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
+            const scaledRadius = cornerRadius * dpr;
+
+            main.setUniform2fv('u_polyVertices', polyData);
+            main.setUniformInt('u_polyCount', 4);
+            main.setUniform('u_cornerRadius', scaledRadius);
+            main.setUniform('u_cellCenter', centerPt);
+            main.setUniform('u_maxDepth', maxD);
         } else {
             main.setUniform('u_maskRadius', effectiveMaskRadius);
         }
 
-        // Snell's law refraction
-        main.setUniform('u_refThickness', effectiveRefThickness);
+        // Snell's law refraction — thickness is compared against `depth`, which
+        // is in canvas pixels, so scale it with the backing store.
+        main.setUniform('u_refThickness', effectiveRefThickness * renderScale);
         main.setUniform('u_refFactor', effectiveRefFactor);
 
         // Chromatic dispersion
@@ -362,7 +373,9 @@
         main.setUniform('u_glareAngle', glareAngle);
         main.setUniform('u_glareFactor', glareFactor);
         main.setUniform('u_glareConvergence', glareConvergence);
-        main.setUniform('u_glareRange', glareRange);
+        // Glare geometry is `sdf/1500 * (500/range)^2`, so keeping it invariant
+        // under a linear scale of sdf needs range * sqrt(renderScale).
+        main.setUniform('u_glareRange', glareRange * Math.sqrt(renderScale));
         main.setUniform('u_glareHardness', glareHardness);
 
         // Shine & lighting
@@ -371,6 +384,10 @@
 
         // Tint
         main.setUniform('u_tint', tintColor);
+
+        // Image transform
+        main.setUniform('u_imageTransform', imageTransform);
+        main.setUniform('u_imageTransformOld', imageTransform); // same for old during crossfade
 
         // Quality
         main.setUniform('u_quality', qualityValue);
@@ -387,8 +404,8 @@
         const deltaTransition = Math.abs(transitionValue - transitionTarget);
         const deltaImageMix = Math.abs(imageMix - 1.0);
 
-        // If physics have settled and there's no dynamic source element, stop rendering to save CPU
-        if (!sourceElement && deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
+        // If physics have settled, stop rendering to save CPU
+        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
             hoverValue = targetHover;
             transitionValue = transitionTarget;
             imageMix = 1.0;
@@ -400,19 +417,27 @@
 
     function handleResize() {
         if (!container || !canvas) return;
-        const rect = container.getBoundingClientRect();
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
-        if (shapeMode === 'polygon') {
-            // Polygon mode: use full container dimensions (not square)
-            const pw = Math.round(rect.width * dpr);
-            const ph = Math.round(rect.height * dpr);
+        if (shapeMode === 'polygon' || shapeMode === 'rectangle') {
+            // Polygon mode: use full container dimensions (not square).
+            // Clamp the backing store to a pixel budget — uniformly on both
+            // axes so the aspect ratio (and therefore the single logical→pixel
+            // scale used for the polygon uniforms) stays valid.
+            const budget = mobilePerformance.maxGlassPixels;
+            const wanted = (cw * dpr) * (ch * dpr);
+            renderScale = wanted > budget ? Math.sqrt(budget / wanted) : 1;
+
+            const pw = Math.round(cw * dpr * renderScale);
+            const ph = Math.round(ch * dpr * renderScale);
 
             if ((pw !== lastCanvasW || ph !== lastCanvasH) && pw > 0 && ph > 0) {
                 canvas.width = pw;
                 canvas.height = ph;
-                canvas.style.width = rect.width + "px";
-                canvas.style.height = rect.height + "px";
+                canvas.style.width = cw + "px";
+                canvas.style.height = ch + "px";
                 lastCanvasW = pw;
                 lastCanvasH = ph;
 
@@ -423,7 +448,7 @@
             }
         } else {
             // Circle mode: force square canvas
-            const size = Math.min(rect.width, rect.height);
+            const size = Math.min(cw, ch);
             const pixelSize = Math.round(size * dpr);
 
             if (pixelSize !== lastCanvasSize && pixelSize > 0) {
@@ -446,20 +471,11 @@
             resizeObserver = new ResizeObserver(handleResize);
             resizeObserver.observe(container);
 
-            intersectionObserver = new IntersectionObserver(
-                (entries) => {
-                    const entry = entries[0];
-                    if (entry.isIntersecting) {
-                        isVisible = true;
-                        wake();
-                    } else {
-                        isVisible = false;
-                        isAnimating = false;
-                        if (animationId) cancelAnimationFrame(animationId);
-                    }
-                },
-                { threshold: 0 },
-            );
+            intersectionObserver = new IntersectionObserver((entries) => {
+                const entry = entries[0];
+                isVisible = entry.isIntersecting;
+                if (isVisible) wake();
+            }, { rootMargin: '200px' });
             intersectionObserver.observe(container);
 
             handleResize();
@@ -507,20 +523,13 @@
         const _ = renderingDeps;
         wake();
     });
-
-    // Wake up and reload if sourceElement changes
-    $effect(() => {
-        if (sourceElement && isInitialized) {
-            loadTexture();
-        }
-    });
 </script>
 
-<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon'} bind:this={container}>
+<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon' || shapeMode === 'rectangle'} bind:this={container}>
     <canvas
         bind:this={canvas}
         class="liquid-glass-canvas"
-        class:polygon-canvas={shapeMode === 'polygon'}
+        class:polygon-canvas={shapeMode === 'polygon' || shapeMode === 'rectangle'}
         onmousemove={handleMouseMove}
         style="opacity: {canvasOpacity};"
     ></canvas>

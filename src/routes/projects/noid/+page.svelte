@@ -1,11 +1,10 @@
 <script>
-    import { onMount, onDestroy } from "svelte";
+    import { onMount, onDestroy, tick } from "svelte";
     import { browser } from "$app/environment";
     import { fade, fly, scale } from "svelte/transition";
     import { cubicOut, quintOut } from "svelte/easing";
     import BackButton from "$lib/components/BackButton.svelte";
-    import RadialProcessWheel from "$lib/components/RadialProcessWheel.svelte";
-    import Lenis from "lenis";
+    import CylinderNavigator from "$lib/components/CylinderNavigator.svelte";
 
     // ============ STATE ============
     let mounted = $state(false);
@@ -26,9 +25,33 @@
     let videoEnded = $state(false);
     let videoLoaded = $state(false);
 
-    // Lightbox states
+    // Hero lightbox state
     let lightboxImage = $state(null);
     let lightboxLoading = $state(false);
+
+    // Cell lightbox — multi-image carousel state
+    let lightboxOpen = $state(false);
+    let activeCellStep = $state(null);
+    let activeCellIdx = $state(-1);
+    let activeCarouselIdx = $state(0);
+    let expandedCellIdxState = $state(-1);
+
+    // Derived: flat list of images across all groups in active cell
+    let flatImages = $derived(
+        activeCellStep
+            ? activeCellStep.imageGroups.flatMap((g, gIdx) =>
+                  g.images.map((src) => ({ src, gIdx }))
+              )
+            : []
+    );
+    let activeGroupIdx = $derived(
+        flatImages.length > 0 && activeCarouselIdx < flatImages.length
+            ? flatImages[activeCarouselIdx].gIdx
+            : 0
+    );
+    let activeGroup = $derived(
+        activeCellStep?.imageGroups?.[activeGroupIdx] ?? null
+    );
 
     // Mouse activity
     let mouseTimeout = $state(null);
@@ -38,7 +61,6 @@
     let scrollY = $state(0);
     let scrollContainer = $state(null);
     let showBackToTop = $state(false);
-    let lenisInstance = null;
     let isSnapping = $state(false);
     let snapTimeout = $state(null);
     let snapSafetyTimeout = $state(null); // Safety timeout to prevent stuck state
@@ -212,12 +234,8 @@
         lightboxImage = heroImages[currentHeroIndex];
         const img = new Image();
         img.src = heroImages[currentHeroIndex];
-        img.onload = () => {
-            lightboxLoading = false;
-        };
-        img.onerror = () => {
-            lightboxLoading = false;
-        };
+        img.onload = () => { lightboxLoading = false; };
+        img.onerror = () => { lightboxLoading = false; };
     }
 
     function closeLightbox() {
@@ -225,11 +243,99 @@
         lightboxLoading = false;
     }
 
+    function openCellLightbox(step, idx) {
+        activeCellStep = step;
+        activeCellIdx = idx;
+        activeCarouselIdx = 0;
+        expandedCellIdxState = idx;
+        lightboxOpen = true;
+    }
+
+    function closeCellLightbox() {
+        lightboxOpen = false;
+        expandedCellIdxState = -1;
+        setTimeout(() => {
+            activeCellStep = null;
+            activeCellIdx = -1;
+            activeCarouselIdx = 0;
+        }, 350);
+    }
+
+    function nextCarouselImage() {
+        if (activeCarouselIdx < flatImages.length - 1) activeCarouselIdx++;
+    }
+
+    function prevCarouselImage() {
+        if (activeCarouselIdx > 0) activeCarouselIdx--;
+    }
+
+    // Computes 3D coverflow transform per image based on its offset from active
+    function getCarouselTransform(offset) {
+        const abs = Math.abs(offset);
+        const sign = offset > 0 ? 1 : offset < 0 ? -1 : 0;
+        
+        // Clean Flat Stack Style
+        if (abs === 0) {
+            return `translate(-50%, -50%)`;
+        } else {
+            // Slide horizontally, perfectly aligned to Y-axis center
+            const shiftX = 85 + (abs - 1) * 30;
+            return `translate(calc(-50% + ${sign * shiftX}%), -50%)`;
+        }
+    }
+
+    let carouselScrollTimeout = null;
+    function handleCarouselWheel(e) {
+        if (!carouselScrollTimeout) {
+            if (e.deltaY > 20 || e.deltaX > 20) {
+                nextCarouselImage();
+                carouselScrollTimeout = setTimeout(() => carouselScrollTimeout = null, 400);
+            } else if (e.deltaY < -20 || e.deltaX < -20) {
+                prevCarouselImage();
+                carouselScrollTimeout = setTimeout(() => carouselScrollTimeout = null, 400);
+            }
+        }
+    }
+
+    let touchStartX = 0;
+    function handleTouchStart(e) { touchStartX = e.touches[0].clientX; }
+    function handleTouchEnd(e) {
+        const touchEndX = e.changedTouches[0].clientX;
+        const diff = touchStartX - touchEndX;
+        if (diff > 50) nextCarouselImage();
+        else if (diff < -50) prevCarouselImage();
+    }
+
+    function openFullImage(src) {
+        lightboxLoading = true;
+        lightboxImage = src;
+        const img = new Image();
+        img.src = src;
+        img.onload = () => { lightboxLoading = false; };
+        img.onerror = () => { lightboxLoading = false; };
+    }
+
+    function getCarouselOpacity(offset) {
+        const abs = Math.abs(offset);
+        if (abs === 0) return 1;
+        if (abs === 1) return 0.68;
+        if (abs === 2) return 0.38;
+        return 0.15;
+    }
+
+    function getCarouselZIndex(offset) {
+        return 20 - Math.abs(offset) * 5;
+    }
+
     function handleLightboxKeydown(e) {
-        if (!lightboxImage) return;
-        if (e.key === "Escape") {
+        if (lightboxImage && e.key === "Escape") {
             closeLightbox();
             e.preventDefault();
+        }
+        if (lightboxOpen) {
+            if (e.key === "Escape") { closeCellLightbox(); e.preventDefault(); }
+            else if (e.key === "ArrowRight") { nextCarouselImage(); e.preventDefault(); }
+            else if (e.key === "ArrowLeft") { prevCarouselImage(); e.preventDefault(); }
         }
     }
 
@@ -289,7 +395,6 @@
         }, 150);
     }
 
-    // FIX: Use Lenis for smooth scroll to top instead of native
     function scrollToTop() {
         if (!scrollContainer) return;
 
@@ -297,18 +402,7 @@
         imageBgColor = "#ffffff";
         hasReachedBottom = true; // Trigger hero cycle on reaching top
 
-        if (lenisInstance) {
-            lenisInstance.scrollTo(0, {
-                duration: 1.2,
-                easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-                onComplete: () => {
-                    // Ensure background is white when animation completes
-                    imageBgColor = "#ffffff";
-                },
-            });
-        } else {
-            scrollContainer.scrollTo({ top: 0, behavior: "smooth" });
-        }
+        scrollContainer.scrollTo({ top: 0, behavior: "auto" });
     }
 
     function scaleX(node, { duration = 300, easing = cubicOut } = {}) {
@@ -320,11 +414,23 @@
         };
     }
 
-    // Handle process step change from RadialProcessWheel
+    // Handle process step change from CylinderNavigator
     function handleProcessStepChange(stepIndex, step) {
         currentProcessStep = step;
-        if (step && step.bgColor) {
-            imageBgColor = step.bgColor;
+        // Background color change feature removed as requested
+    }
+
+    // Handle cylinder click → open multi-image carousel lightbox
+    function handleCylinderClick(stepIndex, step) {
+        if (step && step.imageGroups && step.imageGroups.length > 0) {
+            if (typeof document !== "undefined" && document.startViewTransition) {
+                document.startViewTransition(async () => {
+                    openCellLightbox(step, stepIndex);
+                    await tick();
+                });
+            } else {
+                openCellLightbox(step, stepIndex);
+            }
         }
     }
 
@@ -370,35 +476,12 @@
         window.addEventListener("mousemove", handleGlobalMouse);
         window.addEventListener("keydown", handleLightboxKeydown);
 
-        // Initialize Lenis Smooth Scroll
-        lenisInstance = new Lenis({
-            wrapper: scrollContainer,
-            duration: 0.8,
-            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-            orientation: "vertical",
-            gestureOrientation: "vertical",
-            smoothWheel: true,
-            wheelMultiplier: 1.1,
-            touchMultiplier: 2,
-        });
-
-        function raf(time) {
-            if (!lenisInstance) return;
-            lenisInstance.raf(time);
-            requestAnimationFrame(raf);
-        }
-        requestAnimationFrame(raf);
-
         return () => {
             window.removeEventListener("mousemove", handleGlobalMouse);
             window.removeEventListener("keydown", handleLightboxKeydown);
             if (controlsTimeout) clearTimeout(controlsTimeout);
             if (snapTimeout) clearTimeout(snapTimeout);
             if (snapSafetyTimeout) clearTimeout(snapSafetyTimeout);
-            if (lenisInstance) {
-                lenisInstance.destroy();
-                lenisInstance = null;
-            }
             if (wheelObserver && processWheelRef) {
                 wheelObserver.unobserve(processWheelRef);
             }
@@ -409,11 +492,11 @@
 <svelte:window bind:innerWidth />
 
 <svelte:head>
-    <title>noid - robot project</title>
-    <meta
-        name="description"
-        content="NOID - A fully articulated humanoid robot design project"
-    />
+    <title>{projectData.title} | Pitres</title>
+    <!-- Preload the main hero image to crush the LCP score -->
+    {#if heroImages && heroImages.length > 0}
+        <link rel="preload" as="image" href={heroImages[0]} fetchpriority="high" />
+    {/if}
 </svelte:head>
 
 <!-- Main Page Container -->
@@ -561,46 +644,17 @@
                 </div>
             {/if}
 
-            <img
-                src={projectData.logoSrc}
-                alt="NOID Logo"
-                class="project-logo"
-            />
-
-            <div
-                class="header-step-info"
-                class:visible={currentProcessStep && isProcessWheelVisible}
-            >
-                <span class="header-step-divider">|</span>
-                <div class="header-step-text">
-                    {#if currentProcessStep}
-                        <div class="header-step-title-group">
-                            {#key currentProcessStep.id}
-                                <div
-                                    class="header-step-title"
-                                    transition:fade={{ duration: 250 }}
-                                >
-                                    <span class="step-num"
-                                        >0{currentProcessStep.id} /&nbsp;</span
-                                    >
-                                    <span>{currentProcessStep.title}</span>
-                                </div>
-                            {/key}
-                        </div>
-                        <div class="header-step-desc-group">
-                            {#key currentProcessStep.id}
-                                <span
-                                    class="header-step-desc"
-                                    transition:fade={{ duration: 250 }}
-                                    >{currentProcessStep.description}</span
-                                >
-                            {/key}
-                        </div>
-                    {/if}
-                </div>
+            <div class="header-logo-desc-group">
+                <img
+                    src={projectData.logoSrc}
+                    alt="NOID Logo"
+                    class="project-logo"
+                />
             </div>
+
+
         </div>
-    </header>der>
+    </header>
 
     <!-- Main Content -->
     <main class="main-content">
@@ -620,9 +674,12 @@
                         src={heroSrc}
                         alt="NOID Hero"
                         class="hero-image"
+                        class:absolute={index > 0}
                         class:active={index === currentHeroIndex}
                         class:transitioning={heroTransitioning &&
                             index === currentHeroIndex}
+                        loading={index === 0 ? "eager" : "lazy"}
+                        fetchpriority={index === 0 ? "high" : "auto"}
                     />
                 {/each}
             </div>
@@ -649,11 +706,13 @@
             </div>
         </section>
 
-        <!-- Radial Process Wheel - Main Discovery Element -->
+        <!-- Cylinder Navigator - Main Discovery Element -->
         <section class="process-wheel-section" bind:this={processWheelRef}>
-            <RadialProcessWheel
+            <CylinderNavigator
                 onStepChange={handleProcessStepChange}
-                bgColor={imageBgColor || "#ffffff"}
+                onCylinderClick={handleCylinderClick}
+                isCellEntered={lightboxOpen}
+                expandedCellIdx={expandedCellIdxState}
             />
         </section>
 
@@ -701,17 +760,114 @@
                     class:loaded={!lightboxLoading}
                 />
             </div>
-            <button
-                class="lightbox-close"
-                onclick={closeLightbox}
-                aria-label="Close"
-            >
+            <button class="lightbox-close" onclick={closeLightbox} aria-label="Close">
                 <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path
-                        d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
-                    />
+                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
                 </svg>
             </button>
+        </div>
+    {/if}
+
+    <!-- Cell Lightbox — Multi-image 3D carousel with image groups -->
+    {#if lightboxOpen && activeCellStep}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+            class="cell-lightbox-overlay"
+            in:fade={{ duration: 280 }}
+            out:fade={{ duration: 220 }}
+        >
+            <!-- 3D Coverflow carousel side -->
+            <div class="lb-carousel-area"
+                onwheel={handleCarouselWheel}
+                ontouchstart={handleTouchStart}
+                ontouchend={handleTouchEnd}
+            >
+                <div class="lb-carousel-stage">
+                    {#each flatImages as img, i}
+                        {@const offset = i - activeCarouselIdx}
+                        {#if Math.abs(offset) <= 2}
+                            <!-- svelte-ignore a11y_no_static_element_interactions -->
+                            <div
+                                class="lb-carousel-item"
+                                class:lb-item-active={offset === 0}
+                                style:transform={getCarouselTransform(offset)}
+                                style:opacity={getCarouselOpacity(offset)}
+                                style:z-index={getCarouselZIndex(offset)}
+                                style:filter={offset === 0 ? 'blur(0px)' : 'blur(4px)'}
+                                onclick={() => { 
+                                    if (offset !== 0) activeCarouselIdx = i; 
+                                    else openFullImage(img.src);
+                                }}
+                                onkeydown={(e) => e.key === 'Enter' && offset !== 0 && (activeCarouselIdx = i)}
+                                role="button"
+                                tabindex={offset === 0 ? -1 : 0}
+                            >
+                                <div class="lb-image-frame">
+                                    <img
+                                        src={img.src}
+                                        alt="Process detail"
+                                        class="lb-image"
+                                        loading="lazy"
+                                    />
+                                    <div 
+                                        class="lb-image-fade" 
+                                        style="background: linear-gradient(to right, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset < 0 ? 1 : 0};"
+                                    ></div>
+                                    <div 
+                                        class="lb-image-fade" 
+                                        style="background: linear-gradient(to left, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset > 0 ? 1 : 0};"
+                                    ></div>
+                                </div>
+                            </div>
+                        {/if}
+                    {/each}
+                </div>
+
+            </div>
+
+            <!-- Right gradient text panel (1/3 window width) -->
+            <div class="lb-text-panel">
+                <div class="lb-panel-content">
+                    <!-- Back button (pictures-lightbox style) -->
+                    <div class="lb-back-wrap">
+                        <BackButton onclick={closeCellLightbox} rippleOpacityFactor={0.35} />
+                    </div>
+
+                    <!-- Cell title with view-transition from navigator -->
+                    <h2 class="lb-cell-title" style="view-transition-name: noid-cell-title;">
+                        {activeCellStep.title}
+                    </h2>
+
+                    <!-- Group content fades when image group changes -->
+                    {#key activeGroupIdx}
+                        <div
+                            class="lb-group-content"
+                            in:fade={{ duration: 380, delay: 100 }}
+                            out:fade={{ duration: 200 }}
+                        >
+                            {#if activeGroup}
+                                <h3 class="lb-group-title">{activeGroup.title}</h3>
+                                <p class="lb-group-desc">{activeGroup.description}</p>
+                            {/if}
+                        </div>
+                    {/key}
+                    
+                    <!-- Navigation row: dots only -->
+                    <div class="lb-nav-row">
+                        <div class="lb-dots">
+                            {#each flatImages as _, i}
+                                <button
+                                    class="lb-dot"
+                                    class:lb-dot-active={i === activeCarouselIdx}
+                                    onclick={() => (activeCarouselIdx = i)}
+                                    aria-label="Image {i + 1}"
+                                ></button>
+                            {/each}
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     {/if}
 </div>
@@ -736,7 +892,7 @@
     }
 
     :global(html) {
-        scroll-behavior: smooth;
+        scroll-behavior: auto;
     }
 
     /* ============ FULLSCREEN VIDEO ============ */
@@ -749,6 +905,8 @@
         align-items: center;
         justify-content: center;
     }
+
+
 
     .fullscreen-video {
         width: 100%;
@@ -929,6 +1087,12 @@
             invert(1);
     }
 
+    .header-logo-desc-group {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     .header-step-info {
         display: flex;
         align-items: center;
@@ -938,16 +1102,16 @@
         overflow: hidden;
         margin-left: 0;
         transition:
-            max-width 0.3s linear,
-            margin-left 0.3s linear,
-            opacity 0.3s linear;
+            max-width 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+            margin-left 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+            opacity 0.3s ease;
         pointer-events: none;
     }
 
     .header-step-info.visible {
         max-width: 600px;
         opacity: 1;
-        margin-left: 0px; /* Using parent gap instead */
+        margin-left: 16px;
         pointer-events: auto;
     }
 
@@ -1176,14 +1340,19 @@
     }
 
     .hero-image {
-        position: absolute;
-        width: 2000px;
-        max-width: none;
-        height: auto;
+        width: 100%;
+        max-width: 100%;
         display: block;
         opacity: 0;
         transition: opacity 0.15s ease-out;
-        pointer-events: none;
+    }
+
+    .hero-image.absolute {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        object-fit: cover;
     }
 
     .hero-image.active {
@@ -1268,7 +1437,7 @@
     .insight-section {
         max-width: 900px;
         width: 100%;
-        margin: 0 auto clamp(50px, 10vw, 100px);
+        margin: 0 auto clamp(250px, 20vw, 300px);
         padding: 0 clamp(16px, 4vw, 32px);
         box-sizing: border-box;
     }
@@ -1315,11 +1484,13 @@
     /* ============ PROCESS WHEEL SECTION ============ */
     .process-wheel-section {
         width: 100%;
-        min-height: 100svh;
-        display: flex;
-        align-items: stretch;
-        justify-content: center;
-        /* No padding — the inner container handles all sizing */
+        display: block;
+        /* No vertical padding — the inner container manages its own height */
+    }
+    @media (max-width: 600px) {
+        .process-wheel-section {
+            padding: 0;
+        }
     }
 
     /* ============ FOOTER ============ */
@@ -1388,13 +1559,12 @@
         height: 18px;
     }
 
-    /* ============ LIGHTBOX ============ */
+    /* ============ HERO LIGHTBOX ============ */
     .lightbox-overlay {
         position: fixed;
         inset: 0;
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(20px);
-        z-index: 4000;
+        background: #000;
+        z-index: 5000;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1403,26 +1573,22 @@
 
     .lightbox-content {
         position: relative;
-        max-width: 95vw;
-        max-height: 85vh;
+        width: 100vw;
+        height: 100vh;
         cursor: default;
     }
 
     .lightbox-image {
-        max-width: 95vw;
-        max-height: 85vh;
-        width: auto;
-        height: auto;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
         display: block;
-        border-radius: 44px;
         opacity: 0;
         transition: opacity 0.3s;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        cursor: zoom-out;
     }
 
-    .lightbox-image.loaded {
-        opacity: 1;
-    }
+    .lightbox-image.loaded { opacity: 1; }
 
     .lightbox-loading {
         position: absolute;
@@ -1431,32 +1597,250 @@
         transform: translate(-50%, -50%);
         color: #111;
         font-size: 14px;
+        font-family: "Inter", system-ui, sans-serif;
     }
 
     .lightbox-close {
         position: fixed;
         top: 24px;
         right: 24px;
-        width: 48px;
-        height: 48px;
-        background: rgba(0, 0, 0, 0.05);
-        border: 1px solid rgba(0, 0, 0, 0.1);
+        width: 44px;
+        height: 44px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
         border-radius: 50%;
-        color: #111;
+        color: #fff;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
         transition: background 0.2s;
     }
+    .lightbox-close:hover { background: rgba(255, 255, 255, 0.2); }
+    .lightbox-close svg { width: 20px; height: 20px; }
 
-    .lightbox-close:hover {
-        background: rgba(0, 0, 0, 0.1);
+    /* ============ CELL LIGHTBOX ============ */
+    .cell-lightbox-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 4500;
+        /* Fully opaque base to prevent background gradients from bleeding through */
+        background: #fcfaf8;
+        display: flex;
+        justify-content: flex-end; /* Keep text panel on the right */
+        align-items: stretch;
+        overflow: hidden;
     }
 
-    .lightbox-close svg {
-        width: 24px;
-        height: 24px;
+    /* ─ Carousel side ───────────────────────────────────────────── */
+    .lb-carousel-area {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 0;
+    }
+
+    .lb-carousel-stage {
+        position: relative;
+        width: 100%;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* Each carousel item sits absolutely, enabling 3D coverflow stacking */
+    .lb-carousel-item {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transition:
+            transform 0.85s cubic-bezier(0.16, 1, 0.3, 1),
+            opacity   0.85s cubic-bezier(0.16, 1, 0.3, 1),
+            filter    1.2s  cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+        cursor: pointer;
+        /* Enable GPU-accelerated 3D transforms */
+        will-change: transform, filter;
+        transform-style: preserve-3d;
+        width: 100%;
+        height: 100%;
+    }
+    .lb-carousel-item.lb-item-active { cursor: default; }
+
+    /* Conical / chamfered corners — normal radius now */
+    .lb-image-frame {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
+        overflow: hidden;
+        line-height: 0;
+        /* Subtle shadow only on the active image — applied via parent opacity */
+        filter: drop-shadow(0 18px 48px rgba(0, 0, 0, 0.12));
+    }
+
+    .lb-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .lb-image-fade {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 2;
+        transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
+    }
+
+
+
+    /* ─ Navigation row ─────────────────────────────────────────── */
+    .lb-nav-row {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding-top: 24px;
+        flex-shrink: 0;
+    }
+
+    .lb-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        position: relative;
+    }
+    .lb-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 20px;
+        background: rgba(0, 0, 0, 0.12);
+        border: none;
+        cursor: pointer;
+        padding: 0;
+        z-index: 1;
+        transition: 
+            background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+            width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .lb-dot:hover {
+        background: rgba(0, 0, 0, 0.25);
+    }
+    .lb-dot.lb-dot-active {
+        width: 28px;
+        background: #000;
+        z-index: 2;
+    }
+
+    /* ─ Right text panel ───────────────────────────────────────── */
+    .lb-text-panel {
+        width: 33vw;
+        flex-shrink: 0;
+        background: #fcfaf8;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        z-index: 100;
+    }
+
+    /* Gradient that bleeds over the image to the left for a seamless edge */
+    .lb-text-panel::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 100%;
+        width: 15vw;
+        background: linear-gradient(
+            to right, 
+            rgba(252, 250, 248, 0) 0%, 
+            rgba(252, 250, 248, 0.015) 15%, 
+            rgba(252, 250, 248, 0.06) 30%, 
+            rgba(252, 250, 248, 0.18) 45%, 
+            rgba(252, 250, 248, 0.35) 60%, 
+            rgba(252, 250, 248, 0.6) 75%, 
+            rgba(252, 250, 248, 0.85) 90%, 
+            #fcfaf8 100%
+        );
+        pointer-events: none;
+        z-index: 2;
+    }
+
+    .lb-panel-content {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        padding: 52px 0;
+        height: 100%;
+        width: 75%;
+        max-width: 400px;
+        margin: 0 auto;
+        box-sizing: border-box;
+    }
+
+    /* Make BackButton dark on the light panel background */
+    .lb-back-wrap {
+        filter: brightness(0) contrast(5.5);
+        display: inline-block;
+        transition: opacity 0.2s;
+    }
+    .lb-back-wrap:hover { opacity: 0.7; }
+
+    /* Cell title — view-transitioned from navigator on open */
+    .lb-cell-title {
+        font-family: "Italiana", serif;
+        font-size: clamp(2rem, 3vw, 3.4rem);
+        font-weight: 400;
+        color: #111;
+        margin: 0;
+        line-height: 1.0;
+        text-transform: lowercase;
+        letter-spacing: -0.01em;
+    }
+
+    .lb-group-content {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    /* Image group sub-title */
+    .lb-group-title {
+        font-family: "Italiana", serif;
+        font-size: 1.15rem;
+        font-weight: 400;
+        color: #666;
+        margin: 0;
+        text-transform: lowercase;
+        letter-spacing: 0.04em;
+        border-left: 2px solid rgba(0, 0, 0, 0.1);
+        padding-left: 10px;
+    }
+
+    /* Image group description */
+    .lb-group-desc {
+        font-family: "Inter", system-ui, sans-serif;
+        font-size: 0.83rem;
+        line-height: 1.84;
+        color: #888;
+        margin: 0;
+        max-width: 300px;
+    }
+
+
+
+    /* View transition: title morphs from navigator triangle to lightbox panel */
+    :global(::view-transition-group(noid-cell-title)) {
+        animation-duration: 0.55s;
+        animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     /* ============ RESPONSIVE ============ */

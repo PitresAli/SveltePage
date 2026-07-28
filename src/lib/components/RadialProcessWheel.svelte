@@ -96,7 +96,8 @@
         },
     ];
 
-    let activeStep = $state(-1); // -1 = none selected
+    // -1 = nothing selected on initial load
+    let activeStep = $state(-1);
     let controlRotation = $state(-90);
     let isDragging = $state(false);
     let isSnapping = $state(false);
@@ -114,11 +115,9 @@
     let hoveredSlice = $state(-1);
 
     // Per-petal polygon data for WebGL glass (canvas pixel coords)
-    let petalPolygons  = $state(/** @type {number[][]}} */(Array(8).fill(null).map(() => [])));
-    let petalCenters   = $state(/** @type {number[][]} */(Array(8).fill(null).map(() => [0, 0])));
+    let petalPolygons = $state(/** @type {number[][]}} */(Array(8).fill(null).map(() => [])));
+    let petalCenters  = $state(/** @type {number[][]} */(Array(8).fill(null).map(() => [0, 0])));
     let petalMaxDepths = $state(/** @type {number[]} */(Array(8).fill(80)));
-    // Petal axis-aligned bounding box [minX, minY, maxX, maxY] in canvas pixels
-    let petalBounds    = $state(/** @type {number[][]} */(Array(8).fill(null).map(() => [0,0,1,1])));
 
     // Ballooning Animation State
     let isBallooned = $state(false);
@@ -136,22 +135,29 @@
     const INNER_GAP = 80;
     const ICON_DIST = 420;
 
-    // Guard: activeStep=-1 means nothing selected
+    // Gracefully fallback to step 0 for display when nothing is selected
     let currentStep = $derived(activeStep >= 0 ? processSteps[activeStep] : processSteps[0]);
 
-    // Scale: fill 94% of viewport in each axis so there's breathing room
-    let sXBase = $derived(Math.min((innerWidth  * 0.94) / 800, 2.2));
-    let sYBase = $derived(Math.min((innerHeight * 0.94) / 800, 2.0));
+    // Uniform scale — preserves petal shape and fills the screen as much as possible
+    let isMobile = $derived(innerWidth < 600);
+    let isPortrait = $derived(innerHeight > innerWidth);
+    let availW = $derived(innerWidth);
+    let availH = $derived(innerHeight - headerHeight);
+    // On portrait mobile, allow the flower to be taller (fill vertical space),
+    // constrained only by whichever axis would overflow first.
+    let scaleByW = $derived((availW * (isMobile ? 0.96 : 0.88)) / 800);
+    let scaleByH = $derived((availH * (isMobile ? 0.92 : 0.88)) / 800);
+    let sBase = $derived(
+        isMobile && isPortrait
+            // Portrait mobile: fill height, but never clip the width
+            ? Math.min(scaleByH, scaleByW * 1.08, 1.05)
+            // Desktop / landscape: use the tighter constraint
+            : Math.min(scaleByW, scaleByH, 2.0)
+    );
 
-    // On mobile, scale uniformly (min of both axes) to avoid horizontal overflow
-    let isMobile = $derived(innerWidth < 700);
-    let sUniform = $derived(Math.min(sXBase, sYBase));
-    let sXEffective = $derived(isMobile ? sUniform : sXBase);
-    let sYEffective = $derived(isMobile ? sUniform : sYBase);
-
-    // Scale animation during ballooning
-    let sX = $derived(sXEffective * (0.35 + 0.65 * $balloonSpring));
-    let sY = $derived(sYEffective * (0.35 + 0.65 * $balloonSpring));
+    // Both axes use the same scale so petals stay circular/organic
+    let sX = $derived(sBase * (0.35 + 0.65 * $balloonSpring));
+    let sY = $derived(sBase * (0.35 + 0.65 * $balloonSpring));
 
     function vAngle(stepIdx) {
         const a = ((stepIdx * 45 - 90) * Math.PI) / 180;
@@ -167,73 +173,65 @@
         const cCX = containerRect.left + containerRect.width  / 2;
         const cCY = containerRect.top  + containerRect.height / 2;
 
-        const N = 28; // must be ≤ MAX_POLY_VERTS (32) in shader
-        // Inset each vertex toward centroid by this many pixels to create gap between petals
-        const INSET_PX = 7;
-
-        const newPolygons  = [];
-        const newCenters   = [];
+        const N = 28; // sample points per petal — must be ≤ MAX_POLY_VERTS (32) in shader
+        const newPolygons = [];
+        const newCenters  = [];
         const newMaxDepths = [];
-        const newBounds    = [];
+
+        // Gap between petals: shrink each polygon toward its centroid by this many px
+        // This creates a clean visual separation even though SVG hit paths are unchanged
+        const GAP_PX = 14;
 
         for (let i = 0; i < 8; i++) {
             const pathD = petalPath(i);
 
+            // Create a temporary SVG path for measurement
             const tmpPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
             tmpPath.setAttribute("d", pathD);
             svgRef.appendChild(tmpPath);
             const totalLen = tmpPath.getTotalLength();
 
-            // First pass: compute raw canvas coords + centroid
-            const raw = [];
+            const rawPts = [];
             let sumX = 0, sumY = 0;
+
             for (let k = 0; k < N; k++) {
                 const pt = tmpPath.getPointAtLength((k / N) * totalLen);
-                const cx = cCX + (pt.x - 400) * sX - containerRect.left;
-                const cy = cCY + (pt.y - 400) * sY - containerRect.top;
-                raw.push(cx, cy);
-                sumX += cx;
-                sumY += cy;
+                // Transform from SVG viewBox to screen, then to canvas-local
+                const sx = cCX + (pt.x - 400) * sX;
+                const sy = cCY + (pt.y - 400) * sY;
+                const lx = sx - containerRect.left;
+                const ly = sy - containerRect.top;
+                rawPts.push(lx, ly);
+                sumX += lx;
+                sumY += ly;
             }
             svgRef.removeChild(tmpPath);
 
-            const centX = sumX / N;
-            const centY = sumY / N;
+            const cxLocal = sumX / N;
+            const cyLocal = sumY / N;
 
-            // Second pass: inset each vertex toward centroid
+            // Shrink each vertex toward centroid to create a clean gap
             const pts = [];
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
             for (let k = 0; k < N; k++) {
-                const rx = raw[k * 2];
-                const ry = raw[k * 2 + 1];
-                const dx = rx - centX;
-                const dy = ry - centY;
-                const len = Math.hypot(dx, dy);
-                const ix = len > 0 ? rx - (dx / len) * INSET_PX : rx;
-                const iy = len > 0 ? ry - (dy / len) * INSET_PX : ry;
-                pts.push(ix, iy);
-                if (ix < minX) minX = ix;
-                if (iy < minY) minY = iy;
-                if (ix > maxX) maxX = ix;
-                if (iy > maxY) maxY = iy;
+                const dx = rawPts[k * 2]     - cxLocal;
+                const dy = rawPts[k * 2 + 1] - cyLocal;
+                const len = Math.sqrt(dx * dx + dy * dy);
+                const shrink = len > GAP_PX + 0.5 ? (len - GAP_PX) / len : 0;
+                pts.push(cxLocal + dx * shrink, cyLocal + dy * shrink);
             }
 
             newPolygons.push(pts);
-            newCenters.push([centX, centY]);
+            newCenters.push([cxLocal, cyLocal]);
 
-            const petalLen   = (PETAL_R - INNER_GAP) * Math.max(sX, sY);
+            // maxDepth: half of the petal's inscribed width after shrinking
+            const petalLen = (PETAL_R - INNER_GAP) * sX;
             const petalWidth = petalLen * 0.36;
-            newMaxDepths.push(Math.max(20, petalWidth * 0.5));
-
-            // Bounding box with a small margin so image slightly overflows the shape
-            const margin = 8;
-            newBounds.push([minX - margin, minY - margin, maxX + margin, maxY + margin]);
+            newMaxDepths.push(Math.max(20, petalWidth * 0.5 - GAP_PX));
         }
 
         petalPolygons  = newPolygons;
         petalCenters   = newCenters;
         petalMaxDepths = newMaxDepths;
-        petalBounds    = newBounds;
     }
 
     // Recompute whenever scale or container changes
@@ -277,7 +275,10 @@
     });
 
     $effect(() => {
-        onStepChange(activeStep, processSteps[activeStep]);
+        // Don't fire callback until user has actually selected a step
+        if (activeStep >= 0) {
+            onStepChange(activeStep, processSteps[activeStep]);
+        }
     });
 
     function getAngle(e, el) {
@@ -335,7 +336,8 @@
     function handleOffsetClick(e) {
         e.stopPropagation();
         if (showLightbox) return;
-        activeStep = (activeStep + 1) % 8;
+        // If nothing selected yet, start from 0; otherwise advance
+        activeStep = activeStep < 0 ? 0 : (activeStep + 1) % 8;
         snapTo(activeStep);
     }
 
@@ -537,8 +539,10 @@
                             behavior: "smooth",
                             block: "center",
                         });
-                        // Compute petal polygons after balloon animation settles
-                        setTimeout(computePetalPolygons, 800);
+                        // Wait for the balloon spring to fully settle before sampling
+                        // Spring (stiffness 0.05, damping 0.6) takes ~1.8s
+                        setTimeout(computePetalPolygons, 2000);
+                        setTimeout(computePetalPolygons, 3500); // fallback recompute
                     }
                 },
                 { threshold: 0.3 },
@@ -616,13 +620,11 @@
         <PetalGlass
             imageSrc={step.images[0]}
             isHovered={hoveredSlice === i}
-            isActive={activeStep >= 0 && i === activeStep}
+            isActive={i === activeStep}
             petalIndex={i}
             polygonVertices={petalPolygons[i] ?? []}
             cellCenter={petalCenters[i] ?? [0, 0]}
             maxDepth={petalMaxDepths[i] ?? 80}
-            boundsMin={petalBounds[i] ? [petalBounds[i][0], petalBounds[i][1]] : [0, 0]}
-            boundsMax={petalBounds[i] ? [petalBounds[i][2], petalBounds[i][3]] : [1, 1]}
         />
     {/each}
 
@@ -729,9 +731,9 @@
     .container {
         position: relative;
         width: 100%;
-        /* Use svh (small viewport height) so mobile browser chrome doesn't cause overflow.
-           flex: 1 so it stretches to fill the process-wheel-section which is align-items: stretch */
-        height: 100svh;
+        /* dvh = dynamic viewport height (excludes mobile browser chrome) */
+        height: calc(100dvh - 80px);
+        min-height: 400px;
         display: flex;
         align-items: center;
         justify-content: center;

@@ -4,7 +4,7 @@
     import ProjectCover from "./ProjectCover.svelte";
     import {
         projectCoverSettings,
-        getResponsiveDimensions,
+        viewportLayoutSettings,
     } from "$lib/projectCoverSettings.svelte.js";
 
     let {
@@ -15,6 +15,11 @@
         initialIndex = 0,
         spotlightLimit = null, // Null = all projects spotlightable, number = limit (for BGCD)
         spotlightStart = 0, // First index that can be spotlighted
+        frameWidth = 0,
+        frameHeight = 0,
+        viewportMode = "widescreen",
+        viewportScale = 1,
+        effectiveFrameHeight = 0,
     } = $props();
 
     // Calculate effective spotlight range
@@ -22,37 +27,18 @@
         spotlightLimit !== null ? spotlightLimit : projects.length,
     );
 
-    // Radial array configuration
-    // Arc center is on the left edge, radius is less than page width
-    // Spotlight position is at the rightmost point of the arc
-    const ARC_CONFIG = {
-        // Angle range: smaller for tighter clustering
-        minAngle: -35,
-        maxAngle: 35,
-    };
-
     let containerRef;
-    let scrollOffset = $state(initialIndex); // Initialize from prop immediately
-    let targetScrollOffset = $state(initialIndex); // Initialize from prop immediately
+    let scrollOffset = $state(0);
+    let targetScrollOffset = $state(0);
     let isAnimating = $state(false);
-    let spotlightIndex = $state(initialIndex); // Initialize from prop immediately
-    let coverExpanded = $state(false); // Track when spotlight cover is expanded for spacing
+    let spotlightIndex = $state(0);
+    let activeLayout = $derived(viewportLayoutSettings[viewportMode]);
+    let logicalWidth = $derived(frameWidth || 0);
+    let logicalHeight = $derived(effectiveFrameHeight || frameHeight || 0);
+    let isCompactLayout = $derived(viewportMode !== "widescreen");
+    let allowManualSpin = $derived(viewportMode === "widescreen");
 
-    // Reactive viewport dimensions for responsive layout
-    let windowWidth = $state(
-        typeof window !== "undefined" ? window.innerWidth : 1920,
-    );
-    let windowHeight = $state(
-        typeof window !== "undefined" ? window.innerHeight : 1080,
-    );
-    let isMobile = $derived(windowWidth < 768);
-
-    // Get responsive dimensions based on viewport
-    let responsiveSettings = $derived(
-        getResponsiveDimensions(projectCoverSettings, windowWidth),
-    );
-
-    // Touch swipe navigation for mobile
+    // Touch swipe navigation for compact layouts
     let touchStartX = 0;
     let touchStartY = 0;
     let touchStartTime = 0;
@@ -60,7 +46,7 @@
 
     // floaty smooth scroll interpolation
     let animationFrame;
-    const SCROLL_SENSITIVITY = 0.006; // How much one scroll event moves (adjusted for floaty speed)
+    const SCROLL_SENSITIVITY = 0.006;
 
     // Initialize from prop on mount
     onMount(() => {
@@ -68,17 +54,6 @@
         targetScrollOffset = initialIndex;
         spotlightIndex = initialIndex;
 
-        // Update viewport dimensions
-        const updateViewport = () => {
-            windowWidth = window.innerWidth;
-            windowHeight = window.innerHeight;
-        };
-        updateViewport();
-
-        // Listen for resize events
-        window.addEventListener("resize", updateViewport);
-
-        // Listen on window to ensure scroll works
         window.addEventListener("wheel", handleWheel, { passive: false });
 
         // Initial spotlight notification
@@ -87,7 +62,7 @@
         }
 
         return () => {
-            window.removeEventListener("resize", updateViewport);
+            window.removeEventListener("wheel", handleWheel);
         };
     });
 
@@ -102,11 +77,8 @@
 
         let baseAngle;
 
-        // Always use gap logic for spotlight
-        // Gap logic: First neighbor is at coverSpacingExpanded
-        // Subsequent neighbors add coverSpacing
-        const firstGap = responsiveSettings.coverSpacingExpanded;
-        const standardGap = responsiveSettings.coverSpacing;
+        const firstGap = activeLayout.coverSpacingExpanded;
+        const standardGap = activeLayout.coverSpacing;
 
         if (distFromSpotlight === 0) {
             baseAngle = 0;
@@ -129,50 +101,72 @@
 
     // Convert angle to position on screen
     function angleToPosition(angleDeg) {
-        const angleRad = (angleDeg * Math.PI) / 180;
-        // Arc center far left (off screen), radius adapts to viewport and mobile
-        // Use settings value, with mobile adjustment
-        const baseMultiplier = responsiveSettings.arcRadiusMultiplier ?? 0.55;
-        const radiusMultiplier = isMobile
-            ? baseMultiplier + 0.1
-            : baseMultiplier;
-        const radius = windowWidth * radiusMultiplier;
-        const centerXMultiplier =
-            responsiveSettings.arcCenterXMultiplier ?? -0.35;
-        const centerX = radius * centerXMultiplier; // Move center further left/outside
-        const centerY = windowHeight / 2;
+        const width = logicalWidth || 0;
+        const height = logicalHeight || 0;
+        const activeX = width * (activeLayout.focusX ?? 0.333);
+        const activeY = height * (activeLayout.focusY ?? 0.5);
+
+        if (!isCompactLayout) {
+            const radius = Math.max(
+                1,
+                width * (activeLayout.arcRadiusMultiplier ?? 0.3),
+            );
+            const centerX = activeX - radius;
+            const centerY = activeY;
+            const angleRad = (angleDeg * Math.PI) / 180;
+
+            return {
+                x: centerX + radius * Math.cos(angleRad),
+                y: centerY - radius * Math.sin(angleRad),
+            };
+        }
+
+        const radius = Math.max(
+            1,
+            height * (activeLayout.arcRadiusMultiplier ?? 0.34),
+        );
+        const centerX = activeX;
+        const centerY = activeY + radius;
+        const angleRad = ((angleDeg + 90) * Math.PI) / 180;
 
         return {
             x: centerX + radius * Math.cos(angleRad),
-            y: centerY - radius * Math.sin(angleRad), // Negative sin so positive angle = up
+            y: centerY - radius * Math.sin(angleRad),
         };
     }
 
-    function handleWheel(e) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        // Smooth multi-project scrolling (inverted)
-        const delta = -e.deltaY * SCROLL_SENSITIVITY;
-        const newTarget = targetScrollOffset + delta;
-
-        // Clamp to valid range based on spotlight limits
-        targetScrollOffset = Math.max(
+    function clampTarget(value) {
+        return Math.max(
             spotlightStart,
-            Math.min(spotlightStart + effectiveSpotlightLimit - 1, newTarget),
+            Math.min(spotlightStart + effectiveSpotlightLimit - 1, value),
         );
+    }
 
-        // Start animation if not already running
+    function queueScrollTarget(nextTarget) {
+        targetScrollOffset = clampTarget(nextTarget);
+
         if (!isAnimating) {
             isAnimating = true;
             animateScroll();
         }
     }
 
+    function handleWheel(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const axisDelta = isCompactLayout
+            ? Math.abs(e.deltaX) > 0.5
+                ? e.deltaX
+                : e.deltaY
+            : e.deltaY;
+
+        queueScrollTarget(targetScrollOffset - axisDelta * SCROLL_SENSITIVITY);
+    }
+
     // Touch swipe handlers for mobile navigation
     function handleTouchStart(e) {
-        // Only handle if not dragging on a project cover
-        if (e.target.closest(".project-cover")) return;
+        if (!isCompactLayout) return;
 
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
@@ -181,7 +175,8 @@
     }
 
     function handleTouchMove(e) {
-        if (!isSwiping || e.target.closest(".project-cover")) return;
+        if (!isCompactLayout) return;
+        if (!isSwiping) return;
 
         const touchX = e.touches[0].clientX;
         const touchY = e.touches[0].clientY;
@@ -195,29 +190,24 @@
     }
 
     function handleTouchEnd(e) {
-        if (!isSwiping || e.target.closest(".project-cover")) return;
+        if (!isCompactLayout) {
+            isSwiping = false;
+            return;
+        }
+        if (!isSwiping) return;
 
         const touchEndX = e.changedTouches[0].clientX;
         const touchEndY = e.changedTouches[0].clientY;
         const deltaX = touchStartX - touchEndX;
         const deltaY = touchStartY - touchEndY;
-        const deltaTime = Date.now() - touchStartTime;
 
-        // Only register as swipe if horizontal movement dominates
         if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 30) {
-            // Calculate velocity for momentum
-            const velocity = deltaX / deltaTime;
-            const scrollAmount = velocity * 100; // Amplify the swipe
-
-            targetScrollOffset += scrollAmount * 0.3;
-            targetScrollOffset = Math.max(
-                0,
-                Math.min(projects.length - 1, targetScrollOffset),
-            );
-
-            if (!isAnimating) {
-                isAnimating = true;
-                animateScroll();
+            // Deterministic one-step swipe for reliable mobile/tablet navigation.
+            // deltaX > 0 means finger moved left; deltaX < 0 means finger moved right.
+            if (deltaX > 0) {
+                stepSpotlight(-1);
+            } else {
+                stepSpotlight(1);
             }
         }
 
@@ -242,11 +232,9 @@
     }
 
     function updateSpotlight() {
-        // Determine which project should be in spotlight based on scroll
         const n = projects.length;
         if (n === 0) return;
 
-        // Calculate new spotlight index (clamped, not wrapping)
         let newIndex = Math.round(scrollOffset);
         newIndex = Math.max(0, Math.min(n - 1, newIndex));
 
@@ -260,8 +248,6 @@
 
     function handleCoverClick(e, project, index) {
         if (index === spotlightIndex) {
-            // Spotlight project clicked - navigate to project page
-            // Store current state in session for smooth back transition
             if (typeof sessionStorage !== "undefined") {
                 sessionStorage.setItem(
                     "projectReturnIndex",
@@ -273,25 +259,18 @@
                 : `/projects/${encodeURIComponent(project.title)}`;
             goto(link);
         } else {
-            // Non-spotlight clicked - only allow if within spotlight range
             const isInSpotlightRange =
                 index >= spotlightStart &&
                 index < spotlightStart + effectiveSpotlightLimit;
 
             if (isInSpotlightRange) {
-                targetScrollOffset = index;
-
-                if (!isAnimating) {
-                    isAnimating = true;
-                    animateScroll();
-                }
+                queueScrollTarget(index);
             }
         }
     }
 
-    // Handle expanded state changes from spotlight cover
-    function handleExpandedChange(isExpanded) {
-        coverExpanded = isExpanded;
+    function stepSpotlight(step) {
+        queueScrollTarget(spotlightIndex + step);
     }
 
     onDestroy(() => {
@@ -308,12 +287,66 @@
     ontouchstart={handleTouchStart}
     ontouchmove={handleTouchMove}
     ontouchend={handleTouchEnd}
+    ontouchcancel={handleTouchEnd}
+    style={`transform: scale(${viewportScale}); transform-origin: center center;`}
 >
+    {#if effectiveSpotlightLimit > 1}
+        {@const canGoPrev = spotlightIndex > spotlightStart}
+        {@const canGoNext =
+            spotlightIndex < spotlightStart + effectiveSpotlightLimit - 1}
+
+        <div class={`nav-controls nav-controls-${viewportMode}`}>
+            {#if viewportMode === "widescreen"}
+                <button
+                    class="nav-button"
+                    class:disabled={!canGoNext}
+                    type="button"
+                    aria-label="Previous project"
+                    disabled={!canGoNext}
+                    onclick={() => stepSpotlight(1)}
+                >
+                    <span class="material-symbols-rounded">keyboard_arrow_up</span>
+                </button>
+                <button
+                    class="nav-button"
+                    class:disabled={!canGoPrev}
+                    type="button"
+                    aria-label="Next project"
+                    disabled={!canGoPrev}
+                    onclick={() => stepSpotlight(-1)}
+                >
+                    <span class="material-symbols-rounded">keyboard_arrow_down</span>
+                </button>
+            {:else}
+                <button
+                    class="nav-button nav-button-prev"
+                    class:disabled={!canGoNext}
+                    type="button"
+                    aria-label="Previous project"
+                    disabled={!canGoNext}
+                    onclick={() => stepSpotlight(1)}
+                >
+                    <span class="material-symbols-rounded">keyboard_arrow_left</span>
+                </button>
+                <button
+                    class="nav-button nav-button-next"
+                    class:disabled={!canGoPrev}
+                    type="button"
+                    aria-label="Next project"
+                    disabled={!canGoPrev}
+                    onclick={() => stepSpotlight(-1)}
+                >
+                    <span class="material-symbols-rounded">keyboard_arrow_right</span>
+                </button>
+            {/if}
+        </div>
+    {/if}
+
     {#each projects as project, i}
         {@const angle = getProjectAngle(i)}
         {@const pos = angleToPosition(angle)}
         {@const isSpotlight = i === spotlightIndex}
-        {@const tangentRotation = -angle}
+        {@const tangentRotation = -angle + (activeLayout.rotationOffset ?? 0)}
 
         <div
             class="cover-wrapper"
@@ -322,7 +355,7 @@
                 left: {pos.x}px;
                 top: {pos.y}px;
                 transform: translate(-50%, -50%) rotate({tangentRotation}deg) scale({isSpotlight
-                ? projectCoverSettings.spotlightScale
+                ? activeLayout.spotlightScale
                 : 1});
                 z-index: {isSpotlight ? 100 : 50 - Math.abs(angle)};
                 --carousel-duration: {projectCoverSettings.carouselDuration}s;
@@ -335,7 +368,7 @@
                 startExpanded={isSpotlight && startExpanded}
                 {angle}
                 onclick={(e) => handleCoverClick(e, project, i)}
-                onExpandedChange={isSpotlight ? handleExpandedChange : null}
+                {allowManualSpin}
                 transitionName={isSpotlight ? "project-cover" : ""}
             />
         </div>
@@ -348,6 +381,8 @@
         inset: 0;
         overflow: visible;
         pointer-events: none;
+        transform-origin: center center;
+        touch-action: none;
     }
 
     .cover-wrapper {
@@ -370,5 +405,77 @@
             transform calc(var(--carousel-duration, 0.8s) * 0.875)
                 cubic-bezier(0.33, 1, 0.68, 1),
             z-index 0s;
+    }
+
+    .nav-controls {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 220;
+    }
+
+    .nav-controls-widescreen {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 14px;
+        padding-left: 22px;
+    }
+
+    .nav-button {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border: none;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.03);
+        color: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(10px);
+        cursor: pointer;
+        transition:
+            opacity 0.2s ease,
+            color 0.2s ease,
+            background 0.2s ease;
+    }
+
+    .nav-controls-square .nav-button,
+    .nav-controls-mobile .nav-button {
+        position: absolute;
+        top: 25%;
+        transform: translateY(-50%);
+    }
+
+    .nav-button-prev {
+        left: 18px;
+    }
+
+    .nav-button-next {
+        right: 18px;
+    }
+
+    .nav-button:hover:not(:disabled) {
+        color: rgba(255, 255, 255, 0.96);
+        background: rgba(255, 255, 255, 0.07);
+    }
+
+    .nav-button:disabled,
+    .nav-button.disabled {
+        opacity: 0.18;
+        cursor: default;
+    }
+
+    .nav-button :global(.material-symbols-rounded) {
+        font-size: 30px;
+        line-height: 1;
+        font-variation-settings:
+            "FILL" 0,
+            "wght" 200,
+            "GRAD" -25,
+            "opsz" 24;
     }
 </style>
