@@ -57,33 +57,21 @@
         "If you're working on something in that direction, I'd like to hear about it."
     ];
 
-    // Fraction of a viewport of scrolling that advances one paragraph.
-    const STEP = 0.45;
+    // How long the page must see no wheel/touch input before the next gesture
+    // counts as a new one. Trackpad momentum keeps firing events long after the
+    // fingers lift, so this is what stops one flick from skipping three
+    // paragraphs.
+    const GESTURE_GAP = 260;
 
     let activeIndex = $state(0);
     let stageEl = $state();
 
-    // The shared layout puts `overflow-x-hidden` on <main>, which makes it the
-    // scroll container rather than the window — so window scroll events never
-    // fire. Find the real scroller instead of assuming one.
-    function findScroller(node) {
-        let el = node?.parentElement;
-        while (el && el !== document.body) {
-            const cs = getComputedStyle(el);
-            if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight) return el;
-            el = el.parentElement;
-        }
-        if (document.body.scrollHeight > document.body.clientHeight) {
-            const cs = getComputedStyle(document.body);
-            if (/(auto|scroll)/.test(cs.overflowY)) return document.body;
-        }
-        return window;
+    function step(dir) {
+        const next = activeIndex + dir;
+        if (next < 0 || next >= PARAGRAPHS.length) return false;
+        activeIndex = next;
+        return true;
     }
-
-    const scrollY = (t) => (t === window ? window.scrollY : t.scrollTop);
-    const viewH = (t) => (t === window ? window.innerHeight : t.clientHeight);
-
-    let scroller;
 
     // Diff against the committed preset, ignoring anything currently animating.
     const localEdits = $derived.by(() => {
@@ -161,6 +149,12 @@
             showSettings = !showSettings;
         } else if (e.key === 'Escape' && showSettings) {
             showSettings = false;
+        } else if (['ArrowDown', 'PageDown', ' '].includes(e.key)) {
+            e.preventDefault();
+            step(1);
+        } else if (['ArrowUp', 'PageUp'].includes(e.key)) {
+            e.preventDefault();
+            step(-1);
         }
     }
 
@@ -168,35 +162,71 @@
         const t = setTimeout(() => (mounted = true), 50);
         window.addEventListener('keydown', onKeydown);
 
-        scroller = findScroller(stageEl);
+        // One gesture moves exactly one paragraph, whatever its size. The page
+        // itself never scrolls — advancing is driven by the input, not by a
+        // scroll position, so a long fling and a short nudge do the same thing
+        // and a half-scroll can't leave you between two paragraphs.
+        let locked = false;
+        let idleTimer;
 
-        // One viewport of scroll advances one paragraph. Computed straight from
-        // the scroll event — it is two reads and some arithmetic, and gating it
-        // behind rAF has the same backgrounded-tab problem as above.
-        function onScroll() {
-            const step = (viewH(scroller) || 1) * STEP;
-            const raw = scrollY(scroller) / step;
-            activeIndex = Math.max(0, Math.min(PARAGRAPHS.length - 1, Math.round(raw)));
+        function inPanel(target) {
+            return !!target?.closest?.('aside.panel');
         }
 
-        onScroll();
-        scroller.addEventListener('scroll', onScroll, { passive: true });
-        window.addEventListener('resize', onScroll);
+        function armRelease() {
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => (locked = false), GESTURE_GAP);
+        }
+
+        function onWheel(e) {
+            if (inPanel(e.target)) return;
+            e.preventDefault();
+            if (Math.abs(e.deltaY) < 2) return;
+            if (!locked) {
+                locked = true;
+                step(Math.sign(e.deltaY));
+            }
+            // Keep pushing the release out while momentum events keep arriving.
+            armRelease();
+        }
+
+        let touchY = null;
+        function onTouchStart(e) {
+            if (inPanel(e.target)) return;
+            touchY = e.touches[0]?.clientY ?? null;
+        }
+        function onTouchMove(e) {
+            if (touchY === null || inPanel(e.target)) return;
+            e.preventDefault();
+            const dy = touchY - (e.touches[0]?.clientY ?? touchY);
+            if (!locked && Math.abs(dy) > 40) {
+                locked = true;
+                step(Math.sign(dy));
+                armRelease();
+            }
+        }
+        function onTouchEnd() {
+            touchY = null;
+        }
+
+        window.addEventListener('wheel', onWheel, { passive: false });
+        window.addEventListener('touchstart', onTouchStart, { passive: true });
+        window.addEventListener('touchmove', onTouchMove, { passive: false });
+        window.addEventListener('touchend', onTouchEnd, { passive: true });
 
         return () => {
             clearTimeout(t);
+            clearTimeout(idleTimer);
             window.removeEventListener('keydown', onKeydown);
-            scroller?.removeEventListener('scroll', onScroll);
-            window.removeEventListener('resize', onScroll);
+            window.removeEventListener('wheel', onWheel);
+            window.removeEventListener('touchstart', onTouchStart);
+            window.removeEventListener('touchmove', onTouchMove);
+            window.removeEventListener('touchend', onTouchEnd);
         };
     });
 
     function goTo(i) {
-        const target = scroller ?? window;
-        target.scrollTo({
-            top: i * viewH(target) * STEP,
-            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-        });
+        activeIndex = Math.max(0, Math.min(PARAGRAPHS.length - 1, i));
     }
 </script>
 
@@ -229,10 +259,7 @@
 
     <div class="fade-cover" aria-hidden="true"></div>
 
-    <main
-        class="about-main relative z-10"
-        style="height: {100 + (PARAGRAPHS.length - 1) * STEP * 100}vh;"
-    >
+    <main class="about-main relative">
         <div class="stage" bind:this={stageEl}>
             <header class="text-center transition-opacity duration-1000" class:opacity-0={!mounted}>
                 <div class="mb-12">
@@ -289,18 +316,17 @@
         overflow-x: clip;
     }
 
+    /* Above the black cover, so the title and back button stay visible while it
+       fades out rather than being hidden behind it. */
     .about-main {
         position: relative;
-        z-index: 10;
+        z-index: 60;
         max-width: 48rem;
         margin: 0 auto;
+        height: 100vh;
     }
 
-    /* Sticky rather than fixed so the heading participates in normal layout —
-       it stays put for the whole scroll while paragraphs cycle beneath it. */
     .stage {
-        position: sticky;
-        top: 0;
         height: 100vh;
         display: flex;
         flex-direction: column;
@@ -324,10 +350,12 @@
         opacity: 0;
         /* Waiting below, ready to rise into place. */
         transform: translateY(2.25rem);
-        /* Leaving is quick and immediate; see .is-active for the arrival delay. */
+        /* The outgoing paragraph holds briefly, then eases out over a longer
+           ramp — snapping it to zero read as the text vanishing rather than
+           leaving. */
         transition:
-            opacity 0.32s ease-in,
-            transform 0.32s ease-in;
+            opacity 0.5s ease 0.03s,
+            transform 0.5s ease 0.03s;
         pointer-events: none;
         will-change: opacity, transform;
     }
@@ -336,12 +364,11 @@
         opacity: 1;
         transform: none;
         pointer-events: auto;
-        /* Held back so the outgoing paragraph has cleared before this one
-           arrives — without the delay the two overlap and read as a blur
-           rather than a handoff. */
+        /* Arrives once the outgoing one is well on its way out, so the two
+           read as a handoff instead of overlapping into a blur. */
         transition:
-            opacity 0.45s ease-out 0.18s,
-            transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
+            opacity 0.45s ease-out 0.28s,
+            transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
     }
 
     /* Already-read paragraphs leave upward, out of the viewport. */
@@ -360,7 +387,9 @@
     .fade-cover {
         position: fixed;
         inset: 0;
-        z-index: 100;
+        /* Under .about-main (60) but over the skybox canvas (0), so the black
+           box conceals the sky while the heading and back button ride on top. */
+        z-index: 50;
         background: #000;
         pointer-events: none;
         animation: fade-from-black 400ms ease-out forwards;
@@ -407,11 +436,11 @@
         }
 
         .para {
-            transition: opacity 0.3s ease;
+            transition: opacity 0.5s ease 0.03s;
         }
 
         .para.is-active {
-            transition: opacity 0.35s ease 0.12s;
+            transition: opacity 0.45s ease 0.28s;
         }
 
         .dot {
