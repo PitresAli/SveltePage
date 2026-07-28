@@ -96,7 +96,7 @@
 <div
   style="--heading-font: {currentFontState.family}; --heading-scale: {currentFontState.scale}; --heading-tracking: {currentFontState.tracking}; --heading-weight: {currentFontState.weight}; display: contents;"
 >
-  <main class="min-h-screen bg-black w-full overflow-x-hidden">
+  <main class="min-h-screen bg-black w-full page-main">
     <div class="scroll-progress-container">
       <div class="scroll-progress-line" style="width: {scrollPercent}%;"></div>
     </div>
@@ -109,11 +109,18 @@
     background: black;
   }
 
+  /* Same reasoning as body: clip horizontally without becoming a scrollport. */
+  .page-main {
+    overflow-x: clip;
+  }
+
   :global(body) {
     margin: 0;
     background: black;
-    overflow-x: hidden;
-    overflow-y: auto;
+    /* `clip` rather than `hidden`: both stop horizontal overflow, but `hidden`
+       makes this a scroll container, which stops `position: sticky` children
+       from ever sticking to the viewport. */
+    overflow-x: clip;
     font-family: var(--heading-font, "Inter", sans-serif);
   }
 

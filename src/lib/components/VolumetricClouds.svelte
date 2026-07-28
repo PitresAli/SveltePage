@@ -619,7 +619,46 @@
      * Renders a full 360-degree equirectangular panorama at maximum quality.
      * Returns a base64 data URL (PNG).
      */
+    // Set by the implementation below so the wrapper can always tear the
+    // offscreen context down, including when a render throws partway through.
+    let panoContext = null;
+    let panoBusy = false;
+
+    function releasePanoContext() {
+        if (!panoContext) return;
+        const { gl, canvas: off } = panoContext;
+        panoContext = null;
+        try {
+            gl.getExtension('WEBGL_lose_context')?.loseContext();
+        } catch {
+            /* context may already be gone */
+        }
+        // Shrink before dropping the reference: a 4096x2048 surface with
+        // preserveDrawingBuffer is ~32MB that would otherwise sit around until GC.
+        off.width = 1;
+        off.height = 1;
+    }
+
+    /**
+     * Renders a 360° panorama.
+     *
+     * Every call builds a throwaway WebGL2 context, and browsers only allow a
+     * handful to exist at once — leaking them gets the oldest force-killed, then
+     * takes the GPU process with it, after which the browser disables hardware
+     * acceleration for good. So the context is released unconditionally here.
+     */
     export async function renderPanorama(width = 4096, height = 2048) {
+        if (panoBusy) throw new Error('A panorama render is already in progress');
+        panoBusy = true;
+        try {
+            return await renderPanoramaImpl(width, height);
+        } finally {
+            releasePanoContext();
+            panoBusy = false;
+        }
+    }
+
+    async function renderPanoramaImpl(width = 4096, height = 2048) {
         if (!glRef) throw new Error('WebGL context not available');
 
         // Create an offscreen canvas for the panorama
@@ -628,6 +667,7 @@
         offCanvas.height = height;
         const gl = offCanvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
         if (!gl) throw new Error('Could not create offscreen WebGL2 context');
+        panoContext = { gl, canvas: offCanvas };
 
         // --- Equirectangular vertex shader ---
         const vertSrc = `#version 300 es

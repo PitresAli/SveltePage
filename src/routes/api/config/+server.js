@@ -1,8 +1,12 @@
 import { json } from '@sveltejs/kit';
+import { dev } from '$app/environment';
 import fs from 'fs';
 import path from 'path';
 
 export async function POST({ request }) {
+    // Authoring endpoint — never writable from the deployed site.
+    if (!dev) return json({ success: false, error: 'Not available' }, { status: 403 });
+
     try {
         const body = await request.json();
         

@@ -1,6 +1,12 @@
 import { json } from '@sveltejs/kit';
+import { dev } from '$app/environment';
 import fs from 'fs';
 import path from 'path';
+
+/** Authoring endpoints — never writable from the deployed site. */
+function devOnly() {
+    return json({ error: 'Not available' }, { status: 403 });
+}
 
 const RENDERS_DIR = path.resolve('static/renders');
 
@@ -33,6 +39,8 @@ export async function GET() {
 
 /** POST — save a new render (base64 PNG data) */
 export async function POST({ request }) {
+    if (!dev) return devOnly();
+
     try {
         const { imageData, name } = await request.json();
 
@@ -68,6 +76,8 @@ export async function POST({ request }) {
 
 /** DELETE — remove a render by filename */
 export async function DELETE({ request }) {
+    if (!dev) return devOnly();
+
     try {
         const { name } = await request.json();
         if (!name) {
