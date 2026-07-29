@@ -48,28 +48,43 @@
     let showSettings = $state(false);
     let shipState = $state('');
 
-    // Placeholder copy — one screen of scroll each.
     const PARAGRAPHS = [
-        "I'm an engineering student in Brno. I spend a lot of time learning how things came to be the way they are. Sometimes that's a machine or a product, other times it's a piece of software, a building, or an idea. I enjoy seeing how something that looks complicated is often built on a few simple principles, and I like the things that still can't quite be explained.",
-        "Most of what I make starts as a question I couldn't answer by reading. I'll build a small version of the thing just to watch it behave, and usually the model is wrong in a way that teaches me more than getting it right would have.",
-        "I like problems that sit between disciplines — where the physics is straightforward but the geometry isn't, or where the maths is fine until someone has to actually use it. That gap is where most of the interesting work seems to live.",
-        "Lately that's meant fluid simulation, rendering, and the slow business of making something run fast enough to be worth looking at. A lot of it is deleting work rather than adding it.",
-        "If you're working on something in that direction, I'd like to hear about it."
+        "How something came to be the way it is, that's the part I want to know. Any design: physical, digital, or the kind you can't shape in your head. A scene in a film, a city. Some of it comes from understanding the world. Some of it is a tough call someone made to get the thing out on time, which time then forgets. Some of it is just an intertwined mess. How many layers does an object have?",
+        "I would start with the layer that gets you first. It's the visual, the sound, and the whole picture all at once, outside of likes and dislikes. It comes in as a continuous stream, and the deep ones just keep you ruminating long after their moment. That's inspiration. People made those things, and I still feel what they made, their vision. And it lets me daydream of what I can make, and build on that.",
+        "It's hard to make something new. Ideas I've seen have a history, and it links them to a ground. You can't make something purely original out of thin air, as hard as I try. You need to develop from something. A canvas to start on, like a car and what it already means to people, or houses with their purposes and their regions. They came from requirements, and through time they became something attractive.<br><br>What I want is to design new technology that doesn't have a cultural root. It's still hard, you have nothing to really lean on, and people get confused because they can't attach it to anything. But it isn't groundless. What it has to do for someone, and how it does it, holds it in place. Design is building on an idea, and having no root means you build in the air a little. It becomes a new canvas, to dream a new perspective on. Even with old tools. The point is moving the culture with technology and art.",
+        "Argo, it's a team project I've been working on, an ROV built to go deep into the Hranice Abyss. It doesn't have a rooted design, so it was a great challenge to design how it looked and worked, and I'm still working on new iterations, from the construction to the electronics. And a mouse I started to learn PCB design, which is expanding into a real product prototype, exploring capacitive touch and what else it can be. And this website, working on it on and off for months, taking much longer than I anticipated, because I want each page to feel like its own thing.",
+        "I'm a student, mechanical engineering at VUT in Brno. Part time at ABB as an associate designer. And I keep at my father's snack brand, Čát Čapát, with graphics, and building or fixing what he needs. Small jobs, but I'm learning what it takes to run a business."
     ];
 
-    // How long the page must see no wheel/touch input before the next gesture
-    // counts as a new one. Trackpad momentum keeps firing events long after the
-    // fingers lift, so this is what stops one flick from skipping three
-    // paragraphs.
-    const GESTURE_GAP = 260;
+    // Quiet period that marks the end of a gesture. Short, so that stopping and
+    // scrolling again responds immediately.
+    const GESTURE_GAP = 140;
+
+    // Hard ceiling on how long a single gesture can suppress further steps.
+    // Without it, continuous scrolling (or a long momentum tail) keeps pushing
+    // the release out and the page stops responding entirely.
+    const MAX_LOCK = 800;
 
     let activeIndex = $state(0);
     let stageEl = $state();
+
+    function resetParaScroll(index, dir) {
+        const apply = () => {
+            const paras = document.querySelectorAll('.para');
+            const el = paras[index];
+            if (el) {
+                el.scrollTop = dir < 0 ? el.scrollHeight : 0;
+            }
+        };
+        apply();
+        setTimeout(apply, 10);
+    }
 
     function step(dir) {
         const next = activeIndex + dir;
         if (next < 0 || next >= PARAGRAPHS.length) return false;
         activeIndex = next;
+        resetParaScroll(next, dir);
         return true;
     }
 
@@ -167,6 +182,8 @@
         // scroll position, so a long fling and a short nudge do the same thing
         // and a half-scroll can't leave you between two paragraphs.
         let locked = false;
+        let lockedAt = 0;
+        let peakAbs = 0;
         let idleTimer;
 
         function inPanel(target) {
@@ -175,19 +192,78 @@
 
         function armRelease() {
             clearTimeout(idleTimer);
-            idleTimer = setTimeout(() => (locked = false), GESTURE_GAP);
+            idleTimer = setTimeout(() => {
+                locked = false;
+                peakAbs = 0;
+            }, GESTURE_GAP);
+        }
+
+        /**
+         * Advance one paragraph, but only if this input begins a new gesture.
+         *
+         * The lock must be released two ways: shortly after input stops, and
+         * unconditionally once MAX_LOCK has elapsed. Only having the first means
+         * a momentum tail — or someone simply scrolling continuously — keeps
+         * renewing the lock forever and the page stops responding.
+         */
+        function tryStep(dir, momentum = false) {
+            const now = performance.now();
+
+            if (locked) {
+                // A decaying tail is the tail of the gesture already counted, so
+                // it never earns another step however long it runs. Steady or
+                // rising input is the reader still scrolling, and that does get
+                // through once the ceiling lapses.
+                if (momentum || now - lockedAt < MAX_LOCK) {
+                    armRelease();
+                    return false;
+                }
+                locked = false;
+            }
+
+            locked = true;
+            lockedAt = now;
+            armRelease();
+            return step(dir);
+        }
+
+        function isScrollable(target, delta) {
+            // Guarded: a wheel event's target is not always an Element (it can
+            // be the document or window), and an unguarded .closest() throws
+            // out of the handler and kills paging entirely.
+            const el = target?.closest?.('.para');
+            if (!el) return false;
+            // Overflowing is not the same as scrollable. With `overflow: visible`
+            // the text simply spills and scrollTop can never move, so deferring
+            // to a native scroll here strands the reader on that paragraph with
+            // no way forward. Only yield if the element genuinely scrolls.
+            if (!/(auto|scroll)/.test(getComputedStyle(el).overflowY)) return false;
+            // Only scrollable if the content is actually taller than the container
+            // by a meaningful amount to prevent wobbling from sub-pixel rendering.
+            if (el.scrollHeight <= el.clientHeight + 10) return false;
+
+            if (delta > 0) {
+                // scrolling down
+                return el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+            } else {
+                // scrolling up
+                return el.scrollTop > 2;
+            }
         }
 
         function onWheel(e) {
             if (inPanel(e.target)) return;
+            if (isScrollable(e.target, e.deltaY)) return; // Allow native scroll
+
             e.preventDefault();
-            if (Math.abs(e.deltaY) < 2) return;
-            if (!locked) {
-                locked = true;
-                step(Math.sign(e.deltaY));
-            }
-            // Keep pushing the release out while momentum events keep arriving.
-            armRelease();
+            const abs = Math.abs(e.deltaY);
+            if (abs < 0.5) return;
+            // Measured against the gesture's peak, not the previous event:
+            // momentum decays gradually, so a per-event comparison reads as
+            // "steady" and lets a single flick step twice.
+            peakAbs = Math.max(peakAbs, abs);
+            const decaying = abs < peakAbs * 0.8;
+            tryStep(Math.sign(e.deltaY), decaying);
         }
 
         let touchY = null;
@@ -197,13 +273,18 @@
         }
         function onTouchMove(e) {
             if (touchY === null || inPanel(e.target)) return;
-            e.preventDefault();
             const dy = touchY - (e.touches[0]?.clientY ?? touchY);
-            if (!locked && Math.abs(dy) > 40) {
-                locked = true;
-                step(Math.sign(dy));
-                armRelease();
+
+            if (isScrollable(e.target, dy)) {
+                touchY = e.touches[0].clientY;
+                return;
             }
+            e.preventDefault();
+
+            if (Math.abs(dy) < 15) return;
+            // Re-baseline on a successful step so a long drag can advance again
+            // once the lock lapses, instead of measuring from first contact.
+            if (tryStep(Math.sign(dy))) touchY = e.touches[0]?.clientY ?? touchY;
         }
         function onTouchEnd() {
             touchY = null;
@@ -226,7 +307,9 @@
     });
 
     function goTo(i) {
+        const dir = i - activeIndex;
         activeIndex = Math.max(0, Math.min(PARAGRAPHS.length - 1, i));
+        resetParaScroll(activeIndex, dir);
     }
 </script>
 
@@ -261,31 +344,37 @@
 
     <main class="about-main relative">
         <div class="stage" bind:this={stageEl}>
-            <header class="text-center transition-opacity duration-1000" class:opacity-0={!mounted}>
-                <div class="mb-12">
+            <header class="flex flex-col h-full text-center transition-opacity duration-1000" class:opacity-0={!mounted}>
+                <div class="mb-0 shrink-0">
                     <BackButton />
                 </div>
                 <h1
-                    class="text-[3.5rem] sm:text-[4.5rem] md:text-[6rem] lg:text-[8rem] xl:text-[10rem] leading-none bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+                    class="shrink-0 text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] leading-none bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
                     style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
                 >
                     about
                 </h1>
 
-                <div class="para-slot mt-12 mx-auto max-w-2xl px-6">
-                    {#each PARAGRAPHS as text, i}
-                        <p
-                            class="para text-base md:text-lg leading-snug font-medium tracking-tight bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)]"
-                            class:is-active={i === activeIndex}
-                            class:is-past={i < activeIndex}
-                            aria-hidden={i !== activeIndex}
-                        >
-                            {text}
-                        </p>
-                    {/each}
+                <div class="flex-1 min-h-0 relative mt-8 mb-6 mx-auto w-full max-w-2xl px-6" style="mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%);">
+                    <div class="para-slot h-full relative">
+                        {#each PARAGRAPHS as text, i}
+                            <div
+                                class="para absolute inset-0 w-full h-full overflow-y-auto no-scrollbar"
+                                class:is-active={i === activeIndex}
+                                class:is-past={i < activeIndex}
+                                aria-hidden={i !== activeIndex}
+                            >
+                                <div class="flex flex-col min-h-full justify-center">
+                                    <p class="text-[1.4rem] md:text-lg leading-snug font-medium tracking-tight bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)] pb-12 pt-12">
+                                        {@html text}
+                                    </p>
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
                 </div>
 
-                <nav class="dots" aria-label="Sections">
+                <nav class="dots shrink-0" aria-label="Sections">
                     {#each PARAGRAPHS as _, i}
                         <button
                             class="dot"
@@ -330,22 +419,25 @@
         height: 100vh;
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        padding: 3rem 1.5rem;
+        justify-content: flex-start;
+        padding: 4rem 1.5rem 2rem 1.5rem;
     }
 
-    /* Paragraphs are stacked in one place; only the active one is visible, so
-       the block never reflows as the copy length changes. */
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+    .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+
     .para-slot {
         position: relative;
-        min-height: 11rem;
+        height: 100%;
     }
 
     .para {
-        position: absolute;
-        inset: 0 0 auto 0;
         margin: 0 auto;
-        padding: 0 1.5rem;
         text-align: center;
         opacity: 0;
         /* Waiting below, ready to rise into place. */
@@ -392,7 +484,7 @@
         z-index: 50;
         background: #000;
         pointer-events: none;
-        animation: fade-from-black 400ms ease-out forwards;
+        animation: fade-from-black 400ms ease-out 300ms forwards;
     }
 
     @keyframes fade-from-black {
