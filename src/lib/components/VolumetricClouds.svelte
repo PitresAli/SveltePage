@@ -449,6 +449,11 @@
         let timeoutId = null;
         let lastTime = performance.now();
         let lensTimer = 0;
+        let introLensTime = 0;
+        let introFinished = false;
+        if (s.enableLensDistortion) {
+            s.lensDistortion = 0;
+        }
 
         function render() {
             // Check if dprScale changed
@@ -468,25 +473,41 @@
                 s.cameraRotY = (s.cameraRotY + s.autoRotateSpeedY * deltaTime) % 6.283185;
             }
 
-            if (s.enableLensDistortion && s.autoLensDistortion) {
-                let hold = Math.max(0, s.autoLensHold);
-                let trans = Math.max(0.01, s.autoLensTransition);
-                let cycle = 2 * hold + 2 * trans;
-                lensTimer = (lensTimer + deltaTime) % cycle;
+            if (s.enableLensDistortion) {
+                if (!introFinished) {
+                    introLensTime += deltaTime;
+                    let targetMax = s.autoLensMax ?? 20;
+                    if (introLensTime < 2.0) {
+                        let progress = introLensTime / 2.0;
+                        let ease = (1 - Math.cos(progress * Math.PI)) / 2;
+                        s.lensDistortion = ease * targetMax;
+                    } else {
+                        introFinished = true;
+                        s.lensDistortion = targetMax;
+                        let hold = Math.max(0, s.autoLensHold ?? 9);
+                        let trans = Math.max(0.01, s.autoLensTransition ?? 6.3);
+                        lensTimer = hold + trans;
+                    }
+                } else if (s.autoLensDistortion) {
+                    let hold = Math.max(0, s.autoLensHold);
+                    let trans = Math.max(0.01, s.autoLensTransition);
+                    let cycle = 2 * hold + 2 * trans;
+                    lensTimer = (lensTimer + deltaTime) % cycle;
 
-                let tValue = 0;
-                if (lensTimer < hold) {
-                    tValue = 0;
-                } else if (lensTimer < hold + trans) {
-                    let progress = (lensTimer - hold) / trans;
-                    tValue = (Math.sin((progress - 0.5) * Math.PI) + 1) / 2;
-                } else if (lensTimer < 2 * hold + trans) {
-                    tValue = 1;
-                } else {
-                    let progress = (lensTimer - (2 * hold + trans)) / trans;
-                    tValue = 1.0 - (Math.sin((progress - 0.5) * Math.PI) + 1) / 2;
+                    let tValue = 0;
+                    if (lensTimer < hold) {
+                        tValue = 0;
+                    } else if (lensTimer < hold + trans) {
+                        let progress = (lensTimer - hold) / trans;
+                        tValue = (Math.sin((progress - 0.5) * Math.PI) + 1) / 2;
+                    } else if (lensTimer < 2 * hold + trans) {
+                        tValue = 1;
+                    } else {
+                        let progress = (lensTimer - (2 * hold + trans)) / trans;
+                        tValue = 1.0 - (Math.sin((progress - 0.5) * Math.PI) + 1) / 2;
+                    }
+                    s.lensDistortion = s.autoLensMin + tValue * (s.autoLensMax - s.autoLensMin);
                 }
-                s.lensDistortion = s.autoLensMin + tValue * (s.autoLensMax - s.autoLensMin);
             }
 
             const elapsed = (nowTime - startTime) / 1000.0;

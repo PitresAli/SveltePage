@@ -73,6 +73,11 @@
         let dragging = false;
         let lastX = 0, lastY = 0;
         let lensTimer = 0;
+        let introLensTime = 0;
+        let introFinished = false;
+        if (s.enableLensDistortion) {
+            s.lensDistortion = 0;
+        }
         let lastTime = performance.now();
         const startTime = performance.now();
 
@@ -335,7 +340,7 @@
             return !!(
                 s.autoRotateY ||
                 s.autoRotateX ||
-                (s.enableLensDistortion && s.autoLensDistortion) ||
+                (s.enableLensDistortion && (!introFinished || s.autoLensDistortion)) ||
                 s.liquidFilter ||
                 dragging
             );
@@ -401,19 +406,35 @@
                 s.cameraRotX = ((s.cameraRotX ?? 0) + s.autoRotateSpeedX * dt) % 6.283185;
             }
 
-            if (s.enableLensDistortion && s.autoLensDistortion) {
-                const hold = Math.max(0, s.autoLensHold);
-                const trans = Math.max(0.01, s.autoLensTransition);
-                const cycle = 2 * hold + 2 * trans;
-                lensTimer = (lensTimer + dt) % cycle;
+            if (s.enableLensDistortion) {
+                if (!introFinished) {
+                    introLensTime += dt;
+                    const targetMax = s.autoLensMax ?? 20;
+                    if (introLensTime < 2.0) {
+                        const progress = introLensTime / 2.0;
+                        const ease = (1 - Math.cos(progress * Math.PI)) / 2;
+                        s.lensDistortion = ease * targetMax;
+                    } else {
+                        introFinished = true;
+                        s.lensDistortion = targetMax;
+                        const hold = Math.max(0, s.autoLensHold ?? 9);
+                        const trans = Math.max(0.01, s.autoLensTransition ?? 6.3);
+                        lensTimer = hold + trans;
+                    }
+                } else if (s.autoLensDistortion) {
+                    const hold = Math.max(0, s.autoLensHold);
+                    const trans = Math.max(0.01, s.autoLensTransition);
+                    const cycle = 2 * hold + 2 * trans;
+                    lensTimer = (lensTimer + dt) % cycle;
 
-                let t = 0;
-                if (lensTimer < hold) t = 0;
-                else if (lensTimer < hold + trans) t = (Math.sin(((lensTimer - hold) / trans - 0.5) * Math.PI) + 1) / 2;
-                else if (lensTimer < 2 * hold + trans) t = 1;
-                else t = 1 - (Math.sin(((lensTimer - (2 * hold + trans)) / trans - 0.5) * Math.PI) + 1) / 2;
+                    let t = 0;
+                    if (lensTimer < hold) t = 0;
+                    else if (lensTimer < hold + trans) t = (Math.sin(((lensTimer - hold) / trans - 0.5) * Math.PI) + 1) / 2;
+                    else if (lensTimer < 2 * hold + trans) t = 1;
+                    else t = 1 - (Math.sin(((lensTimer - (2 * hold + trans)) / trans - 0.5) * Math.PI) + 1) / 2;
 
-                s.lensDistortion = s.autoLensMin + t * (s.autoLensMax - s.autoLensMin);
+                    s.lensDistortion = s.autoLensMin + t * (s.autoLensMax - s.autoLensMin);
+                }
             }
 
             loadImage(chooseUrl());
