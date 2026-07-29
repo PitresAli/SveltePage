@@ -186,6 +186,12 @@
         let peakAbs = 0;
         let idleTimer;
 
+        // True once a gesture has been used to scroll a paragraph's own text.
+        // That gesture then belongs to the paragraph for its whole duration —
+        // without this, one long scroll runs the text to its end and keeps
+        // going straight into the next paragraph.
+        let innerClaimed = false;
+
         function inPanel(target) {
             return !!target?.closest?.('aside.panel');
         }
@@ -195,6 +201,7 @@
             idleTimer = setTimeout(() => {
                 locked = false;
                 peakAbs = 0;
+                innerClaimed = false;
             }, GESTURE_GAP);
         }
 
@@ -253,9 +260,25 @@
 
         function onWheel(e) {
             if (inPanel(e.target)) return;
-            if (isScrollable(e.target, e.deltaY)) return; // Allow native scroll
+
+            if (isScrollable(e.target, e.deltaY)) {
+                // Hand this gesture to the paragraph's own scrollbar and mark it
+                // claimed, so reaching the end of the text mid-gesture doesn't
+                // spill over into a page change.
+                innerClaimed = true;
+                armRelease();
+                return;
+            }
 
             e.preventDefault();
+
+            if (innerClaimed) {
+                // Same gesture that was reading the text — it stops here. The
+                // reader has to lift off and scroll again to move on.
+                armRelease();
+                return;
+            }
+
             const abs = Math.abs(e.deltaY);
             if (abs < 0.5) return;
             // Measured against the gesture's peak, not the previous event:
@@ -276,10 +299,16 @@
             const dy = touchY - (e.touches[0]?.clientY ?? touchY);
 
             if (isScrollable(e.target, dy)) {
+                innerClaimed = true;
+                armRelease();
                 touchY = e.touches[0].clientY;
                 return;
             }
             e.preventDefault();
+
+            // A swipe that was reading the text keeps belonging to it until the
+            // finger lifts, so running out of text mid-swipe can't page.
+            if (innerClaimed) return;
 
             if (Math.abs(dy) < 15) return;
             // Re-baseline on a successful step so a long drag can advance again
@@ -288,6 +317,7 @@
         }
         function onTouchEnd() {
             touchY = null;
+            innerClaimed = false;
         }
 
         window.addEventListener('wheel', onWheel, { passive: false });
@@ -437,11 +467,18 @@
     }
 
     .para {
+        /* Travel distance of the nudge. A variable so reduced-motion can shrink
+           it rather than remove it — killing it outright left no directional
+           cue at all, which is what made the change read as a plain crossfade. */
+        --nudge: 2.75rem;
+
         margin: 0 auto;
         text-align: center;
         opacity: 0;
-        /* Waiting below, ready to rise into place. */
-        transform: translateY(2.25rem);
+        /* Keeps a paragraph's own scrolling from chaining into the page. */
+        overscroll-behavior: contain;
+        /* Not yet read, so it waits below and rises into place. */
+        transform: translateY(var(--nudge));
         /* The outgoing paragraph holds briefly, then eases out over a longer
            ramp — snapping it to zero read as the text vanishing rather than
            leaving. */
@@ -463,10 +500,12 @@
             transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
     }
 
-    /* Already-read paragraphs leave upward, out of the viewport. */
+    /* Already read, so it sits above. Because position in the stack decides the
+       offset, the whole set moves up when you scroll down and down when you
+       scroll up — the direction follows the reading order for free. */
     .para.is-past {
         opacity: 0;
-        transform: translateY(-2.25rem);
+        transform: translateY(calc(var(--nudge) * -1));
     }
 
     /* Continues the home page's fade-to-black on exit, so the handover between
@@ -521,18 +560,19 @@
        trigger, and killing them made the page cut to content with no fade at
        all — which is worse, not gentler. */
     @media (prefers-reduced-motion: reduce) {
-        .para,
-        .para.is-active,
-        .para.is-past {
-            transform: none;
-        }
-
+        /* Reduced, not removed: a short nudge still says which way you went,
+           without the larger travel that the setting is actually about. */
         .para {
-            transition: opacity 0.5s ease 0.03s;
+            --nudge: 0.75rem;
+            transition:
+                opacity 0.5s ease 0.03s,
+                transform 0.5s ease 0.03s;
         }
 
         .para.is-active {
-            transition: opacity 0.45s ease 0.28s;
+            transition:
+                opacity 0.45s ease 0.28s,
+                transform 0.45s ease 0.28s;
         }
 
         .dot {
