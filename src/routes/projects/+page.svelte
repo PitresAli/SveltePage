@@ -6,11 +6,53 @@
     import BackButton from "$lib/components/BackButton.svelte";
     import RadialProjectCarousel from "$lib/components/RadialProjectCarousel.svelte";
     import ProjectCoverControls from "$lib/components/ProjectCoverControls.svelte";
+    import { cubicOut, cubicIn } from "svelte/easing";
     import {
         projectCoverSettings,
         viewportLayoutSettings,
     } from "$lib/projectCoverSettings.svelte.js";
     import ProjectsSkeleton from "$lib/components/loaders/ProjectsSkeleton.svelte";
+
+    // Custom stationary directional text transition:
+    // Appearing: Right side appears first, left side appears last (Right -> Left wipe)
+    function projectTextIn(node, { duration = 400, delay = 450 }) {
+        return {
+            duration,
+            delay,
+            easing: cubicOut,
+            css: (t) => {
+                return `
+                    opacity: ${Math.min(1, t * 1.5)};
+                    -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 25%, black 55%, black 100%);
+                    mask-image: linear-gradient(to right, transparent 0%, transparent 25%, black 55%, black 100%);
+                    -webkit-mask-size: 300% 100%;
+                    mask-size: 300% 100%;
+                    -webkit-mask-position: ${t * 100}% 0;
+                    mask-position: ${t * 100}% 0;
+                `;
+            }
+        };
+    }
+
+    // Disappearing: Left side disappears first, right side disappears last (Left -> Right wipe)
+    function projectTextOut(node, { duration = 350, delay = 0 }) {
+        return {
+            duration,
+            delay,
+            easing: cubicIn,
+            css: (t) => {
+                return `
+                    opacity: ${Math.min(1, t * 1.5)};
+                    -webkit-mask-image: linear-gradient(to right, transparent 0%, transparent 25%, black 55%, black 100%);
+                    mask-image: linear-gradient(to right, transparent 0%, transparent 25%, black 55%, black 100%);
+                    -webkit-mask-size: 300% 100%;
+                    mask-size: 300% 100%;
+                    -webkit-mask-position: ${t * 100}% 0;
+                    mask-position: ${t * 100}% 0;
+                `;
+            }
+        };
+    }
 
     // Get initial index from sessionStorage (for return navigation) - defined early for use in initialization
     function getStoredIndex() {
@@ -45,9 +87,15 @@
     let windowWidth = $state(browser ? window.innerWidth : 1920);
     let windowHeight = $state(browser ? window.innerHeight : 1080);
 
+    let resizeTick = false;
     function updateViewport() {
-        windowWidth = window.innerWidth;
-        windowHeight = window.innerHeight;
+        if (resizeTick) return;
+        requestAnimationFrame(() => {
+            windowWidth = window.innerWidth;
+            windowHeight = window.innerHeight;
+            resizeTick = false;
+        });
+        resizeTick = true;
     }
 
     let viewportMode = $derived(
@@ -80,10 +128,13 @@
             frameWidth * (activeLayout.descriptionMaxWidthRatio ?? 0.42),
         );
 
+        const focusY = activeLayout.focusY ?? 0.56;
+
         return `
             --info-width: ${width}px;
             --info-right: ${right}px;
             --info-bottom: ${bottom}px;
+            --focus-y: ${focusY};
             --title-scale: ${activeLayout.titleScale ?? 1};
             --title-max-width: ${titleMaxWidth}px;
             --description-max-width: ${descriptionMaxWidth}px;
@@ -229,7 +280,8 @@
 
 <div class={`projects-page mode-${viewportMode}`}>
     <div class="projects-frame" style={`width: ${frameWidth}px;`}>
-    <!-- Back button above header -->
+        <div class="top-gradient"></div>
+        <!-- Back button above header -->
     <div class="back-button-container">
         <BackButton href="/" />
     </div>
@@ -237,7 +289,7 @@
     <!-- Page title with view transition -->
     <header class="page-header">
         <h1
-            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-linear-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
+            class="text-[2.81rem] sm:text-[3.375rem] md:text-[3rem] lg:text-[3.75rem] xl:text-[4.5rem] bg-linear-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
             style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
         >
             projects
@@ -270,15 +322,21 @@
     <!-- Spotlight project info panel -->
     {#if spotlightProject}
         <aside class="spotlight-info mode-{viewportMode}" style={spotlightInfoStyle}>
-            <div class="info-content">
-                <h2 class="project-title" style="text-transform: lowercase;">
-                    {spotlightProject.title}
-                </h2>
-                <p class="project-year">{spotlightProject.year}</p>
-                <p class="project-description">
-                    {spotlightProject.description}
-                </p>
-            </div>
+            {#key spotlightProject.slug || spotlightProject.title}
+                <div
+                    class="info-content"
+                    in:projectTextIn={{ duration: 400, delay: 500 }}
+                    out:projectTextOut={{ duration: 350 }}
+                >
+                    <h2 class="project-title" style="text-transform: lowercase;">
+                        {spotlightProject.title}
+                    </h2>
+                    <p class="project-year">{spotlightProject.year}</p>
+                    <p class="project-description">
+                        {spotlightProject.description}
+                    </p>
+                </div>
+            {/key}
         </aside>
     {/if}
 
@@ -348,11 +406,11 @@
         left: 0;
         right: 0;
         bottom: 0;
-        height: min(10vh, 110px);
+        height: min(25vh, 250px);
         background: linear-gradient(
             to top,
             rgba(0, 0, 0, 0.95) 0%,
-            rgba(0, 0, 0, 0.82) 28%,
+            rgba(0, 0, 0, 0.82) 40%,
             rgba(0, 0, 0, 0) 100%
         );
         pointer-events: none;
@@ -361,20 +419,20 @@
     }
 
     .projects-frame .top-gradient {
-        content: "";
         position: absolute;
         left: 0;
         right: 0;
         top: 0;
-        height: min(10vh, 110px);
+        height: min(25vh, 250px);
         background: linear-gradient(
             to bottom,
             rgba(0, 0, 0, 0.95) 0%,
-            rgba(0, 0, 0, 0.82) 28%,
+            rgba(0, 0, 0, 0.82) 40%,
             rgba(0, 0, 0, 0) 100%
         );
         pointer-events: none;
         z-index: 110;
+        display: block;
     }
 
     .projects-page::before {
@@ -383,12 +441,12 @@
         top: 0;
         left: 0;
         right: 0;
-        height: 45vh;
+        height: 60vh;
         background: linear-gradient(
             to bottom,
             rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.9) 25%,
-            rgba(0, 0, 0, 0.5) 50%,
+            rgba(0, 0, 0, 0.95) 30%,
+            rgba(0, 0, 0, 0.6) 65%,
             transparent 100%
         );
         pointer-events: none;
@@ -401,12 +459,12 @@
         bottom: 0;
         left: 0;
         right: 0;
-        height: 45vh;
+        height: 60vh;
         background: linear-gradient(
             to top,
             rgba(0, 0, 0, 1) 0%,
-            rgba(0, 0, 0, 0.9) 25%,
-            rgba(0, 0, 0, 0.5) 50%,
+            rgba(0, 0, 0, 0.95) 30%,
+            rgba(0, 0, 0, 0.6) 65%,
             transparent 100%
         );
         pointer-events: none;
@@ -438,65 +496,68 @@
     .spotlight-info {
         position: absolute;
         right: var(--info-right, 20%);
-        top: 50%;
-        transform: translateY(-50%);
-        width: min(var(--info-width, 500px), calc(100vw - 32px));
+        top: calc(var(--focus-y, 0.56) * 100%);
+        height: 0;
+        width: min(var(--info-width, 520px), calc(100vw - 32px));
         z-index: 260;
         pointer-events: none;
-        opacity: 0;
-        animation: fadeInInfo 0.3s ease-out forwards;
-    }
-
-    @keyframes fadeInInfo {
-        from {
-            opacity: 0;
-            transform: translateY(-50%) translateX(20px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(-50%) translateX(0);
-        }
     }
 
     .info-content {
-        padding: 0;
-        position: relative;
+        position: absolute;
+        right: 0;
+        top: 0;
+        transform: translateY(-50%);
+        padding: 0 16px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
         text-align: right;
+        width: 100%;
         background: transparent;
+        will-change: opacity, mask-image;
     }
 
     .project-title {
-        font-size: clamp(2.1rem, 4vw, 3.3rem);
+        font-size: clamp(2.0rem, 3.8vw, 3.5rem);
         font-weight: 700;
         color: white;
-        margin: 0 0 8px 0;
-        max-width: min(100%, var(--title-max-width, 500px));
-        margin-left: auto;
-        background: linear-gradient(to bottom, white, rgba(255, 255, 255, 0.7));
+        margin: 0 0 6px 0;
+        width: 100%;
+        max-width: 100%;
+        text-align: right;
+        overflow-wrap: break-word;
+        word-break: normal;
+        padding-right: 4px;
+        background: linear-gradient(to bottom, white, rgba(255, 255, 255, 0.75));
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
         font-family: var(--heading-font, "Italiana", serif);
         text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5);
-        transform: scale(var(--title-scale, 1));
-        transform-origin: right center;
+        line-height: 1.15;
     }
 
     .project-year {
-        font-size: 1.32rem;
-        color: rgba(255, 255, 255, 0.6);
-        margin: 0 0 24px 0;
-        letter-spacing: 0.1em;
+        font-size: 1.2rem;
+        color: rgba(255, 255, 255, 0.55);
+        margin: 0 0 16px 0;
+        width: 100%;
+        text-align: right;
+        font-family: system-ui, -apple-system, sans-serif;
+        letter-spacing: 0.15em;
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
     }
 
     .project-description {
-        font-size: 1.11rem;
-        line-height: 1.36;
+        font-size: 1.1rem;
+        line-height: 1.5;
         color: rgba(255, 255, 255, 0.7);
         margin: 0;
-        max-width: min(100%, var(--description-max-width, 500px));
-        margin-left: auto;
+        width: 100%;
+        max-width: 480px;
+        text-align: right;
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
     }
 
@@ -515,6 +576,13 @@
 
     .mode-square .spotlight-info,
     .mode-mobile .spotlight-info {
+        top: auto;
+        height: auto;
+    }
+
+    .mode-square .info-content,
+    .mode-mobile .info-content {
+        position: relative;
         top: auto;
         transform: none;
     }

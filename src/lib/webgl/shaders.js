@@ -413,6 +413,12 @@ uniform float u_cornerRadius;
 uniform vec2 u_cellCenter;   // centroid in pixel space
 uniform float u_maxDepth;    // max inscribed distance for normalization
 
+// The rectangle this cell's image is mapped across, in pixel space with y
+// measured from the top: (x, y, width, height). Lets several cells share one
+// canvas and still each fill their own box with their own image. Set it to
+// (0, 0, resolution) and the mapping is identical to using the whole canvas.
+uniform vec4 u_cellBox;
+
 // Refraction
 uniform float u_refThickness;
 uniform float u_refFactor;
@@ -577,9 +583,12 @@ void main() {
     // Compute rounded polygon SDF for glass depth and visual edges
     float sdf = rawSdf - u_cornerRadius;
 
-    // Anti-aliased edge: combine rounded visual edge with strict boundary mask
-    float maskAa = smoothstep(1.0, -1.0, rawSdf);
-    float aa = smoothstep(1.0, -1.0, sdf) * maskAa;
+    // Anti-aliased edge: combine rounded visual edge with strict boundary mask.
+    // The band is wider than a single pixel because these shapes taper to very
+    // acute points, and a 1px ramp leaves those tips crawling with aliasing as
+    // the shape animates. Still comfortably inside the rasterisation margin.
+    float maskAa = smoothstep(1.75, -1.75, rawSdf);
+    float aa = smoothstep(1.75, -1.75, sdf) * maskAa;
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
@@ -601,9 +610,15 @@ void main() {
     vec3 normal3D = getInflatedNormal(grad, depth, maxD);
     vec2 normal = normal3D.xy;
 
+    // Position within this cell's own box, in the same orientation as v_uv.
+    vec2 boxUV = vec2(
+        (pixelPos.x - u_cellBox.x) / max(u_cellBox.z, 1.0),
+        1.0 - (pixelPos.y - u_cellBox.y) / max(u_cellBox.w, 1.0)
+    );
+
     // Texture UVs with aspect correction
-    vec2 texUVNew = applyTransform(getTexUV(uv, u_textureSize, u_resolution), u_imageTransform);
-    vec2 texUVOld = applyTransform(getTexUV(uv, u_textureSizeOld, u_resolution), u_imageTransformOld);
+    vec2 texUVNew = applyTransform(getTexUV(boxUV, u_textureSize, u_cellBox.zw), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(boxUV, u_textureSizeOld, u_cellBox.zw), u_imageTransformOld);
 
     // ──── Combined refraction: Snell edge + spherical-lens center ────
     // Edge-band Snell refraction
@@ -624,7 +639,7 @@ void main() {
     // Gentle barrel distortion across full face (IOR-based) - increased by 5x
     float lensStrength = (u_refFactor - 1.0) * 0.20 * edgeDistNorm;
     vec2 lensOffset = -normalize(centerVec + vec2(0.001)) * lensStrength;
-    lensOffset /= u_resolution; // convert to UV space
+    lensOffset /= u_cellBox.zw; // convert to the cell's UV space
 
     // Total displacement = Snell edge bend + spherical lens center
     float effectStrength = u_transition;

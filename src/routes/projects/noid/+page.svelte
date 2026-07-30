@@ -872,6 +872,12 @@
     {/if}
 </div>
 
+<!-- Holds the page black on arrival, then fades away to reveal it. Home fades
+     out to black on exit, so this picks the handover up. Kept outside
+     .page-container, which is a fixed-position stacking context and would trap
+     the cover below the layout's scroll progress line. -->
+<div class="page-fade-cover"></div>
+
 <style>
     /* ============ BASE STYLES ============ */
     .page-container {
@@ -884,6 +890,39 @@
         height: 100vh;
         transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
         box-sizing: border-box;
+        /* No scrollbar on this page — it sat on top of the navigator's
+           triangular info panel, which runs to the right edge of the viewport. */
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .page-container::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* ============ ARRIVAL FADE ============ */
+    .page-fade-cover {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        background: #000;
+        pointer-events: none;
+        /* 400ms fully black, then a half-second fade off. Written as a keyframe
+           rather than a transition because a transition from a state that was
+           never painted is skipped outright. */
+        animation: noid-fade-from-black 900ms ease-out forwards;
+    }
+
+    @keyframes noid-fade-from-black {
+        0% {
+            opacity: 1;
+        }
+        44% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+        }
     }
 
     :global(::selection) {
@@ -1780,8 +1819,8 @@
         gap: 20px;
         padding: 52px 0;
         height: 100%;
-        width: 75%;
-        max-width: 400px;
+        width: 78%;
+        max-width: 440px;
         margin: 0 auto;
         box-sizing: border-box;
     }
@@ -1797,8 +1836,10 @@
     /* Cell title — view-transitioned from navigator on open */
     .lb-cell-title {
         font-family: "Italiana", serif;
-        font-size: clamp(2rem, 3vw, 3.4rem);
-        font-weight: 400;
+        font-size: clamp(2.2rem, 3.2vw, 3.6rem);
+        /* Matches the navigator's info-title, so the shared view transition
+           morphs between two glyphs of the same weight instead of thinning out. */
+        font-weight: 600;
         color: #111;
         margin: 0;
         line-height: 1.0;
@@ -1815,24 +1856,24 @@
     /* Image group sub-title */
     .lb-group-title {
         font-family: "Italiana", serif;
-        font-size: 1.15rem;
+        font-size: 1.35rem;
         font-weight: 400;
-        color: #666;
+        color: #4a4a4a;
         margin: 0;
         text-transform: lowercase;
         letter-spacing: 0.04em;
-        border-left: 2px solid rgba(0, 0, 0, 0.1);
-        padding-left: 10px;
+        border-left: 2px solid rgba(0, 0, 0, 0.14);
+        padding-left: 12px;
     }
 
     /* Image group description */
     .lb-group-desc {
         font-family: "Inter", system-ui, sans-serif;
-        font-size: 0.83rem;
-        line-height: 1.84;
-        color: #888;
+        font-size: 1.02rem;
+        line-height: 1.72;
+        color: #555;
         margin: 0;
-        max-width: 300px;
+        max-width: 380px;
     }
 
 

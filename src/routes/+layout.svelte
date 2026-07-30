@@ -59,19 +59,22 @@
 
   import { onMount } from "svelte";
   onMount(() => {
+    let ticking = false;
     const handleScroll = () => {
-      const scrollY = window.scrollY;
-      const winHeight = window.innerHeight;
-      const docHeight = document.documentElement.scrollHeight;
-      if (docHeight > winHeight) {
-        scrollPercent = (scrollY / (docHeight - winHeight)) * 100;
-      } else {
-        scrollPercent = 0;
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          const scrollY = window.scrollY;
+          const winHeight = window.innerHeight;
+          const docHeight = document.documentElement.scrollHeight;
+          scrollPercent = docHeight > winHeight ? (scrollY / (docHeight - winHeight)) * 100 : 0;
+          ticking = false;
+        });
+        ticking = true;
       }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll(); // Initial check
+    handleScroll();
 
     return () => {
       window.removeEventListener("scroll", handleScroll);

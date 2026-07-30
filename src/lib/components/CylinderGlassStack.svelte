@@ -9,6 +9,7 @@
         blurHShader,
         mainFragmentShaderPolygon
     } from "$lib/webgl/shaders.js";
+    import { ticker } from "$lib/ticker.js";
 
     /**
      * Draws every navigator cell into a single canvas with a single WebGL
@@ -282,28 +283,28 @@
         wake();
     }
 
+    const instanceId = Math.random().toString(36).substring(2, 9);
+    const tickerId = `glass-stack-${instanceId}`;
+
     function wake() {
         if (!isAnimating && isVisible && isInitialized) {
             isAnimating = true;
-            animationId = requestAnimationFrame(() => {
-                isAnimating = false;
-                render();
-            });
+            ticker.add(tickerId, render);
         }
     }
 
     // ── Draw ────────────────────────────────────────────────────────────
     function render() {
         isAnimating = false;
-        if (!gl || !renderer || !isInitialized) return;
+        if (!gl || !renderer || !isInitialized) return false;
 
         const w = canvas.width;
         const h = canvas.height;
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0) return false;
 
         // Quick dirty check — skip frame if cells haven't meaningfully changed
         const snapshot = cells.map(c => `${c.index}:${Math.round(c.cellH)}:${c.hovered}`).join('|');
-        if (snapshot === lastCellSnapshot) return;
+        if (snapshot === lastCellSnapshot) return false;
         lastCellSnapshot = snapshot;
 
         const main = renderer.getPass("main");
@@ -428,6 +429,7 @@
     });
 
     onDestroy(() => {
+        ticker.remove(tickerId);
         if (animationId) cancelAnimationFrame(animationId);
         resizeObserver?.disconnect();
         intersectionObserver?.disconnect();

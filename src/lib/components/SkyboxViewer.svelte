@@ -3,6 +3,7 @@
     import { cloudSettings } from "$lib/cloudSettings.svelte.js";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
     import { diagnoseWebGL2 } from "$lib/webgl/context.js";
+    import { ticker } from "$lib/ticker.js";
 
     let {
         imageUrl = '',
@@ -380,12 +381,11 @@
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
 
-        function frame() {
-            animId = requestAnimationFrame(frame);
-            if (contextLost || !gl) return;
+        function frame(timeInfo) {
+            if (contextLost || !gl) return false;
 
-            const now = performance.now();
-            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            const now = timeInfo ? timeInfo.timestamp : performance.now();
+            const dt = timeInfo ? timeInfo.delta / 1000 : Math.min((now - lastTime) / 1000, 0.1);
             lastTime = now;
 
             // Governor: sustained slow frames step the quality down. 40ms ~= 25fps;
@@ -442,10 +442,10 @@
             // A still panorama draws once and then hands the GPU back entirely —
             // no rAF, no shader work, until something invalidates it.
             if (!animated) {
-                if (!needsDraw) { stop(); return; }
+                if (!needsDraw) { stop(); return false; }
                 needsDraw = false;
                 draw((now - startTime) / 1000);
-                return;
+                return false;
             }
 
             needsDraw = false;
@@ -453,10 +453,14 @@
         }
 
         function start() {
-            if (animId == null && !disposed && !contextLost) {
+            if (!disposed && !contextLost) {
                 lastTime = performance.now();
-                animId = requestAnimationFrame(frame);
+                ticker.add("skybox-viewer", frame);
             }
+        }
+
+        function stop() {
+            ticker.remove("skybox-viewer");
         }
 
         function invalidate() {
@@ -474,10 +478,6 @@
             status = 'Retrying…';
             if (init()) { status = ''; canRetry = false; invalidate(); }
         };
-
-        function stop() {
-            if (animId != null) { cancelAnimationFrame(animId); animId = null; }
-        }
 
         // --- pointer drag, wired into the component-scope delegates ---
         pointer.down = (e) => {

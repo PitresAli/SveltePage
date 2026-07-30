@@ -4,6 +4,7 @@
     import { MultiPassRenderer } from "$lib/webgl/MultiPassRenderer.js";
     import { computeGaussianKernel } from "$lib/webgl/gaussianKernel.js";
     import { vertexShader, blurVShader, blurHShader, mainFragmentShader, mainFragmentShaderPolygon } from "$lib/webgl/shaders.js";
+    import { ticker } from "$lib/ticker.js";
 
     let {
         imageSrc = "",
@@ -61,6 +62,15 @@
         imageTransform = [1.0, 0.0, 0.0],
         // Performance: 'high' | 'medium' | 'low' | 'auto'
         quality = 'auto',
+        // Rasterise only the polygon's silhouette in the final pass instead of
+        // the whole canvas. The shape shader writes transparent black outside
+        // the polygon anyway, so the result is identical — it just stops paying
+        // for fragments it throws away, which for a thin slanted cell in a tall
+        // box is the large majority of them. Only valid for 4-vertex convex
+        // polygons (shapeMode 'polygon').
+        rasterizeShape = false,
+        // Override for the per-canvas backing-store pixel cap.
+        pixelBudget = null,
     } = $props();
 
     // Map legacy IOR props to dispersion offsets if provided
@@ -110,6 +120,80 @@
     // uniform vectors that weak drivers may spill.
     const MAX_VERTS = 8;
     const polyData = new Float32Array(MAX_VERTS * 2);
+
+    // Scratch buffers for the main pass silhouette.
+    const clipStrip = new Float32Array(8);
+    const grownPoly = new Float32Array(8);
+
+    // How far past the polygon edge to rasterise, in canvas pixels. The shader
+    // anti-aliases over `smoothstep(1.0, -1.0, rawSdf)`, i.e. one pixel either
+    // side of the boundary, so anything above 2 is safe. Measured here rather
+    // than in the caller's logical space because that is where the shader's
+    // pixel budget can shrink an assumed margin below the AA band.
+    const RASTER_MARGIN_PX = 3;
+
+    // Outward unit normal of edge (x0,y0)→(x1,y1), oriented away from (cx,cy).
+    function edgeNormal(x0, y0, x1, y1, cx, cy, out) {
+        let nx = -(y1 - y0);
+        let ny = x1 - x0;
+        const len = Math.hypot(nx, ny) || 1;
+        nx /= len;
+        ny /= len;
+        if (nx * ((x0 + x1) / 2 - cx) + ny * ((y0 + y1) / 2 - cy) < 0) {
+            nx = -nx;
+            ny = -ny;
+        }
+        out[0] = nx;
+        out[1] = ny;
+    }
+
+    const nPrev = [0, 0];
+    const nNext = [0, 0];
+
+    /**
+     * Offset a 4-vertex convex polygon outward by `margin` along each corner's
+     * miter, so the grown shape still contains every anti-aliased fragment
+     * however acute the corner is.
+     * @param {Float32Array} poly - 8 values, polygon order, canvas pixels
+     * @param {number} margin
+     * @param {Float32Array} out - 8 values, polygon order
+     */
+    function growPolygon(poly, margin, out) {
+        let cx = 0;
+        let cy = 0;
+        for (let i = 0; i < 8; i += 2) {
+            cx += poly[i];
+            cy += poly[i + 1];
+        }
+        cx /= 4;
+        cy /= 4;
+
+        for (let i = 0; i < 4; i++) {
+            const p = i * 2;
+            const a = ((i + 3) % 4) * 2;
+            const b = ((i + 1) % 4) * 2;
+            edgeNormal(poly[a], poly[a + 1], poly[p], poly[p + 1], cx, cy, nPrev);
+            edgeNormal(poly[p], poly[p + 1], poly[b], poly[b + 1], cx, cy, nNext);
+
+            let mx = nPrev[0] + nNext[0];
+            let my = nPrev[1] + nNext[1];
+            const len = Math.hypot(mx, my) || 1;
+            mx /= len;
+            my /= len;
+
+            // Miter length grows as the corner gets sharper; cap it so a
+            // degenerate corner cannot blow the quad up.
+            const reach = margin / Math.max(mx * nNext[0] + my * nNext[1], 0.2);
+            out[p] = poly[p] + mx * reach;
+            out[p + 1] = poly[p + 1] + my * reach;
+        }
+    }
+
+    // The blur passes are skipped outright at low quality, so their RGBA16F
+    // framebuffers are pure waste there — 8 bytes per pixel, two of them, per
+    // instance. Shrink them to 1x1 instead of allocating a full backing store.
+    const BLUR_PASSES = new Set(['vBlur', 'hBlur']);
+    let lastBlurSuspended = null;
 
     // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
@@ -161,6 +245,16 @@
         const fragShader = (shapeMode === 'polygon' || shapeMode === 'rectangle') ? mainFragmentShaderPolygon : mainFragmentShader;
         renderer.addPass('main', vertexShader, fragShader, true);
 
+        // Each pass allocates its framebuffer at the current canvas size on
+        // construction, so apply the blur suspension straight away rather than
+        // waiting for a resize that may never come.
+        lastBlurSuspended = resolvedQuality === 'low';
+        renderer.resize(
+            canvas.width,
+            canvas.height,
+            lastBlurSuspended ? BLUR_PASSES : null
+        );
+
         // Create image textures
         texture = gl.createTexture();
         textureOld = gl.createTexture();
@@ -209,11 +303,14 @@
         img.src = imageSrc;
     }
 
+    const instanceId = Math.random().toString(36).substring(2, 9);
+    const tickerId = `liquid-glass-${instanceId}`;
+
     function wake() {
         // Only start if not already running, visible, and initialized
         if (!isAnimating && isVisible && isInitialized) {
             isAnimating = true;
-            render();
+            ticker.add(tickerId, render);
         }
     }
 
@@ -225,7 +322,7 @@
         if (!gl || !isInitialized || !renderer) {
             // Stop loop if things are broken/not ready
             isAnimating = false;
-            return;
+            return false;
         }
 
         const currentTime = (performance.now() - startTime) / 1000;
@@ -295,6 +392,9 @@
         // Resolution & time
         main.setUniform('u_resolution', resolution);
         main.setUniform('u_time', currentTime);
+        // One cell per canvas here, so its box is the whole canvas — this
+        // reproduces the mapping the shader used before u_cellBox existed.
+        main.setUniform('u_cellBox', [0, 0, w, h]);
 
         // Hover & transition
         main.setUniform('u_hovered', hoverValue);
@@ -392,6 +492,24 @@
         // Quality
         main.setUniform('u_quality', qualityValue);
 
+        // Restrict rasterisation to the shape's silhouette when asked. The
+        // canvas is cleared first, so the fragments we no longer draw stay
+        // transparent — exactly what the shader wrote there before.
+        if (rasterizeShape && shapeMode === 'polygon' && polygonVertices.length === 8) {
+            // polyData already holds the polygon in canvas pixels.
+            growPolygon(polyData, RASTER_MARGIN_PX, grownPoly);
+            // Polygon order 0,1,2,3 → triangle-strip order 0,1,3,2.
+            const order = [0, 1, 3, 2];
+            for (let k = 0; k < 4; k++) {
+                const src = order[k] * 2;
+                clipStrip[k * 2] = (grownPoly[src] / w) * 2 - 1;
+                clipStrip[k * 2 + 1] = 1 - (grownPoly[src + 1] / h) * 2;
+            }
+            main.setGeometry(clipStrip);
+        } else {
+            main.resetGeometry();
+        }
+
         // Clear screen framebuffer before main pass
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, w, h);
@@ -410,8 +528,7 @@
             transitionValue = transitionTarget;
             imageMix = 1.0;
             isAnimating = false;
-        } else {
-            animationId = requestAnimationFrame(render);
+            return false;
         }
     }
 
@@ -426,23 +543,29 @@
             // Clamp the backing store to a pixel budget — uniformly on both
             // axes so the aspect ratio (and therefore the single logical→pixel
             // scale used for the polygon uniforms) stays valid.
-            const budget = mobilePerformance.maxGlassPixels;
+            const budget = pixelBudget ?? mobilePerformance.maxGlassPixels;
             const wanted = (cw * dpr) * (ch * dpr);
             renderScale = wanted > budget ? Math.sqrt(budget / wanted) : 1;
 
             const pw = Math.round(cw * dpr * renderScale);
             const ph = Math.round(ch * dpr * renderScale);
 
-            if ((pw !== lastCanvasW || ph !== lastCanvasH) && pw > 0 && ph > 0) {
-                canvas.width = pw;
-                canvas.height = ph;
-                canvas.style.width = cw + "px";
-                canvas.style.height = ch + "px";
-                lastCanvasW = pw;
-                lastCanvasH = ph;
+            const blurSuspended = resolvedQuality === 'low';
+            const sizeChanged = pw !== lastCanvasW || ph !== lastCanvasH;
+
+            if ((sizeChanged || blurSuspended !== lastBlurSuspended) && pw > 0 && ph > 0) {
+                if (sizeChanged) {
+                    canvas.width = pw;
+                    canvas.height = ph;
+                    canvas.style.width = cw + "px";
+                    canvas.style.height = ch + "px";
+                    lastCanvasW = pw;
+                    lastCanvasH = ph;
+                }
+                lastBlurSuspended = blurSuspended;
 
                 if (renderer) {
-                    renderer.resize(pw, ph);
+                    renderer.resize(pw, ph, blurSuspended ? BLUR_PASSES : null);
                 }
                 wake();
             }
@@ -451,15 +574,25 @@
             const size = Math.min(cw, ch);
             const pixelSize = Math.round(size * dpr);
 
-            if (pixelSize !== lastCanvasSize && pixelSize > 0) {
-                canvas.width = pixelSize;
-                canvas.height = pixelSize;
-                canvas.style.width = size + "px";
-                canvas.style.height = size + "px";
-                lastCanvasSize = pixelSize;
+            const blurSuspended = resolvedQuality === 'low';
+            const sizeChanged = pixelSize !== lastCanvasSize;
+
+            if ((sizeChanged || blurSuspended !== lastBlurSuspended) && pixelSize > 0) {
+                if (sizeChanged) {
+                    canvas.width = pixelSize;
+                    canvas.height = pixelSize;
+                    canvas.style.width = size + "px";
+                    canvas.style.height = size + "px";
+                    lastCanvasSize = pixelSize;
+                }
+                lastBlurSuspended = blurSuspended;
 
                 if (renderer) {
-                    renderer.resize(pixelSize, pixelSize);
+                    renderer.resize(
+                        pixelSize,
+                        pixelSize,
+                        blurSuspended ? BLUR_PASSES : null
+                    );
                 }
                 wake();
             }
@@ -486,6 +619,7 @@
     });
 
     onDestroy(() => {
+        ticker.remove(tickerId);
         if (animationId) {
             cancelAnimationFrame(animationId);
         }
@@ -522,6 +656,13 @@
     $effect(() => {
         const _ = renderingDeps;
         wake();
+    });
+
+    // Framebuffer sizing depends on the quality tier and the budget, neither of
+    // which the ResizeObserver sees.
+    $effect(() => {
+        const _ = [resolvedQuality, pixelBudget];
+        if (isInitialized) handleResize();
     });
 </script>
 

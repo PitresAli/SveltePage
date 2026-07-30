@@ -6,6 +6,7 @@
         projectCoverSettings,
         viewportLayoutSettings,
     } from "$lib/projectCoverSettings.svelte.js";
+    import { ticker } from "$lib/ticker.js";
 
     let {
         projects = [],
@@ -55,14 +56,16 @@
         spotlightIndex = initialIndex;
 
         window.addEventListener("wheel", handleWheel, { passive: false });
+        window.addEventListener("keydown", handleKeydown);
 
-        // Initial spotlight notification
         if (onSpotlightChange && projects.length > 0) {
             onSpotlightChange(projects[spotlightIndex], spotlightIndex);
         }
 
         return () => {
             window.removeEventListener("wheel", handleWheel);
+            window.removeEventListener("keydown", handleKeydown);
+            ticker.remove("carousel-scroll");
         };
     });
 
@@ -147,7 +150,17 @@
 
         if (!isAnimating) {
             isAnimating = true;
-            animateScroll();
+            ticker.add("carousel-scroll", animateScroll);
+        }
+    }
+
+    function handleKeydown(e) {
+        if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            stepSpotlight(-1);
+        } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+            e.preventDefault();
+            stepSpotlight(1);
         }
     }
 
@@ -214,21 +227,38 @@
         isSwiping = false;
     }
 
+    // Position cache: avoid trig recomputation when scrollOffset rounds to same bucket
+    let posCache = $state(new Map());
+    const CACHE_BUCKET = 0.01;
+
+    function getCachedAngleAndPos(projectIndex) {
+        const key = projectIndex;
+        const cached = posCache.get(key);
+        const bucket = Math.round(scrollOffset / CACHE_BUCKET);
+        if (cached && cached.bucket === bucket) return cached;
+        const angle = getProjectAngle(projectIndex);
+        const pos = angleToPosition(angle);
+        const tangentRotation = -angle + (activeLayout.rotationOffset ?? 0);
+        const entry = { angle, pos, tangentRotation, bucket };
+        if (posCache.size > 200) posCache.clear();
+        posCache.set(key, entry);
+        return entry;
+    }
+
     function animateScroll() {
-        // Spring interpolation toward target
         const diff = targetScrollOffset - scrollOffset;
 
         if (Math.abs(diff) < 0.001) {
             scrollOffset = targetScrollOffset;
             isAnimating = false;
+            posCache.clear();
             updateSpotlight();
-            return;
+            return false;
         }
 
         scrollOffset += diff * projectCoverSettings.scrollSmoothing;
+        posCache.clear();
         updateSpotlight();
-
-        animationFrame = requestAnimationFrame(animateScroll);
     }
 
     function updateSpotlight() {
@@ -343,21 +373,20 @@
     {/if}
 
     {#each projects as project, i}
-        {@const angle = getProjectAngle(i)}
-        {@const pos = angleToPosition(angle)}
+        {@const data = getCachedAngleAndPos(i)}
         {@const isSpotlight = i === spotlightIndex}
-        {@const tangentRotation = -angle + (activeLayout.rotationOffset ?? 0)}
+        {@const pos = data.pos}
+        {@const tangentRotation = data.tangentRotation}
+        {@const rotDeg = data.angle}
 
         <div
             class="cover-wrapper"
             class:spotlight={isSpotlight}
             style="
-                left: {pos.x}px;
-                top: {pos.y}px;
-                transform: translate(-50%, -50%) rotate({tangentRotation}deg) scale({isSpotlight
+                transform: translate({pos.x}px, {pos.y}px) translate(-50%, -50%) rotate({tangentRotation}deg) scale({isSpotlight
                 ? activeLayout.spotlightScale
                 : 1});
-                z-index: {isSpotlight ? 100 : 50 - Math.abs(angle)};
+                z-index: {isSpotlight ? 100 : 50 - Math.abs(rotDeg)};
                 --carousel-duration: {projectCoverSettings.carouselDuration}s;
             "
         >
@@ -366,7 +395,7 @@
                 {isSpotlight}
                 {isFrozen}
                 startExpanded={isSpotlight && startExpanded}
-                {angle}
+                angle={rotDeg}
                 onclick={(e) => handleCoverClick(e, project, i)}
                 {allowManualSpin}
                 transitionName={isSpotlight ? "project-cover" : ""}
@@ -387,21 +416,18 @@
 
     .cover-wrapper {
         position: absolute;
+        left: 0;
+        top: 0;
         transition:
-            left var(--carousel-duration, 0.8s) cubic-bezier(0.33, 1, 0.68, 1),
-            top var(--carousel-duration, 0.8s) cubic-bezier(0.33, 1, 0.68, 1),
             transform var(--carousel-duration, 0.8s)
                 cubic-bezier(0.33, 1, 0.68, 1),
             z-index 0.2s;
         pointer-events: auto;
+        will-change: transform;
     }
 
     .cover-wrapper.spotlight {
         transition:
-            left calc(var(--carousel-duration, 0.8s) * 0.875)
-                cubic-bezier(0.33, 1, 0.68, 1),
-            top calc(var(--carousel-duration, 0.8s) * 0.875)
-                cubic-bezier(0.33, 1, 0.68, 1),
             transform calc(var(--carousel-duration, 0.8s) * 0.875)
                 cubic-bezier(0.33, 1, 0.68, 1),
             z-index 0s;

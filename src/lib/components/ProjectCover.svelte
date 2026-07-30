@@ -1,6 +1,7 @@
 <script>
     import { onMount, onDestroy } from "svelte";
     import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
+    import { ticker } from "$lib/ticker.js";
 
     let {
         project,
@@ -212,14 +213,13 @@
         showGlassOverlay = true;
     }
 
-    let rotationAnimationId;
+    const instanceId = Math.random().toString(36).substring(2, 9);
+    const tickerId = `cover-rotate-${instanceId}`;
     const FRICTION = 0.985; // How quickly momentum decays (closer to 1 = slower decay)
     const MIN_VELOCITY = 0.01; // Stop spinning below this threshold
 
     function startRotation() {
-        if (rotationAnimationId) return;
-
-        function animate() {
+        ticker.add(tickerId, () => {
             // Apply base rotation speed plus any momentum from dragging
             const baseSpeed = projectCoverSettings.rotationSpeed;
             rotation += baseSpeed + rotationVelocity;
@@ -237,17 +237,11 @@
             // Normalize rotation
             if (rotation >= 360) rotation -= 360;
             if (rotation < 0) rotation += 360;
-
-            rotationAnimationId = requestAnimationFrame(animate);
-        }
-        rotationAnimationId = requestAnimationFrame(animate);
+        });
     }
 
     function stopRotation() {
-        if (rotationAnimationId) {
-            cancelAnimationFrame(rotationAnimationId);
-            rotationAnimationId = null;
-        }
+        ticker.remove(tickerId);
         rotation = 0;
         rotationVelocity = 0;
     }
@@ -405,6 +399,7 @@
     });
 
     onDestroy(() => {
+        ticker.remove(tickerId);
         if (rotationTimeout) clearTimeout(rotationTimeout);
         if (rotationAnimationId) cancelAnimationFrame(rotationAnimationId);
         if (pendingSpotlightTimeout) clearTimeout(pendingSpotlightTimeout);

@@ -1,9 +1,10 @@
 <script>
-    import LiquidGlass from "./LiquidGlass.svelte";
+    import CylinderGlassStack from "./CylinderGlassStack.svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
     import { fade } from "svelte/transition";
     import { Spring } from "svelte/motion";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
+    import { ticker } from "$lib/ticker.js";
 
     let { onStepChange, onCylinderClick, logoSrc = "/assets/projects/noid/Logo.svg", isCellEntered = false, expandedCellIdx = -1 } = $props();
 
@@ -170,18 +171,14 @@
     const N = processSteps.length;
 
     // ── Interaction state ───────────────────────────────────────────────
-    let scrollContainer = $state();
     let itemRefs = $state(Array(N).fill(null));
     let selectedIdx = $state(-1);
     let hoveredIdx = $state(-1);
-    let scrollDistances = $state(Array(N).fill(0));
-    let scrollOffsets = $state(Array(N).fill(0)); // Signed distance from center
     let innerWidth = $state(0);
     let isMobile = $state(false);
     let showBottomGradient = $state(true);
     let pendingOpenIdx = $state(-1);
     let parallaxY = $state(0);
-    // Cell height expansion state (for 2× scale animation on lightbox open)
     let cellScaleYArr = $state(Array(N).fill(1));
     let scaleAnimRef = null;
     const SCROLL_MULTIPLIER = 1.6;
@@ -196,10 +193,11 @@
             update();
             window.addEventListener("resize", update);
 
+            // Cache DOM references once instead of querying every rAF tick
+            let container = document.querySelector('.stack-container');
+            let navWrap = document.querySelector('.rect-nav-wrap');
+
             let ticking = false;
-            // Cache the DOM lookups — these ran on every scroll frame
-            let container = null;
-            let navWrap = null;
             const handleScroll = () => {
                 if (!ticking) {
                     requestAnimationFrame(() => {
@@ -215,47 +213,40 @@
                         const containerW = Math.min(window.innerWidth, 1600);
                         const containerH = containerW * (maxVirtualH / 1600);
                         const scrollableDistance = maxVirtualH * SCROLL_MULTIPLIER;
-                        const wrapH = scrollableDistance + windowH;
 
                         let stickyProgress = -wrapRect.top / scrollableDistance;
                         stickyProgress = Math.max(0, Math.min(1, stickyProgress));
 
-                        // Use a purely linear speed that is faster overall
-                        let easedProgress = stickyProgress;
-
-                        const targetVirtualY = scrollTargets[0] + easedProgress * (scrollTargets[N-1] - scrollTargets[0]);
+                        const targetVirtualY = scrollTargets[0] + stickyProgress * (scrollTargets[N-1] - scrollTargets[0]);
 
                         const scale = containerH / maxVirtualH;
-                        // On mobile, focus the cell higher up the screen (e.g., 40%) so it doesn't feel too low
                         const centerRatio = mobilePerformance.isMobile ? 0.40 : 0.58;
                         const centerY = windowH * centerRatio;
                         const simulatedTop = centerY - targetVirtualY * scale;
                         parallaxY = simulatedTop - (windowH / 2) + (containerH / 2);
 
-                        const virtualY = targetVirtualY;
-
                         showBottomGradient = wrapRect.top < windowH && wrapRect.bottom > 0;
 
                         let floatIdx = 0;
-                        if (virtualY <= scrollTargets[0]) {
+                        if (targetVirtualY <= scrollTargets[0]) {
                             floatIdx = 0;
-                        } else if (virtualY >= scrollTargets[N-1]) {
+                        } else if (targetVirtualY >= scrollTargets[N-1]) {
                             floatIdx = N - 1;
                         } else {
                             for (let i = 0; i < N - 1; i++) {
-                                if (virtualY >= scrollTargets[i] && virtualY <= scrollTargets[i+1]) {
-                                    let t = (virtualY - scrollTargets[i]) / (scrollTargets[i+1] - scrollTargets[i]);
+                                if (targetVirtualY >= scrollTargets[i] && targetVirtualY <= scrollTargets[i+1]) {
+                                    let t = (targetVirtualY - scrollTargets[i]) / (scrollTargets[i+1] - scrollTargets[i]);
                                     floatIdx = i + t;
                                     break;
                                 }
                             }
                         }
 
-                        // Apply the mathematical staircase plateau to ensure step-scrolls hit max focus
+                        // Staircase plateau using cubic instead of quintic — visually identical, fewer ops
                         function getStaircaseFloat(x) {
                             let i = Math.round(x);
-                            let r = x - i; 
-                            let newR = Math.pow(Math.abs(r) * 2, 5) * 0.5 * Math.sign(r);
+                            let r = x - i;
+                            let newR = Math.pow(Math.abs(r) * 2, 3) * 0.5 * Math.sign(r);
                             return i + newR;
                         }
                         floatIdxSpring.target = getStaircaseFloat(floatIdx);
@@ -265,12 +256,12 @@
                 }
             };
 
-            window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
+            window.addEventListener("scroll", handleScroll, { passive: true });
             setTimeout(handleScroll, 100);
 
             return () => {
                 window.removeEventListener("resize", update);
-                window.removeEventListener("scroll", handleScroll, { capture: true });
+                window.removeEventListener("scroll", handleScroll);
             };
         }
     });
@@ -316,15 +307,13 @@
     }
 
     // ── Physics & Organic Shape Generator ────────────────────────────────
-    let floatIdxSpring = new Spring(0, { stiffness: 0.08, damping: 1.0, precision: 0.001 });
-    // ONLY used for smooth hover expansion over the frozen wave
-    // Mobile overrides for spring physics
+    let floatIdxSpring = new Spring(0, { stiffness: 0.12, damping: 1.0, precision: 0.005 });
+
     $effect(() => {
         if (mobilePerformance.isMobile) {
-            // Snap fast and stop ASAP — every extra tick re-renders all N cells
             floatIdxSpring.stiffness = 0.4;
-            floatIdxSpring.damping = 1.0; // critically damped = no oscillation, stops fastest
-            floatIdxSpring.precision = 0.01; // settle 10x earlier
+            floatIdxSpring.damping = 1.0;
+            floatIdxSpring.precision = 0.02;
         }
     });
 
@@ -341,10 +330,20 @@
         }
     });
 
-    // Helper: get hover activation for cell i (only the hovered cell has non-zero)
-    function getHoverAct(i) {
-        return (hoverSpringIdx === i) ? hoverSpring.current : 0;
-    }
+    // Pre-compute decay powers array to avoid repeated Math.pow calls
+    let decayPowers = $derived.by(() => {
+        const arr = new Array(N);
+        const cf = floatIdxSpring.current;
+        for (let i = 0; i < N; i++) arr[i] = Math.pow(decay, Math.abs(i - cf));
+        return arr;
+    });
+    // Hover activation per cell — 0 for all but hovered cell
+    let hoverActArr = $derived.by(() => {
+        const arr = new Array(N).fill(0);
+        const hi = hoverSpringIdx;
+        if (hi !== -1) arr[hi] = hoverSpring.current;
+        return arr;
+    });
 
     $effect(() => {
         const currentFloat = floatIdxSpring.current;
@@ -372,27 +371,24 @@
 
     // ── Cell Height Expansion (for lightbox open/close) ───────────────────
     function animateCellScale(idx, from, to, duration) {
-        if (scaleAnimRef) cancelAnimationFrame(scaleAnimRef);
+        ticker.remove("cylinder-cell-scale");
         const start = performance.now();
         const fromVal = from;
-        function tick(now) {
-            const elapsed = now - start;
+        ticker.add("cylinder-cell-scale", (timeInfo) => {
+            const elapsed = timeInfo.timestamp - start;
             const t = Math.min(elapsed / duration, 1);
             const ease = 1 - Math.pow(1 - t, 3);
             cellScaleYArr[idx] = fromVal + (to - fromVal) * ease;
-            if (t < 1) {
-                scaleAnimRef = requestAnimationFrame(tick);
-            } else {
-                scaleAnimRef = null;
+            if (t >= 1) {
+                return false;
             }
-        }
-        scaleAnimRef = requestAnimationFrame(tick);
+        });
     }
 
     $effect(() => {
         const target = expandedCellIdx;
         if (target !== -1 && target >= 0 && target < N) {
-            animateCellScale(target, 1, 2, 440);
+            animateCellScale(target, 1, EXPAND, 440);
         } else {
             // Animate any expanded cell back to 1
             for (let i = 0; i < N; i++) {
@@ -408,6 +404,13 @@
     const minHeight = $derived(mobilePerformance.isMobile ? 125 : 50); // 2.5x on mobile
     const maxHeight = $derived(mobilePerformance.isMobile ? 1500 : 600); // 2.5x on mobile
     const decay = 0.55;
+
+    // How far a cell opens up when its lightbox is entered.
+    const EXPAND = 2;
+
+    // The box a cell's image is framed within: tall enough for the slant plus a
+    // fully opened cell.
+    const sceneH = $derived(maxHeight * EXPAND + SLANT);
 
     function getCellHeightWhenFocused(j, k) {
         let d = Math.abs(j - k);
@@ -444,21 +447,32 @@
     });
 
     let H = $derived.by(() => {
-        let currentFloat = floatIdxSpring.current;
+        const dp = decayPowers;
+        const ha = hoverActArr;
         return processSteps.map((_, i) => {
-            let scrollAct = Math.pow(decay, Math.abs(i - currentFloat));
-            let hoverAct = getHoverAct(i);
-            let act = Math.max(scrollAct, hoverAct);
+            let act = Math.max(dp[i], ha[i]);
             return minHeight + act * (maxHeight - minHeight);
         });
     });
 
+    // Heights including a cell that has been opened up. Layout runs off these,
+    // so opening a cell pushes the ones after it along instead of growing over
+    // the top of them.
+    let Hexp = $derived(H.map((h, i) => h * cellScaleYArr[i]));
+
+    // Half the total growth, used to slide the whole stack back so the opening
+    // is shared evenly: cells above move up, cells below move down, and the
+    // cell being opened stays put.
+    let growthShift = $derived(
+        Hexp.reduce((sum, h, i) => sum + (h - H[i]), 0) / 2
+    );
+
     let Y = $derived.by(() => {
         let yArr = [];
-        let currentY = 0;
+        let currentY = -growthShift;
         for (let i = 0; i < N; i++) {
             yArr.push(currentY);
-            currentY += H[i];
+            currentY += Hexp[i];
         }
         return yArr;
     });
@@ -516,13 +530,11 @@
     // height or radius changes beyond 1px granularity.
     const pathCache = new Map();
     function getParallelogramPathCached(cellH, r) {
-        // Round to nearest pixel for cache key
         const kH = Math.round(cellH);
         const kR = Math.round(r);
-        const key = (kH << 16) | kR;
+        const key = `${kH}:${kR}`;
         let cached = pathCache.get(key);
         if (cached) return cached;
-        // Evict old entries if cache grows too large
         if (pathCache.size > 200) pathCache.clear();
         const points = [
             { x: 0, y: 0 },
@@ -530,18 +542,12 @@
             { x: 1600, y: cellH + SLANT },
             { x: 0, y: cellH }
         ];
-        cached = getRoundedPolygonPath(points, r);
+        // Square corners: skip the tangent/arc solve entirely.
+        cached = r > 0
+            ? getRoundedPolygonPath(points, r)
+            : `M ${points.map((p) => `${p.x},${p.y}`).join(" L ")} Z`;
         pathCache.set(key, cached);
         return cached;
-    }
-
-    function computeVertices(i, cellH) {
-        return [
-            0, 0,
-            1600, SLANT,
-            1600, cellH + SLANT,
-            0, cellH
-        ];
     }
 
     // ── Visibility / Quality Tiering ───────────────────────────────────
@@ -553,6 +559,111 @@
         if (dist <= 2) return 'low';   // Low quality for nearby (skips blur passes)
         return 'low';                   // Also low for far cells (7 cells max, all usually visible)
     }
+
+    // ── Shared-canvas geometry ──────────────────────────────────────────
+    // Every cell draws into one canvas, so their boxes are expressed in a
+    // single stack-wide coordinate space instead of each cell having its own.
+    // Padding top and bottom leaves room for a cell that has opened up.
+    const STACK_PAD = $derived(maxHeight * (EXPAND - 1));
+    const stackH = $derived(maxVirtualH + STACK_PAD * 2);
+
+    // One canvas means one pixel budget for the whole navigator rather than one
+    // per cell, and the overlapping shear costs nothing extra.
+    const stackPixelBudget = $derived(mobilePerformance.maxGlassPixels);
+
+    const glassParams = $derived({
+        quality: 'auto',
+        blurRadius: glassSettings.values.blurRadius * 2.8,
+        baseDispersion: glassSettings.values.baseDispersion * 2.8,
+        hoverDispersion: glassSettings.values.hoverDispersion * 2.8,
+        refThickness: glassSettings.values.refThickness * 5.25,
+        refFactor: glassSettings.values.refFactor,
+        dispersionR: glassSettings.values.dispersionR,
+        dispersionG: glassSettings.values.dispersionG,
+        dispersionB: glassSettings.values.dispersionB,
+        fresnelRange: glassSettings.values.fresnelRange,
+        fresnelHardness: glassSettings.values.fresnelHardness,
+        fresnelFactor: glassSettings.values.fresnelFactor,
+        glareAngle: glassSettings.values.glareAngle,
+        glareFactor: glassSettings.values.glareFactor,
+        glareConvergence: glassSettings.values.glareConvergence,
+        glareRange: glassSettings.values.glareRange,
+        glareHardness: glassSettings.values.glareHardness,
+        shineStrength: glassSettings.values.shineStrength,
+        lightingIntensity: 0,
+        highlightBias: 1
+    });
+
+    /** Geometry for one cell, in stack space, with the focus scale baked in. */
+    function cellGeometry(i) {
+        const cellH = Hexp[i];
+        const yTop = Y[i] + STACK_PAD;
+
+        const act = Math.max(decayPowers[i], hoverActArr[i]);
+        const clampedAct = Math.max(0, act);
+        // Previously a CSS transform on the cell element; now baked into the
+        // geometry because all the cells share one element.
+        const s = 0.95 + clampedAct * 0.05;
+
+        const cx = 800;
+        const cy = (SLANT + cellH) / 2;
+        const local = [0, 0, 1600, SLANT, 1600, cellH + SLANT, 0, cellH];
+        const vertices = new Array(8);
+        for (let k = 0; k < 8; k += 2) {
+            vertices[k] = cx + (local[k] - cx) * s;
+            vertices[k + 1] = yTop + cy + (local[k + 1] - cy) * s;
+        }
+
+        return {
+            index: i,
+            cellH,
+            clampedAct,
+            vertices,
+            // The box the image fills — the cell's own scene box, scaled the
+            // same way, so the framing matches what a per-cell canvas gave.
+            box: [
+                cx - cx * s,
+                yTop + cy - cy * s,
+                1600 * s,
+                sceneH * s
+            ],
+            center: [cx, yTop + cy],
+            maxDepth: (cellH / 2) * s,
+            tint: [1, 1, 1, (1 - clampedAct) * 0.55],
+            hovered: activeIdx === i,
+            quality:
+                getCellQuality(i, selectedIdx) === 'auto'
+                    ? mobilePerformance.recommendedQuality
+                    : 'low'
+        };
+    }
+
+    const stackCells = $derived.by(() => {
+        const all = processSteps.map((step, i) => ({
+            ...cellGeometry(i),
+            imageSrc: step.images[0]
+        }));
+        // The active cell used to win on z-index; with one canvas that becomes
+        // draw order, so it goes last.
+        const active = activeIdx;
+        return all
+            .filter((c) => c.index !== active)
+            .concat(all.filter((c) => c.index === active));
+    });
+
+    /** Border outlines, drawn as one SVG over the shared canvas. */
+    const stackPaths = $derived(
+        stackCells.map((c) => ({
+            index: c.index,
+            active: c.hovered,
+            d:
+                'M ' +
+                [0, 1, 2, 3]
+                    .map((k) => `${c.vertices[k * 2]},${c.vertices[k * 2 + 1]}`)
+                    .join(' L ') +
+                ' Z'
+        }))
+    );
 </script>
 
 <!-- Global SVG definitions for gradients and masks -->
@@ -568,24 +679,16 @@
     </defs>
 </svg>
 
+<!--
+  Pointer target only. The glass and the border are drawn once for the whole
+  stack, so this element carries no content — it just keeps click and hover
+  behaving exactly as they did when each cell was its own box.
+-->
 {#snippet rectScene(step, i)}
     {@const isActive = activeIdx === i}
-    {@const cellH = H[i]}
-    {@const containerH = maxHeight + SLANT}
-    {@const vertices = computeVertices(i, cellH)}
-    {@const center = [800, (SLANT + cellH) / 2]}
-    {@const depth = cellH / 2}
-    
-    {@const currentFloat = floatIdxSpring.current}
-    {@const scrollAct = Math.pow(decay, Math.abs(i - currentFloat))}
-    {@const hoverAct = getHoverAct(i)}
-    {@const act = Math.max(scrollAct, hoverAct)}
-    {@const clampedAct = Math.max(0, act)}
-    
-    {@const dynamicR = 15 + clampedAct * 60}
-    {@const pathD = getParallelogramPathCached(cellH, dynamicR)}
-    {@const cellQuality = getCellQuality(i, selectedIdx)}
-    <!-- Shader SDF handles polygon clipping — no CSS clip-path needed (avoids url() blink) -->
+    {@const cellH = Hexp[i]}
+    {@const clampedAct = Math.max(0, Math.max(decayPowers[i], hoverActArr[i]))}
+    {@const pathD = getParallelogramPathCached(cellH, 0)}
 
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -595,56 +698,16 @@
         bind:this={itemRefs[i]}
         onclick={() => handleInteraction(i)}
         style:top="{(Y[i] / maxVirtualH) * 100}%"
-        style:height="{((maxHeight + SLANT) / maxVirtualH) * 100}%"
-        style:transform="scale({0.95 + clampedAct * 0.05}) scaleY({cellScaleYArr[i]})"
-        style:transform-origin="center {cellH / 2 + SLANT / 2}px"
+        style:height="{(sceneH / maxVirtualH) * 100}%"
+        style:transform="scale({0.95 + clampedAct * 0.05})"
+        style:transform-origin="center {((cellH + SLANT) / 2 / sceneH) * 100}%"
         style:z-index={isActive ? 10 : 1}
-        style:backface-visibility="hidden"
     >
         <div class="rect-container-outer">
-            <!-- WebGL rendering on desktop, CSS fallback on mobile -->
-            {#if !mobilePerformance.isMobile}
-                <!-- Always keep LiquidGlass mounted on desktop — it self-sleeps via isAnimating=false when idle. -->
-                <LiquidGlass
-                    imageSrc={step.images[0]}
-                    isHovered={isActive}
-                    shapeMode="polygon"
-                    quality={cellQuality}
-                    polygonVertices={vertices}
-                    cornerRadius={dynamicR}
-                    cellCenter={center}
-                    maxDepth={depth}
-                    baseStrength={glassSettings.values.baseStrength * 2.8}
-                    hoverBoost={glassSettings.values.hoverBoost * 2.8}
-                    innerRadius={glassSettings.values.innerRadius}
-                    outerRadius={glassSettings.values.outerRadius}
-                    baseDispersion={glassSettings.values.baseDispersion * 2.8}
-                    hoverDispersion={glassSettings.values.hoverDispersion * 2.8}
-                    refractionIOR_R={glassSettings.values.refractionIOR_R}
-                    refractionIOR_G={glassSettings.values.refractionIOR_G}
-                    refractionIOR_B={glassSettings.values.refractionIOR_B}
-                    shineStrength={glassSettings.values.shineStrength}
-                    lightingIntensity={0}
-                    refThickness={glassSettings.values.refThickness * 5.25}
-                    refFactor={glassSettings.values.refFactor}
-                    dispersionR={glassSettings.values.dispersionR}
-                    dispersionG={glassSettings.values.dispersionG}
-                    dispersionB={glassSettings.values.dispersionB}
-                    blurRadius={glassSettings.values.blurRadius * 2.8}
-                    fresnelRange={glassSettings.values.fresnelRange}
-                    fresnelHardness={glassSettings.values.fresnelHardness}
-                    fresnelFactor={glassSettings.values.fresnelFactor}
-                    glareAngle={glassSettings.values.glareAngle}
-                    glareFactor={glassSettings.values.glareFactor}
-                    glareConvergence={glassSettings.values.glareConvergence}
-                    glareRange={glassSettings.values.glareRange}
-                    glareHardness={glassSettings.values.glareHardness}
-                    tintColor={[1, 1, 1, (1 - clampedAct) * 0.55]}
-                />
-            {:else}
+            {#if mobilePerformance.isMobile}
                 <!-- Zero-cost CSS fallback for mobile -->
-                <img 
-                    src={step.images[0]} 
+                <img
+                    src={step.images[0]}
                     alt={step.title}
                     class="mobile-fallback-img"
                     style:clip-path="path('{pathD}')"
@@ -652,18 +715,6 @@
                 />
             {/if}
         </div>
-
-        <!-- SVG Border Overlay -->
-        <svg class="rect-svg-overlay" viewBox="0 0 1600 {containerH}" preserveAspectRatio="none">
-            <path
-                class="border-path"
-                d={pathD}
-                fill="none"
-                stroke="url(#white-border-grad)"
-                stroke-width="3"
-            />
-        </svg>
-
     </div>
 {/snippet}
 
@@ -688,6 +739,40 @@
     {/if}
     <div class="sticky-viewport">
         <div class="stack-container" style:aspect-ratio="1600 / {maxVirtualH}" style:transform="translateY({parallaxY}px)">
+            {#if !mobilePerformance.isMobile}
+                <!-- One canvas and one SVG for the whole stack. The padded box
+                     extends past the container so an opened cell is not clipped. -->
+                <div
+                    class="stack-layer"
+                    style:top="{(-STACK_PAD / maxVirtualH) * 100}%"
+                    style:bottom="{(-STACK_PAD / maxVirtualH) * 100}%"
+                >
+                    <CylinderGlassStack
+                        cells={stackCells}
+                        logicalWidth={1600}
+                        logicalHeight={stackH}
+                        params={glassParams}
+                        pixelBudget={stackPixelBudget}
+                    />
+                    <svg
+                        class="stack-svg-overlay"
+                        viewBox="0 0 1600 {stackH}"
+                        preserveAspectRatio="none"
+                    >
+                        {#each stackPaths as p (p.index)}
+                            <path
+                                class="border-path"
+                                class:active={p.active}
+                                d={p.d}
+                                fill="none"
+                                stroke="url(#white-border-grad)"
+                                stroke-width="3"
+                                stroke-linejoin="round"
+                            />
+                        {/each}
+                    </svg>
+                </div>
+            {/if}
             {#each processSteps as step, idx}
                 {@render rectScene(step, idx)}
             {/each}
@@ -757,9 +842,28 @@
         width: 100%;
         cursor: pointer;
         pointer-events: none;
-        /* will-change: transform keeps the cell on its own GPU layer without
-           breaking WebGL compositing (unlike filter/opacity which flatten everything) */
-        will-change: transform;
+        z-index: 30;
+    }
+
+    /* Shared glass canvas + border outlines for every cell. One element each
+       instead of one per cell, so the browser composites a single layer and
+       rasterises a single SVG per frame rather than seven of each. */
+    .stack-layer {
+        position: absolute;
+        left: 0;
+        right: 0;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .stack-svg-overlay {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+        z-index: 5;
     }
 
     /* ── Shared Text Styles (Used by Mobile) ── */
@@ -869,7 +973,7 @@
         transition: opacity 0.3s ease;
     }
 
-    .active .border-path {
+    .border-path.active {
         opacity: 0.6;
     }
     
@@ -927,8 +1031,8 @@
            before the last parallelogram cell did. Still scales down on
            viewports narrower than the 1600px artwork cap so it doesn't
            swallow the whole width. */
-        width: clamp(360px, 60vw, 800px);
-        height: clamp(360px, calc(100vh - var(--header-height, 80px)), 1100px);
+        width: clamp(420px, 66vw, 900px);
+        height: clamp(420px, calc(100vh - var(--header-height, 80px)), 1100px);
         z-index: 2000;
         pointer-events: none;
     }
@@ -945,30 +1049,31 @@
     .triangle-bg {
         position: absolute;
         inset: 0;
-        /* Fade is 25%-45% (33% shorter than the previous 20%-50% band). The
-           curve is a smooth zero-derivative blend-in (25%-37%, half a
-           smoothstep so it leaves the opaque zone with no kink) that hands
-           off — at matching slope, so no kink at the join either — to a
-           dead-straight linear ramp (37%-45%) that commits to fully
-           transparent instead of tapering off with a long, soft, "rounded"
-           tail. */
+        /* Fade band runs 38%-58%. The curve is a smooth zero-derivative
+           blend-in (38%-50%, half a smoothstep so it leaves the opaque zone
+           with no kink) that hands off — at matching slope, so no kink at the
+           join either — to a dead-straight linear ramp (50%-58%) that commits
+           to fully transparent instead of tapering off with a long, soft,
+           "rounded" tail. The band sits 13 points further along the diagonal
+           than it used to, which pushes the solid part of the triangle further
+           left and further down so the title has real backing behind it. */
         mask-image: linear-gradient(225deg,
-            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%,
-            rgba(0,0,0,0.98) 27%, rgba(0,0,0,0.926) 29%,
-            rgba(0,0,0,0.844) 31%, rgba(0,0,0,0.741) 33%,
-            rgba(0,0,0,0.624) 35%, rgba(0,0,0,0.5) 37%,
-            rgba(0,0,0,0.375) 39%, rgba(0,0,0,0.25) 41%,
-            rgba(0,0,0,0.125) 43%, rgba(0,0,0,0) 45%);
+            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 38%,
+            rgba(0,0,0,0.98) 40%, rgba(0,0,0,0.926) 42%,
+            rgba(0,0,0,0.844) 44%, rgba(0,0,0,0.741) 46%,
+            rgba(0,0,0,0.624) 48%, rgba(0,0,0,0.5) 50%,
+            rgba(0,0,0,0.375) 52%, rgba(0,0,0,0.25) 54%,
+            rgba(0,0,0,0.125) 56%, rgba(0,0,0,0) 58%);
         -webkit-mask-image: linear-gradient(225deg,
-            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 25%,
-            rgba(0,0,0,0.98) 27%, rgba(0,0,0,0.926) 29%,
-            rgba(0,0,0,0.844) 31%, rgba(0,0,0,0.741) 33%,
-            rgba(0,0,0,0.624) 35%, rgba(0,0,0,0.5) 37%,
-            rgba(0,0,0,0.375) 39%, rgba(0,0,0,0.25) 41%,
-            rgba(0,0,0,0.125) 43%, rgba(0,0,0,0) 45%);
-        background: linear-gradient(to top, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.4) 100%);
-        backdrop-filter: blur(7px);
-        -webkit-backdrop-filter: blur(7px);
+            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 38%,
+            rgba(0,0,0,0.98) 40%, rgba(0,0,0,0.926) 42%,
+            rgba(0,0,0,0.844) 44%, rgba(0,0,0,0.741) 46%,
+            rgba(0,0,0,0.624) 48%, rgba(0,0,0,0.5) 50%,
+            rgba(0,0,0,0.375) 52%, rgba(0,0,0,0.25) 54%,
+            rgba(0,0,0,0.125) 56%, rgba(0,0,0,0) 58%);
+        background: linear-gradient(to top, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.72) 100%);
+        backdrop-filter: blur(9px);
+        -webkit-backdrop-filter: blur(9px);
     }
 
     .triangle-info-wrapper.is-mobile .triangle-bg {
