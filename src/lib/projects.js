@@ -8,7 +8,6 @@ export const MyProjects = [
         videoSrc: "/videos/0001-0150-trans-opt.webm",
         videoReverseSrc: "/videos/0001-0150-r-trans-opt.webm",
         lastFrameImage: "/videos/cover-lastframe.png",
-        hueRotate: 0,
         glowColor: "rgba(139, 0, 0, 0.6)",
         hasDetailPage: true
     },
