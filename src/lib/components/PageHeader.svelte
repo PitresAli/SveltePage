@@ -50,7 +50,17 @@
     }
 
     @media (max-width: 640px) {
-        .site-page-header { top: 1rem; }
-        .site-page-header__title { margin-top: 0.45rem; }
+        .site-page-header {
+            top: 1rem;
+            width: calc(100% - 20px);
+        }
+
+        .site-page-header__title {
+            max-width: 100%;
+            margin-top: 0.45rem;
+            font-size: clamp(2.25rem, 13vw, 3.5rem);
+            overflow-wrap: anywhere;
+            text-wrap: balance;
+        }
     }
 </style>

@@ -498,14 +498,18 @@
     @media (max-width: 639px) {
         .home-page-title {
             box-sizing: border-box;
-            width: calc(100vw - 30px);
-            max-width: calc(100vw - 30px);
-            margin-right: 15px;
-            margin-left: 15px;
+            /* Compensate for the global heading scale so the visible title still
+               reaches the requested 7px side gutters on narrow screens. */
+            width: calc((100vw - 14px) / var(--heading-scale, 1));
+            max-width: calc((100vw - 14px) / var(--heading-scale, 1));
+            margin-right: auto;
+            margin-left: auto;
             padding: 30px 0;
-            font-size: clamp(4rem, 20vw, 7.5rem);
+            font-size: clamp(2.6rem, 22vw, 7.5rem);
             line-height: 0.8;
             letter-spacing: 0.015em !important;
+            overflow-wrap: anywhere;
+            text-wrap: balance;
         }
     }
 </style>
