@@ -1,0 +1,16 @@
+import { json } from '@sveltejs/kit';
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export async function POST({ request }) {
+    try {
+        const body = await request.json();
+        const file = fileURLToPath(
+            new URL('../../../lib/contactSettings.json', import.meta.url),
+        );
+        writeFileSync(file, JSON.stringify(body, null, 4) + '\n', 'utf8');
+        return json({ ok: true });
+    } catch (e) {
+        return json({ ok: false, error: String(e) }, { status: 500 });
+    }
+}

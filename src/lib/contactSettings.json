@@ -1,0 +1,97 @@
+{
+    "glass": {
+        "refThickness": 73.5,
+        "refFactor": 1.27,
+        "dispersionR": -0.1,
+        "dispersionG": -0.1,
+        "dispersionB": -0.1,
+        "baseDispersion": 0,
+        "hoverDispersion": 1.6,
+        "blurRadius": 1,
+        "fresnelRange": 70.5,
+        "fresnelHardness": 0.19,
+        "fresnelFactor": 0,
+        "glareAngle": -1.33,
+        "glareFactor": 0.15,
+        "glareConvergence": 0.06,
+        "glareRange": 96.5,
+        "glareHardness": 0.05,
+        "shineStrength": 0.1,
+        "lightingIntensity": 2,
+        "tintR": 0.99,
+        "tintG": 0.78,
+        "tintB": 0.55,
+        "tintA": 0.15
+    },
+    "rings": {
+        "font": 14,
+        "spacing": 1.05,
+        "flipWindow": 7,
+        "uprightArc": 17,
+        "brightEdge": 0.64,
+        "stageSize": 45,
+        "hoverBand": 1.8,
+        "imageBlur": 10,
+        "hover": {
+            "glow": 23.5,
+            "opacity": 0.37,
+            "boost": 0,
+            "speed": 0.13
+        },
+        "lens": {
+            "center": 1,
+            "edge": 1,
+            "exponent": 1
+        },
+        "items": [
+            {
+                "label": "linkedin",
+                "text": "linkedin",
+                "href": "https://linkedin.com/in/yourprofile",
+                "external": true,
+                "r": 39.5,
+                "font": 6.9,
+                "arc": 0,
+                "duration": 55,
+                "reverse": true
+            },
+            {
+                "label": "student mail",
+                "text": "student mail",
+                "href": "mailto:xlastname@stud.vutbr.cz",
+                "external": false,
+                "r": 31.8,
+                "font": 6.9,
+                "arc": 90,
+                "duration": 70,
+                "reverse": false
+            },
+            {
+                "label": "personal mail",
+                "text": "personal mail",
+                "href": "mailto:alipitres@gmail.com",
+                "external": false,
+                "r": 24.9,
+                "font": 6.9,
+                "arc": 180,
+                "duration": 45,
+                "reverse": true
+            },
+            {
+                "label": "discord",
+                "text": "discord",
+                "href": "https://discord.gg/yourhandle",
+                "external": true,
+                "r": 16.8,
+                "font": 6.9,
+                "arc": 270,
+                "duration": 80,
+                "reverse": false
+            }
+        ]
+    },
+    "edge": {
+        "opacity": 0,
+        "padding": 0
+    }
+}

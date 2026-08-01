@@ -9,6 +9,9 @@ export default defineConfig({
 	],
 	server: {
 		host: '0.0.0.0',
-		allowedHosts: true
+		allowedHosts: true,
+		watch: {
+			ignored: ['**/src/lib/contactSettings.json']
+		}
 	}
 });
