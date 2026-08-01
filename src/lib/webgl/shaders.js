@@ -96,6 +96,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Glass shape
@@ -151,6 +153,14 @@ vec3 getNormal(vec2 center, vec2 p, float r) {
 }
 
 // ──────── Aspect-correct UV ────────
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUV(vec2 uv, vec2 size) {
     if (size.x <= 0.0 || size.y <= 0.0) return uv;
     float texAspect = size.x / size.y;
@@ -226,8 +236,8 @@ void main() {
     float dpr = 1.0; // we handle DPR in canvas sizing
 
     // Texture UVs with aspect correction
-    vec2 texUVNew = getTexUV(uv, u_textureSize);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld);
+    vec2 texUVNew = applyTransform(getTexUV(uv, u_textureSize), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(uv, u_textureSizeOld), u_imageTransformOld);
 
     // ──── Snell's Law edge refraction factor ────
     float edgeFactor = 0.0;
@@ -289,6 +299,7 @@ void main() {
 
     // ──── Fresnel reflection ────
     float fresnelFactor = 0.0;
+    float edgeFade = smoothstep(0.0, 10.0, nmerged);
     if (u_fresnelFactor > 0.001) { // Removed quality check to force simplify debugging
         vec3 viewDir = vec3(0.0, 0.0, 1.0);
         float NdotV = max(0.0, dot(normal3D, viewDir));
@@ -301,7 +312,7 @@ void main() {
 
         // Additive mix for "glowing" reflection instead of just mix-to-white
         // This ensures it adds light even if the base is dark
-        vec3 reflectionColor = vec3(1.0) * fresnelFactor * u_fresnelFactor;
+        vec3 reflectionColor = vec3(1.0) * fresnelFactor * u_fresnelFactor * edgeFade;
         tintedColor.rgb += reflectionColor;
     }
 
@@ -328,7 +339,7 @@ void main() {
             0.0, 1.0
         );
 
-        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5);
+        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5 * edgeFade);
     }
 
     // ──── Legacy shine (edge highlight with angle) ────
@@ -336,9 +347,9 @@ void main() {
     float angle = atan(toCenter.y, toCenter.x);
     float edgeDistNorm = dist / radius;
     float shine = pow(max(edgeDistNorm - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
-    vec3 shineColor = vec3(shine);
-    shineColor.r += shine * 0.32 * u_hovered;
-    shineColor.g += shine * 0.22 * u_hovered;
+    vec3 shineColor = vec3(shine * edgeFade);
+    shineColor.r += shine * 0.32 * u_hovered * edgeFade;
+    shineColor.g += shine * 0.22 * u_hovered * edgeFade;
     tintedColor.rgb += shineColor;
 
     // ──── Final composite ────
@@ -368,7 +379,7 @@ export const mainFragmentShaderPolygon = `#version 300 es
 precision highp float;
 
 #define PI 3.14159265359
-#define MAX_POLY_VERTS 20
+#define MAX_POLY_VERTS 8
 
 in vec2 v_uv;
 out vec4 fragColor;
@@ -391,6 +402,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Polygon shape
@@ -399,6 +412,12 @@ uniform int u_polyCount;
 uniform float u_cornerRadius;
 uniform vec2 u_cellCenter;   // centroid in pixel space
 uniform float u_maxDepth;    // max inscribed distance for normalization
+
+// The rectangle this cell's image is mapped across, in pixel space with y
+// measured from the top: (x, y, width, height). Lets several cells share one
+// canvas and still each fill their own box with their own image. Set it to
+// (0, 0, resolution) and the mapping is identical to using the whole canvas.
+uniform vec4 u_cellBox;
 
 // Refraction
 uniform float u_refThickness;
@@ -446,11 +465,6 @@ float sdPolygon(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
     float d = dot(p - v[0], p - v[0]);
     float s = 1.0;
 
-    // Smoothing factor (squared distance space). 
-    // Adjust k to control how much the corners blend. 
-    // ~1000-5000 for squared pixels offers visible smoothing for typical sizes.
-    float k = 2000.0; 
-
     for (int i = 0, j = n - 1; i < MAX_POLY_VERTS; i++) {
         if (i >= n) break;
 
@@ -458,8 +472,7 @@ float sdPolygon(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
         vec2 w = p - v[i];
         vec2 b = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
         
-        float d_edge = dot(b, b);
-        d = smin(d, d_edge, k);
+        d = min(d, dot(b, b));
 
         bvec3 cond = bvec3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
         if (all(cond) || all(not(cond))) s *= -1.0;
@@ -499,14 +512,25 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 }
 
 // ──────── Aspect-correct UV ────────
-vec2 getTexUV(vec2 uv, vec2 size) {
-    if (size.x <= 0.0 || size.y <= 0.0) return uv;
-    float texAspect = size.x / size.y;
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
+vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
+    if (size.x <= 0.0 || size.y <= 0.0 || resolution.x <= 0.0 || resolution.y <= 0.0) return uv;
+    float screenAspect = resolution.x / resolution.y;
+    float imageAspect = size.x / size.y;
+    float aspect = screenAspect / imageAspect;
+    
     vec2 tUV = uv;
-    if (texAspect > 1.0) {
-        tUV.x = (uv.x - 0.5) / texAspect + 0.5;
+    if (aspect < 1.0) { 
+        tUV.x = (uv.x - 0.5) * aspect + 0.5;
     } else {
-        tUV.y = (uv.y - 0.5) * texAspect + 0.5;
+        tUV.y = (uv.y - 0.5) * (1.0 / aspect) + 0.5;
     }
     return tUV;
 }
@@ -553,11 +577,18 @@ void main() {
     // used by d3-delaunay layout engine
     vec2 pixelPos = vec2(uv.x, 1.0 - uv.y) * u_resolution;
 
-    // Compute polygon SDF in pixel space
-    float sdf = sdRoundedPolygon(pixelPos, u_polyVertices, u_polyCount, u_cornerRadius);
+    // Compute raw polygon SDF (strict bounds, replicating CSS clip-path: polygon)
+    float rawSdf = sdPolygon(pixelPos, u_polyVertices, u_polyCount);
+    
+    // Compute rounded polygon SDF for glass depth and visual edges
+    float sdf = rawSdf - u_cornerRadius;
 
-    // Anti-aliased edge (1px smooth in pixel space)
-    float aa = smoothstep(1.0, -1.0, sdf);
+    // Anti-aliased edge: combine rounded visual edge with strict boundary mask.
+    // The band is wider than a single pixel because these shapes taper to very
+    // acute points, and a 1px ramp leaves those tips crawling with aliasing as
+    // the shape animates. Still comfortably inside the rasterisation margin.
+    float maskAa = smoothstep(1.75, -1.75, rawSdf);
+    float aa = smoothstep(1.75, -1.75, sdf) * maskAa;
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
@@ -569,7 +600,7 @@ void main() {
 
     // Normalized edge distance (0 = edge, 1 = center)
     float edgeDistNorm = clamp(depth / max(maxD, 1.0), 0.0, 1.0);
-    // Invert for compatibility with circle shader conventions (0 = center, 1 = edge)
+    // Invert: 0 = center, 1 = edge
     float edgeDistInv = 1.0 - edgeDistNorm;
 
     // SDF gradient (outward pointing 2D normal at this pixel)
@@ -579,12 +610,19 @@ void main() {
     vec3 normal3D = getInflatedNormal(grad, depth, maxD);
     vec2 normal = normal3D.xy;
 
-    // Texture UVs with aspect correction
-    vec2 texUVNew = getTexUV(uv, u_textureSize);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld);
+    // Position within this cell's own box, in the same orientation as v_uv.
+    vec2 boxUV = vec2(
+        (pixelPos.x - u_cellBox.x) / max(u_cellBox.z, 1.0),
+        1.0 - (pixelPos.y - u_cellBox.y) / max(u_cellBox.w, 1.0)
+    );
 
-    // ──── Snell's Law edge refraction ────
-    float nmerged = depth; // already in pixels
+    // Texture UVs with aspect correction
+    vec2 texUVNew = applyTransform(getTexUV(boxUV, u_textureSize, u_cellBox.zw), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(boxUV, u_textureSizeOld, u_cellBox.zw), u_imageTransformOld);
+
+    // ──── Combined refraction: Snell edge + spherical-lens center ────
+    // Edge-band Snell refraction
+    float nmerged = depth;
     float edgeFactor = 0.0;
     float thickness = u_refThickness;
     if (nmerged > 0.0 && nmerged < thickness) {
@@ -594,49 +632,77 @@ void main() {
         edgeFactor = -1.0 * tan(thetaT - thetaI);
     }
 
-    float edgeH = clamp(nmerged / thickness, 0.0, 1.0);
-    float effectStrength = u_transition;
+    // Whole-surface spherical-lens displacement: pushes UVs outward from center
+    // Strength is proportional to how deep we are (strongest at center)
+    vec2 centerVec = pixelPos - u_cellCenter;
+    float centerDist = length(centerVec) / max(maxD, 1.0);
+    // Gentle barrel distortion across full face (IOR-based) - increased by 5x
+    float lensStrength = (u_refFactor - 1.0) * 0.20 * edgeDistNorm;
+    vec2 lensOffset = -normalize(centerVec + vec2(0.001)) * lensStrength;
+    lensOffset /= u_cellBox.zw; // convert to the cell's UV space
 
-    // ──── Dispersion-aware refracted color ────
+    // Total displacement = Snell edge bend + spherical lens center
+    float effectStrength = u_transition;
     float dispersionAmount = mix(u_baseDispersion, u_hoverDispersion, u_hovered) * u_transition;
-    float blurMix = edgeFactor > 0.0 ? edgeH : 1.0;
+
+    // Edge factor drives directional bend; add lens offset for center
+    float edgeH = clamp(nmerged / thickness, 0.0, 1.0);
+    // blurMix: blend sharp→blurred as we approach edge
+    float blurMix = clamp(edgeDistInv * 0.8, 0.0, 1.0);
 
     vec4 refractedNew;
     vec4 refractedOld;
 
     if (edgeFactor > 0.0) {
+        // Edge zone: Snell refraction dominates
         refractedNew = getTextureDispersionPoly(
             u_texture, u_blurred, blurMix,
-            texUVNew, normal, edgeFactor, dispersionAmount * 2.0
+            texUVNew + lensOffset, normal, edgeFactor, dispersionAmount * 2.0
         );
         refractedOld = u_hasOld > 0.5
             ? getTextureDispersionPoly(
                 u_textureOld, u_blurred, blurMix,
-                texUVOld, normal, edgeFactor, dispersionAmount * 2.0
+                texUVOld + lensOffset, normal, edgeFactor, dispersionAmount * 2.0
             )
             : refractedNew;
     } else {
-        refractedNew = texture(u_texture, texUVNew);
-        refractedOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : refractedNew;
+        // Interior: spherical lens displacement + blur frosting
+        vec2 disp = lensOffset * 3.0;
+        float bgR_s = texture(u_texture, texUVNew + disp + vec2(dispersionAmount * 0.001 * u_dispersionR, 0.0)).r;
+        float bgG_s = texture(u_texture, texUVNew + disp).g;
+        float bgB_s = texture(u_texture, texUVNew + disp - vec2(dispersionAmount * 0.001 * u_dispersionB, 0.0)).b;
+        float bgR_b = texture(u_blurred, texUVNew + disp).r;
+        float bgG_b = texture(u_blurred, texUVNew + disp).g;
+        float bgB_b = texture(u_blurred, texUVNew + disp).b;
+        refractedNew = vec4(
+            mix(bgR_s, bgR_b, blurMix),
+            mix(bgG_s, bgG_b, blurMix),
+            mix(bgB_s, bgB_b, blurMix),
+            1.0
+        );
+        if (u_hasOld > 0.5) {
+            float oR = texture(u_textureOld, texUVOld + disp).r;
+            float oG = texture(u_textureOld, texUVOld + disp).g;
+            float oB = texture(u_textureOld, texUVOld + disp).b;
+            refractedOld = vec4(oR, oG, oB, 1.0);
+        } else {
+            refractedOld = refractedNew;
+        }
     }
 
     vec4 refractedColor = mix(refractedOld, refractedNew, u_imageMix);
-
-    // ──── Clear center ────
-    vec4 clearNew = texture(u_texture, texUVNew);
-    vec4 clearOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : clearNew;
-    vec4 clearColor = mix(clearOld, clearNew, u_imageMix);
 
     // ──── Tint ────
     vec4 tintedColor = mix(refractedColor, vec4(u_tint.rgb, 1.0), u_tint.a * 0.8);
 
     // ──── Fresnel reflection ────
+    float edgeFade = smoothstep(0.0, 10.0, depth);
     if (u_fresnelFactor > 0.001) {
         vec3 viewDir = vec3(0.0, 0.0, 1.0);
         float NdotV = max(0.0, dot(normal3D, viewDir));
         float fres = pow(1.0 - NdotV, 2.0);
         fres = smoothstep(1.0 - u_fresnelHardness, 1.0, fres);
-        vec3 reflectionColor = vec3(1.0) * fres * u_fresnelFactor;
+        vec3 reflectionColor = vec3(1.0) * fres * u_fresnelFactor * edgeFade;
         tintedColor.rgb += reflectionColor;
     }
 
@@ -663,23 +729,23 @@ void main() {
             0.0, 1.0
         );
 
-        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5);
+        tintedColor.rgb += vec3(glareAngleFactor * glareGeoFactor * 0.5 * edgeFade);
     }
 
-    // ──── Shine ────
+    // ──── Shine (edge rim highlight) ────
     float highlightMask = mix(0.2, 1.0, u_highlight);
     vec2 toCenter = pixelPos - u_cellCenter;
     float angle = atan(toCenter.y, toCenter.x);
     float shine = pow(max(edgeDistInv - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
-    vec3 shineColor = vec3(shine);
-    shineColor.r += shine * 0.32 * u_hovered;
-    shineColor.g += shine * 0.22 * u_hovered;
+    vec3 shineColor = vec3(shine * edgeFade);
+    shineColor.r += shine * 0.32 * u_hovered * edgeFade;
+    shineColor.g += shine * 0.22 * u_hovered * edgeFade;
     tintedColor.rgb += shineColor;
 
-    // ──── Final composite ────
-    float glassBlend = pow(smoothstep(0.55, 1.0, edgeDistInv), 0.6);
-    vec4 finalColor = mix(clearColor, tintedColor, glassBlend * effectStrength);
-    finalColor = mix(clearColor, finalColor, u_transition);
+    // ──── Final composite: full-surface refraction, no flat center ────
+    // The glass effect now applies uniformly across the whole surface
+    vec4 finalColor = mix(tintedColor, tintedColor * effectStrength, 0.0);
+    finalColor = tintedColor;
 
     // 3D curvature lighting
     float hIntensity = u_lightingIntensity * 0.1;
@@ -688,6 +754,9 @@ void main() {
     float lightingMask = pow(edgeDistInv, 2.0);
     finalColor.rgb += highlight3D * lightingMask;
     finalColor.rgb -= shadow3D * lightingMask;
+
+    // Fade in with transition
+    finalColor = mix(vec4(texture(u_texture, texUVNew).rgb, 1.0), finalColor, effectStrength);
 
     finalColor.a *= aa;
     fragColor = finalColor;
@@ -722,6 +791,8 @@ uniform float u_hasOld;
 
 // Texture sizes for aspect correction
 uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
 
 // Organic Voronoi parameters
@@ -833,6 +904,14 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 }
 
 // ──────── Aspect-correct UV (Cover logic) ────────
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
 vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
     if (size.x <= 0.0 || size.y <= 0.0 || resolution.x <= 0.0 || resolution.y <= 0.0) return uv;
     
@@ -921,8 +1000,8 @@ void main() {
     vec2 normal = normal3D.xy;
 
     // Texture UVs with aspect correction (Use updated getTexUV)
-    vec2 texUVNew = getTexUV(uv, u_textureSize, u_resolution);
-    vec2 texUVOld = getTexUV(uv, u_textureSizeOld, u_resolution);
+    vec2 texUVNew = applyTransform(getTexUV(uv, u_textureSize, u_resolution), u_imageTransform);
+    vec2 texUVOld = applyTransform(getTexUV(uv, u_textureSizeOld, u_resolution), u_imageTransformOld);
 
     // ──── Snell's Law edge refraction ────
     float nmerged = depth;
@@ -1036,72 +1115,88 @@ void main() {
 `;
 
 // ─── Petal glass shader ─────────────────────────────────────────────────────
-// Precision polygon SDF (canonical Quilez, no smin scalloping).
-// Image is mapped relative to the petal's bounding box — the full image fills
-// the petal, not the full canvas — so the image isn't zoomed/cropped.
-// Hover highlight is interior-only (shine ring + tint) — no exterior glow,
-// no scaling, no size change.
+// Precision polygon SDF (no smin scalloping), supports up to 32 vertices.
+// Corner radius drives the "liquid edge radius" transition on hover.
+// Outer hover glow emitted as additive alpha bleed outside shape.
 export const mainFragmentShaderPetalGlass = `#version 300 es
 precision highp float;
 
 #define PI 3.14159265359
+// 32 vertices to cleanly approximate bezier petal outlines
 #define MAX_POLY_VERTS 32
 
 in vec2 v_uv;
 out vec4 fragColor;
 
+// Textures
 uniform sampler2D u_texture;
 uniform sampler2D u_textureOld;
 uniform sampler2D u_blurred;
 
-uniform vec2  u_resolution;
+// Resolution & time
+uniform vec2 u_resolution;
 uniform float u_time;
 
+// Hover / transition
 uniform float u_hovered;
 uniform float u_highlight;
 uniform float u_transition;
 uniform float u_imageMix;
 uniform float u_hasOld;
 
-uniform vec2  u_textureSize;
-uniform vec2  u_textureSizeOld;
+// Texture sizes for aspect correction
+uniform vec2 u_textureSize;
+uniform vec3 u_imageTransform;
+uniform vec3 u_imageTransformOld;
+uniform vec2 u_textureSizeOld;
 
 // Polygon shape
-uniform vec2  u_polyVertices[MAX_POLY_VERTS];
-uniform int   u_polyCount;
+uniform vec2 u_polyVertices[MAX_POLY_VERTS];
+uniform int u_polyCount;
 uniform float u_cornerRadius;
-uniform vec2  u_cellCenter;
+uniform vec2 u_cellCenter;
 uniform float u_maxDepth;
 
-// Petal bounding box (canvas pixels) — used to map image to petal, not full canvas
-uniform vec2  u_boundsMin;
-uniform vec2  u_boundsMax;
-
+// Refraction
 uniform float u_refThickness;
 uniform float u_refFactor;
 
+// Chromatic dispersion
 uniform float u_dispersionR;
 uniform float u_dispersionG;
 uniform float u_dispersionB;
+
+// Dispersion blur
 uniform float u_baseDispersion;
 uniform float u_hoverDispersion;
 
+// Fresnel
+uniform float u_fresnelRange;
 uniform float u_fresnelHardness;
 uniform float u_fresnelFactor;
 
+// Glare
 uniform float u_glareAngle;
 uniform float u_glareFactor;
 uniform float u_glareConvergence;
 uniform float u_glareRange;
 uniform float u_glareHardness;
 
+// Shine & lighting
 uniform float u_shineStrength;
 uniform float u_lightingIntensity;
 
-uniform vec4  u_tint;
+// Tint
+uniform vec4 u_tint;
+
+// Quality
 uniform float u_quality;
 
-// ── Precise polygon SDF (canonical Quilez — no smin, no scalloping) ──────────
+// Mode toggle
+uniform float u_isCarousel;
+
+// ──── Precise polygon SDF (no smin — hard edges, then corner radius subtracts) ────
+// This is the canonical Inigo Quilez polygon SDF. No smoothing.
 float sdPolygonPrecise(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
     float d = dot(p - v[0], p - v[0]);
     float s = 1.0;
@@ -1112,54 +1207,89 @@ float sdPolygonPrecise(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
         vec2 w = p - v[i];
         vec2 b = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
         d = min(d, dot(b, b));
-        bvec3 c = bvec3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
-        if (all(c) || all(not(c))) s *= -1.0;
+        bvec3 cond = bvec3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
+        if (all(cond) || all(not(cond))) s *= -1.0;
         j = i;
     }
     return s * sqrt(d);
 }
 
-float sdPetal(vec2 p, vec2 v[MAX_POLY_VERTS], int n, float r) {
+// Rounded polygon: subtract corner radius from the hard polygon SDF
+float sdRoundedPetalPolygon(vec2 p, vec2 v[MAX_POLY_VERTS], int n, float r) {
     return sdPolygonPrecise(p, v, n) - r;
 }
 
-vec2 sdfGrad(vec2 p, vec2 v[MAX_POLY_VERTS], int n, float r) {
+// SDF gradient via central differences (for 3D normal)
+vec2 sdfGradientPetal(vec2 p, vec2 v[MAX_POLY_VERTS], int n, float r) {
     float eps = 1.5;
-    vec2 g = vec2(
-        sdPetal(p + vec2(eps, 0.0), v, n, r) - sdPetal(p - vec2(eps, 0.0), v, n, r),
-        sdPetal(p + vec2(0.0, eps), v, n, r) - sdPetal(p - vec2(0.0, eps), v, n, r)
-    );
-    float l = length(g);
-    return l > 0.001 ? g / l : vec2(0.0);
+    float dx = sdRoundedPetalPolygon(p + vec2(eps, 0.0), v, n, r)
+             - sdRoundedPetalPolygon(p - vec2(eps, 0.0), v, n, r);
+    float dy = sdRoundedPetalPolygon(p + vec2(0.0, eps), v, n, r)
+             - sdRoundedPetalPolygon(p - vec2(0.0, eps), v, n, r);
+    vec2 g = vec2(dx, dy);
+    float len = length(g);
+    return len > 0.001 ? g / len : vec2(0.0);
 }
 
-vec3 inflatedNormal(vec2 g2d, float depth, float maxD) {
+// 3D inflated normal from SDF depth (lens-like surface)
+vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
     float t = clamp(depth / max(maxD, 1.0), 0.0, 1.0);
-    float z = sqrt(max(0.0, 1.0 - (1.0 - t) * (1.0 - t)));
-    return normalize(vec3(g2d * (1.0 - t) * 0.8, max(0.1, z)));
+    float zFactor = sqrt(max(0.0, 1.0 - (1.0 - t) * (1.0 - t)));
+    vec2 lateral = grad2D * (1.0 - t) * 0.8;
+    return normalize(vec3(lateral, max(0.1, zFactor)));
 }
 
-// ── Bbox-relative UV mapping ──────────────────────────────────────────────────
-// Maps a pixel position to a UV over the petal bounding box, then applies
-// cover-mode aspect correction so the image fills the petal without cropping.
-vec2 bboxTexUV(vec2 px, vec2 texSize, vec2 bMin, vec2 bMax) {
-    vec2 bbox = max(bMax - bMin, vec2(1.0));
-    // Local UV within the bounding box (0..1 across the petal)
-    vec2 localUV = (px - bMin) / bbox;
+// Aspect-correct UV (cover) — applied in petal-relative space
 
-    // Cover-mode: scale so image fills whichever bbox dimension is the "short" side
-    float bboxAspect = bbox.x / bbox.y;
-    float imgAspect  = texSize.x / max(texSize.y, 1.0);
-    float ratio = bboxAspect / imgAspect;
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
 
-    if (ratio < 1.0) {
-        // bbox is taller relative to image → scale x
-        localUV.x = (localUV.x - 0.5) * ratio + 0.5;
+vec2 getTexUV(vec2 petalUV, vec2 size) {
+    // petalUV is [0,1] within the petal's inscribed area
+    if (size.x <= 0.0 || size.y <= 0.0) return petalUV;
+    float texAspect = size.x / size.y;
+    // Petal bounding box is taller than wide (roughly 0.5 aspect)
+    // We want to cover the petal area, scaling image to fill
+    float petalAspect = 0.55; // approximate petal width/height ratio
+    float combined = texAspect / petalAspect;
+    vec2 tUV = petalUV;
+    if (combined > 1.0) {
+        // Image wider than petal aspect — crop sides, fit height
+        tUV.x = (petalUV.x - 0.5) / combined + 0.5;
     } else {
-        // bbox is wider relative to image → scale y
-        localUV.y = (localUV.y - 0.5) * (1.0 / ratio) + 0.5;
+        // Image taller than petal aspect — crop top/bottom, fit width
+        tUV.y = (petalUV.y - 0.5) * combined + 0.5;
     }
-    return localUV;
+    return tUV;
+}
+
+// Aspect-correct cover for rectangular pods
+
+vec2 applyTransform(vec2 baseUV, vec3 transform) {
+    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+    uv.x -= transform.y;
+    uv.y += transform.z;
+    return uv;
+}
+
+vec2 getTexUVRect(vec2 rawUV, vec2 texSize, vec2 canvasSize) {
+    if (texSize.x <= 0.0 || texSize.y <= 0.0) return rawUV;
+    float texAspect = texSize.x / texSize.y;
+    float canvasAspect = canvasSize.x / canvasSize.y;
+    float combined = texAspect / canvasAspect;
+    vec2 tUV = rawUV;
+    if (combined > 1.0) {
+        // Image wider than canvas — crop sides
+        tUV.x = (rawUV.x - 0.5) / combined + 0.5;
+    } else {
+        // Image taller than canvas — crop top/bottom
+        tUV.y = (rawUV.y - 0.5) * combined + 0.5;
+    }
+    return tUV;
 }
 
 float vec2ToAngle(vec2 v) {
@@ -1168,8 +1298,8 @@ float vec2ToAngle(vec2 v) {
     return a;
 }
 
-// Chromatic dispersion: per-channel UV shift
-vec4 sampleDispersion(
+// Chromatic dispersion sampling
+vec4 getDispersion(
     sampler2D texS, sampler2D texB, float blurMix,
     vec2 baseUV, vec2 norm, float ef, float df
 ) {
@@ -1185,120 +1315,131 @@ vec4 sampleDispersion(
 
 void main() {
     vec2 uv = v_uv;
-    // Y-flip: SVG/HTML coordinates have y=0 at top
+    // Y-flip: SVG/HTML top-left origin
     vec2 px = vec2(uv.x, 1.0 - uv.y) * u_resolution;
 
-    float sdf = sdPetal(px, u_polyVertices, u_polyCount, u_cornerRadius);
+    // Calculate both rounded distance (for glass effects) and strict raw distance (for bounds)
+    float rawDist = sdPolygonPrecise(px, u_polyVertices, u_polyCount);
+    float sdf = rawDist - u_cornerRadius;
 
-    // Hard discard for pixels outside the shape — no exterior glow
-    float aa = smoothstep(1.5, -1.5, sdf);
+    // Combine rounded AA with a strict raw bounds mask (replicating CSS clip-path: polygon)
+    float maskAa = clamp(0.5 - rawDist, 0.0, 1.0);
+    float aa = clamp(0.5 - sdf, 0.0, 1.0) * maskAa;
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
     }
 
-    // Depth inside shape and edge distance
-    float depth     = -sdf;
-    float maxD      = u_maxDepth;
-    float edgeNorm  = clamp(depth / max(maxD, 1.0), 0.0, 1.0);
-    float edgeInv   = 1.0 - edgeNorm; // 0 = center, 1 = edge
+    // Depth inside shape
+    float depth = -sdf;
+    float maxD = u_maxDepth;
+    float edgeDistNorm = clamp(depth / max(maxD, 1.0), 0.0, 1.0);
+    float edgeDistInv = 1.0 - edgeDistNorm;
 
-    // SDF gradient → 3D normal for lighting
-    vec2 grad    = sdfGrad(px, u_polyVertices, u_polyCount, u_cornerRadius);
-    vec3 n3      = inflatedNormal(grad, depth, maxD);
-    vec2 norm2D  = n3.xy;
+    // SDF gradient & 3D normal
+    vec2 grad = sdfGradientPetal(px, u_polyVertices, u_polyCount, u_cornerRadius);
+    vec3 normal3D = getInflatedNormal(grad, depth, maxD);
+    vec2 normal = normal3D.xy;
 
-    // ── Bbox-relative texture UVs ──
-    // The image UV is computed relative to the petal bounding box,
-    // so the full image fills the petal (cover mode within bbox).
-    vec2 texUVNew = bboxTexUV(px, u_textureSize,    u_boundsMin, u_boundsMax);
-    vec2 texUVOld = bboxTexUV(px, u_textureSizeOld, u_boundsMin, u_boundsMax);
+    // Texture UVs
+    vec2 texUVNew;
+    vec2 texUVOld;
+    if (u_isCarousel > 0.5) {
+        // Carousel uses exact canvas resolution for cover mapping
+        // uv is the raw varying (usually 0->1 from bottom to top in WebGL)
+        // No need to use 'px' which is flipped for SDF math.
+        vec2 rawUV = uv;
+        texUVNew = applyTransform(getTexUVRect(rawUV, u_textureSize, u_resolution), u_imageTransform);
+        texUVOld = applyTransform(getTexUVRect(rawUV, u_textureSizeOld, u_resolution), u_imageTransformOld);
+    } else {
+        // Petal uses local circular centroid mapping
+        float petalDiam = u_maxDepth * 2.4;
+        vec2 petalRelUV = (px - u_cellCenter) / petalDiam + 0.5;
+        texUVNew = applyTransform(getTexUV(petalRelUV, u_textureSize), u_imageTransform);
+        texUVOld = applyTransform(getTexUV(petalRelUV, u_textureSizeOld), u_imageTransformOld);
+    }
 
-    // ── Snell's Law edge refraction ──────────────────────────────────────────
+    // ──── Snell edge refraction ────
     float edgeFactor = 0.0;
-    float thickness  = u_refThickness;
+    float thickness = u_refThickness;
     if (depth > 0.0 && depth < thickness) {
-        float ratio  = 1.0 - depth / thickness;
+        float ratio = 1.0 - depth / thickness;
         float thetaI = asin(pow(ratio, 2.0));
         float thetaT = asin(1.0 / u_refFactor * sin(thetaI));
-        edgeFactor   = -tan(thetaT - thetaI);
+        edgeFactor = -tan(thetaT - thetaI);
     }
-    float edgeH   = clamp(depth / thickness, 0.0, 1.0);
+
+    float edgeH = clamp(depth / thickness, 0.0, 1.0);
+    float effectStrength = u_transition;
     float dispAmt = mix(u_baseDispersion, u_hoverDispersion, u_hovered) * u_transition;
-    // blurMix: at sharp edge (edgeH=0) use all-blurred; deep inside use sharp
-    float blurMix = edgeFactor > 0.0 ? edgeH : 0.0;
+    // blurMix: 0 = sharp, 1 = blurred
+    // Only blur at the very outer rim of the Snell band — center image stays sharp
+    float blurMix = edgeFactor > 0.0 ? (1.0 - edgeH) * 0.6 : 0.0;
 
-    // ── Chromatic dispersion sampling ────────────────────────────────────────
-    vec4 refNew, refOld;
+    vec4 refractedNew, refractedOld;
     if (edgeFactor > 0.0) {
-        refNew = sampleDispersion(u_texture,    u_blurred, blurMix, texUVNew, norm2D, edgeFactor, dispAmt * 2.0);
-        refOld = u_hasOld > 0.5
-            ? sampleDispersion(u_textureOld, u_blurred, blurMix, texUVOld, norm2D, edgeFactor, dispAmt * 2.0)
-            : refNew;
+        refractedNew = getDispersion(u_texture, u_blurred, blurMix, texUVNew, normal, edgeFactor, dispAmt * 2.0);
+        refractedOld = u_hasOld > 0.5
+            ? getDispersion(u_textureOld, u_blurred, blurMix, texUVOld, normal, edgeFactor, dispAmt * 2.0)
+            : refractedNew;
     } else {
-        refNew = texture(u_texture,    texUVNew);
-        refOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : refNew;
+        refractedNew = texture(u_texture, texUVNew);
+        refractedOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : refractedNew;
     }
 
-    vec4 refracted  = mix(refOld, refNew, u_imageMix);
-    vec4 clearNew   = texture(u_texture,    texUVNew);
-    vec4 clearOld   = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : clearNew;
+    vec4 refractedColor = mix(refractedOld, refractedNew, u_imageMix);
+    vec4 clearNew = texture(u_texture, texUVNew);
+    vec4 clearOld = u_hasOld > 0.5 ? texture(u_textureOld, texUVOld) : clearNew;
     vec4 clearColor = mix(clearOld, clearNew, u_imageMix);
 
-    // ── Tint ─────────────────────────────────────────────────────────────────
-    vec4 col = mix(refracted, vec4(u_tint.rgb, 1.0), u_tint.a * 0.8);
+    // ──── Tint ────
+    vec4 tintedColor = mix(refractedColor, vec4(u_tint.rgb, 1.0), u_tint.a * 0.8);
 
-    // ── Fresnel rim ──────────────────────────────────────────────────────────
+    // ──── Fresnel ────
+    // On hover: amplify Fresnel so the glass edge glows brighter
+    float hoverFresnelBoost = 1.0 + u_hovered * 1.2;
     if (u_fresnelFactor > 0.001) {
-        float NdotV = max(0.0, dot(n3, vec3(0.0, 0.0, 1.0)));
-        float fres  = pow(1.0 - NdotV, 2.0);
+        float NdotV = max(0.0, dot(normal3D, vec3(0.0, 0.0, 1.0)));
+        float fres = pow(1.0 - NdotV, 2.0);
         fres = smoothstep(1.0 - u_fresnelHardness, 1.0, fres);
-        col.rgb += fres * u_fresnelFactor;
+        tintedColor.rgb += vec3(1.0) * fres * u_fresnelFactor * hoverFresnelBoost;
     }
 
-    // ── Glare (angle-dependent highlight) ────────────────────────────────────
+    // ──── Glare ────
     if (u_glareFactor > 0.001 && u_quality > 0.5) {
-        float geo = clamp(
-            pow(1.0 + sdf / 1500.0 * pow(500.0 / max(u_glareRange, 1.0), 2.0) + u_glareHardness, 5.0),
-            0.0, 1.0
-        );
-        vec2  nd  = length(norm2D) > 0.001 ? normalize(norm2D) : vec2(0.0);
-        float ga  = (vec2ToAngle(nd) - PI / 4.0 + u_glareAngle) * 2.0;
-        bool  far = (ga > PI * 1.5 && ga < PI * 3.5) || ga < -PI * 0.5;
-        float gf  = clamp(
-            pow((0.5 + sin(ga) * 0.5) * (far ? 0.8 : 1.2) * u_glareFactor,
-                0.1 + u_glareConvergence * 2.0),
-            0.0, 1.0
-        );
-        col.rgb += vec3(gf * geo * 0.5);
+        float geo = clamp(pow(1.0 + sdf / 1500.0 * pow(500.0 / max(u_glareRange, 1.0), 2.0) + u_glareHardness, 5.0), 0.0, 1.0);
+        vec2 nd = length(normal) > 0.001 ? normalize(normal) : vec2(0.0);
+        float ga = (vec2ToAngle(nd) - PI / 4.0 + u_glareAngle) * 2.0;
+        bool far = (ga > PI * 1.5 && ga < PI * 3.5) || ga < -PI * 0.5;
+        float gf = clamp(pow((0.5 + sin(ga) * 0.5) * (far ? 0.8 : 1.2) * u_glareFactor, 0.1 + u_glareConvergence * 2.0), 0.0, 1.0);
+        tintedColor.rgb += vec3(gf * geo * 0.5);
     }
 
-    // ── Hover highlight (interior shine ring — no exterior size change) ───────
-    // Shine is strongest at the edge band, driven by edgeInv.
-    // u_hovered adds a warm tint to the shine ring.
-    float hm    = mix(0.2, 1.0, u_highlight);
-    vec2  toC   = px - u_cellCenter;
+    // ──── Hover inner rim highlight ────
+    // On hover: add a bright inner-edge ring that stays inside the petal
+    // This is the "glow" effect — purely internal, no background bleed
+    float rimHighlight = smoothstep(0.0, 0.28, edgeDistInv) * (1.0 - smoothstep(0.28, 0.55, edgeDistInv));
+    tintedColor.rgb += vec3(rimHighlight * u_hovered * 0.35);
+
+    // ──── Shine ────
+    float highlightMask = mix(0.2, 1.0, u_highlight);
+    vec2 toC = px - u_cellCenter;
     float angle = atan(toC.y, toC.x);
-    float shine = pow(max(edgeInv - 0.5, 0.0) * 2.0, 3.0)
-                  * u_shineStrength * u_transition * hm;
-    col.rgb += vec3(shine);
-    // On hover: warm up the shine ring slightly
-    col.r += shine * 0.30 * u_hovered;
-    col.g += shine * 0.18 * u_hovered;
+    float shine = pow(max(edgeDistInv - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
+    tintedColor.rgb += vec3(shine);
+    tintedColor.r += shine * 0.32 * u_hovered;
+    tintedColor.g += shine * 0.22 * u_hovered;
 
-    // ── Final composite: blend clear image → glass near edge ─────────────────
-    // glassBlend: 0 at center (show image cleanly), 1 near edge (full glass)
-    float glassBlend = pow(smoothstep(0.55, 1.0, edgeInv), 0.6);
-    vec4 final = mix(clearColor, col, glassBlend * u_transition);
-    final = mix(clearColor, final, u_transition);
+    // ──── Final composite ────
+    float glassBlend = pow(smoothstep(0.55, 1.0, edgeDistInv), 0.6);
+    vec4 finalColor = mix(clearColor, tintedColor, glassBlend * effectStrength);
+    finalColor = mix(clearColor, finalColor, u_transition);
 
-    // 3D curvature lighting (subtle highlight/shadow arc)
     float hI = u_lightingIntensity * 0.1;
-    float lm = pow(edgeInv, 2.0);
-    final.rgb += pow(max(0.0, cos(angle - 2.09)), 4.0) * hI * lm;
-    final.rgb -= pow(max(0.0, cos(angle + 1.05)), 2.0) * hI * lm;
+    finalColor.rgb += pow(max(0.0, cos(angle - 2.09)), 4.0) * hI * pow(edgeDistInv, 2.0);
+    finalColor.rgb -= pow(max(0.0, cos(angle + 1.05)), 2.0) * hI * pow(edgeDistInv, 2.0);
 
-    final.a *= aa;
-    fragColor = final;
+    finalColor.a *= aa;
+    fragColor = finalColor;
 }
 `;

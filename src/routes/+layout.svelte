@@ -80,19 +80,22 @@
 
   import { onMount } from "svelte";
   onMount(() => {
+    let ticking = false;
     const handleScroll = () => {
-      const scrollY = window.scrollY;
-      const winHeight = window.innerHeight;
-      const docHeight = document.documentElement.scrollHeight;
-      if (docHeight > winHeight) {
-        scrollPercent = (scrollY / (docHeight - winHeight)) * 100;
-      } else {
-        scrollPercent = 0;
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          const scrollY = window.scrollY;
+          const winHeight = window.innerHeight;
+          const docHeight = document.documentElement.scrollHeight;
+          scrollPercent = docHeight > winHeight ? (scrollY / (docHeight - winHeight)) * 100 : 0;
+          ticking = false;
+        });
+        ticking = true;
       }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll(); // Initial check
+    handleScroll();
 
     return () => {
       window.removeEventListener("scroll", handleScroll);
@@ -108,12 +111,16 @@
     href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@300;400;500;600&family=Gruppo&family=Zen+Kaku+Gothic+Antique&family=Aboreto&family=Fahkwang&display=swap"
     rel="stylesheet"
   />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,200,0,-25&icon_names=keyboard_arrow_down,keyboard_arrow_left,keyboard_arrow_right,keyboard_arrow_up&display=block"
+    rel="stylesheet"
+  />
 </svelte:head>
 
 <div
   style="--heading-font: {currentFontState.family}; --heading-scale: {currentFontState.scale}; --heading-tracking: {currentFontState.tracking}; --heading-weight: {currentFontState.weight}; display: contents;"
 >
-  <main class="min-h-screen bg-black w-full overflow-x-hidden">
+  <main class="min-h-screen bg-black w-full page-main">
     <div class="scroll-progress-container">
       <div class="scroll-progress-line" style="width: {scrollPercent}%;"></div>
     </div>
@@ -130,11 +137,18 @@
     background: black;
   }
 
+  /* Same reasoning as body: clip horizontally without becoming a scrollport. */
+  .page-main {
+    overflow-x: clip;
+  }
+
   :global(body) {
     margin: 0;
     background: black;
-    overflow-x: hidden;
-    overflow-y: auto;
+    /* `clip` rather than `hidden`: both stop horizontal overflow, but `hidden`
+       makes this a scroll container, which stops `position: sticky` children
+       from ever sticking to the viewport. */
+    overflow-x: clip;
     font-family: var(--heading-font, "Inter", sans-serif);
   }
 

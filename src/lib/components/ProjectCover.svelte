@@ -1,6 +1,7 @@
 <script>
     import { onMount, onDestroy } from "svelte";
     import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
+    import { ticker } from "$lib/ticker.js";
 
     let {
         project,
@@ -9,7 +10,7 @@
         startExpanded = false, // Start in expanded/complete state (returning from detail)
         angle = 0,
         onclick = null,
-        onExpandedChange = null, // Callback when cover expands/collapses
+        allowManualSpin = true,
         transitionName = "",
     } = $props();
 
@@ -68,14 +69,6 @@
         if (hueRotate !== 0 || s.hue !== 0)
             filters.push(`hue-rotate(${hueRotate + s.hue}deg)`);
         return filters.length > 0 ? filters.join(" ") : "none";
-    });
-
-    // Notify parent when expanded state changes
-    $effect(() => {
-        if (onExpandedChange && !isBgcd) {
-            const expanded = isExpanded || isTransitionComplete;
-            onExpandedChange(expanded);
-        }
     });
 
     // Capture video frame to data URL
@@ -220,14 +213,13 @@
         showGlassOverlay = true;
     }
 
-    let rotationAnimationId;
+    const instanceId = Math.random().toString(36).substring(2, 9);
+    const tickerId = `cover-rotate-${instanceId}`;
     const FRICTION = 0.985; // How quickly momentum decays (closer to 1 = slower decay)
     const MIN_VELOCITY = 0.01; // Stop spinning below this threshold
 
     function startRotation() {
-        if (rotationAnimationId) return;
-
-        function animate() {
+        ticker.add(tickerId, () => {
             // Apply base rotation speed plus any momentum from dragging
             const baseSpeed = projectCoverSettings.rotationSpeed;
             rotation += baseSpeed + rotationVelocity;
@@ -245,24 +237,18 @@
             // Normalize rotation
             if (rotation >= 360) rotation -= 360;
             if (rotation < 0) rotation += 360;
-
-            rotationAnimationId = requestAnimationFrame(animate);
-        }
-        rotationAnimationId = requestAnimationFrame(animate);
+        });
     }
 
     function stopRotation() {
-        if (rotationAnimationId) {
-            cancelAnimationFrame(rotationAnimationId);
-            rotationAnimationId = null;
-        }
+        ticker.remove(tickerId);
         rotation = 0;
         rotationVelocity = 0;
     }
 
     // Drag-to-spin handlers (DJ turntable effect)
     function handleDragStart(e) {
-        if (!isSpotlight || !isTransitionComplete) return;
+        if (!allowManualSpin || !isSpotlight || !isTransitionComplete) return;
 
         e.preventDefault();
         isDragging = true;
@@ -312,7 +298,7 @@
         lastDragTime = now;
     }
 
-    function handleDragEnd(e) {
+    function handleDragEnd() {
         if (!isDragging) return;
 
         isDragging = false;
@@ -413,9 +399,11 @@
     });
 
     onDestroy(() => {
+        ticker.remove(tickerId);
         if (rotationTimeout) clearTimeout(rotationTimeout);
         if (rotationAnimationId) cancelAnimationFrame(rotationAnimationId);
         if (pendingSpotlightTimeout) clearTimeout(pendingSpotlightTimeout);
+        handleDragEnd();
     });
 
     // Track previous spotlight state for transitions
@@ -487,7 +475,8 @@
     class="project-cover"
     class:spotlight={isSpotlight}
     class:expanded={isExpanded || isTransitionComplete}
-    class:dragging={isDragging}
+    class:dragging={allowManualSpin && isDragging}
+    class:spinnable={allowManualSpin && isExpanded}
     style="
         --glow-color: {glowColor};
         --angle: {angle}deg;
@@ -500,8 +489,8 @@
         {transitionName ? `view-transition-name: ${transitionName};` : ''}
     "
     onclick={handleClick}
-    onmousedown={handleDragStart}
-    ontouchstart={handleDragStart}
+    onmousedown={allowManualSpin ? handleDragStart : undefined}
+    ontouchstart={allowManualSpin ? handleDragStart : undefined}
 >
     {#if isBgcd}
         <!-- BGCD Background Tile - Static Image -->
@@ -575,11 +564,14 @@
     .project-cover.expanded {
         /* Expanded state - full video height */
         height: var(--expanded-height, 750px);
-        cursor: grab; /* Show grab cursor when spinnable */
+    }
+
+    .project-cover.spinnable {
+        cursor: grab;
     }
 
     .project-cover.dragging {
-        cursor: grabbing; /* Show grabbing cursor while dragging */
+        cursor: grabbing;
     }
 
     /* Rotating content wrapper */

@@ -1,9 +1,9 @@
-import adapter from '@sveltejs/adapter-vercel';
+import adapter from '@sveltejs/adapter-auto';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	kit: {
-		// Using auto adapter for compatibility across platforms (Vercel, Render, etc.)
+		// Using auto adapter for compatibility across platforms (Vercel, Render, local preview)
 		adapter: adapter(),
 
 		// Content Security Policy for enhanced security

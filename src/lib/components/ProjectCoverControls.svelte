@@ -1,5 +1,8 @@
 <script>
-    import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
+    import {
+        projectCoverSettings,
+        viewportLayoutSettings,
+    } from "$lib/projectCoverSettings.svelte.js";
 
     let isCollapsed = $state(false);
 
@@ -9,6 +12,11 @@
 
     function close() {
         projectCoverSettings.showControls = false;
+    }
+
+    function resetAllControls() {
+        projectCoverSettings.reset();
+        viewportLayoutSettings.resetAll();
     }
 </script>
 
@@ -26,6 +34,151 @@
 
         {#if !isCollapsed}
             <div class="panel-content">
+                <section class="mode-section">
+                    <div class="section-header">
+                        <span>Widescreen / Ultrawide</span>
+                        <button class="reset-btn" onclick={() => viewportLayoutSettings.resetMode("widescreen")}>↻</button>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Focus X</span><span class="value">{viewportLayoutSettings.widescreen.focusX.toFixed(2)}</span></div>
+                        <input type="range" min="0.2" max="0.8" step="0.01" bind:value={viewportLayoutSettings.widescreen.focusX} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Focus Y</span><span class="value">{viewportLayoutSettings.widescreen.focusY.toFixed(2)}</span></div>
+                        <input type="range" min="0.3" max="0.7" step="0.01" bind:value={viewportLayoutSettings.widescreen.focusY} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Arc Radius</span><span class="value">{viewportLayoutSettings.widescreen.arcRadiusMultiplier.toFixed(2)}</span></div>
+                        <input type="range" min="0.1" max="0.8" step="0.01" bind:value={viewportLayoutSettings.widescreen.arcRadiusMultiplier} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Cover Gap</span><span class="value">{viewportLayoutSettings.widescreen.coverSpacing.toFixed(1)}°</span></div>
+                        <input type="range" min="4" max="24" step="0.5" bind:value={viewportLayoutSettings.widescreen.coverSpacing} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Spotlight Gap</span><span class="value">{viewportLayoutSettings.widescreen.coverSpacingExpanded.toFixed(1)}°</span></div>
+                        <input type="range" min="10" max="40" step="0.5" bind:value={viewportLayoutSettings.widescreen.coverSpacingExpanded} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Spotlight Scale</span><span class="value">{(viewportLayoutSettings.widescreen.spotlightScale * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="1" max="1.6" step="0.01" bind:value={viewportLayoutSettings.widescreen.spotlightScale} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Width</span><span class="value">{(viewportLayoutSettings.widescreen.infoWidthRatio * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0.2" max="0.5" step="0.01" bind:value={viewportLayoutSettings.widescreen.infoWidthRatio} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Side Offset</span><span class="value">{(viewportLayoutSettings.widescreen.infoRightOffset * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0.01" max="0.16" step="0.005" bind:value={viewportLayoutSettings.widescreen.infoRightOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Title Scale</span><span class="value">{viewportLayoutSettings.widescreen.titleScale.toFixed(2)}</span></div>
+                        <input type="range" min="0.7" max="1.3" step="0.01" bind:value={viewportLayoutSettings.widescreen.titleScale} />
+                    </div>
+                </section>
+
+                <section class="mode-section">
+                    <div class="section-header">
+                        <span>Square / Tablet</span>
+                        <button class="reset-btn" onclick={() => viewportLayoutSettings.resetMode("square")}>↻</button>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Focus X</span><span class="value">{viewportLayoutSettings.square.focusX.toFixed(2)}</span></div>
+                        <input type="range" min="0.3" max="0.7" step="0.01" bind:value={viewportLayoutSettings.square.focusX} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Focus Y</span><span class="value">{viewportLayoutSettings.square.focusY.toFixed(2)}</span></div>
+                        <input type="range" min="0.2" max="0.65" step="0.01" bind:value={viewportLayoutSettings.square.focusY} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Rotation Offset</span><span class="value">{viewportLayoutSettings.square.rotationOffset}°</span></div>
+                        <input type="range" min="-180" max="180" step="1" bind:value={viewportLayoutSettings.square.rotationOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Cover Gap</span><span class="value">{viewportLayoutSettings.square.coverSpacing.toFixed(1)}°</span></div>
+                        <input type="range" min="6" max="28" step="0.5" bind:value={viewportLayoutSettings.square.coverSpacing} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Arc Radius</span><span class="value">{viewportLayoutSettings.square.arcRadiusMultiplier.toFixed(2)}</span></div>
+                        <input type="range" min="0.15" max="0.55" step="0.01" bind:value={viewportLayoutSettings.square.arcRadiusMultiplier} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Spotlight Gap</span><span class="value">{viewportLayoutSettings.square.coverSpacingExpanded.toFixed(1)}°</span></div>
+                        <input type="range" min="12" max="40" step="0.5" bind:value={viewportLayoutSettings.square.coverSpacingExpanded} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Spotlight Scale</span><span class="value">{(viewportLayoutSettings.square.spotlightScale * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="1" max="1.4" step="0.01" bind:value={viewportLayoutSettings.square.spotlightScale} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Width</span><span class="value">{(viewportLayoutSettings.square.infoWidthRatio * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0.35" max="0.85" step="0.01" bind:value={viewportLayoutSettings.square.infoWidthRatio} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Bottom Offset</span><span class="value">{(viewportLayoutSettings.square.infoBottomOffset * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0" max="0.18" step="0.005" bind:value={viewportLayoutSettings.square.infoBottomOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Side Offset</span><span class="value">{(viewportLayoutSettings.square.infoRightOffset * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0.01" max="0.16" step="0.005" bind:value={viewportLayoutSettings.square.infoRightOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Title Scale</span><span class="value">{viewportLayoutSettings.square.titleScale.toFixed(2)}</span></div>
+                        <input type="range" min="0.6" max="1.2" step="0.01" bind:value={viewportLayoutSettings.square.titleScale} />
+                    </div>
+                </section>
+
+                <section class="mode-section">
+                    <div class="section-header">
+                        <span>Mobile / Narrow</span>
+                        <button class="reset-btn" onclick={() => viewportLayoutSettings.resetMode("mobile")}>↻</button>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Focus X</span><span class="value">{viewportLayoutSettings.mobile.focusX.toFixed(2)}</span></div>
+                        <input type="range" min="0.3" max="0.7" step="0.01" bind:value={viewportLayoutSettings.mobile.focusX} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Focus Y</span><span class="value">{viewportLayoutSettings.mobile.focusY.toFixed(2)}</span></div>
+                        <input type="range" min="0.15" max="0.55" step="0.01" bind:value={viewportLayoutSettings.mobile.focusY} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Rotation Offset</span><span class="value">{viewportLayoutSettings.mobile.rotationOffset}°</span></div>
+                        <input type="range" min="-180" max="180" step="1" bind:value={viewportLayoutSettings.mobile.rotationOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Cover Gap</span><span class="value">{viewportLayoutSettings.mobile.coverSpacing.toFixed(1)}°</span></div>
+                        <input type="range" min="6" max="32" step="0.5" bind:value={viewportLayoutSettings.mobile.coverSpacing} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Arc Radius</span><span class="value">{viewportLayoutSettings.mobile.arcRadiusMultiplier.toFixed(2)}</span></div>
+                        <input type="range" min="0.2" max="0.65" step="0.01" bind:value={viewportLayoutSettings.mobile.arcRadiusMultiplier} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Spotlight Gap</span><span class="value">{viewportLayoutSettings.mobile.coverSpacingExpanded.toFixed(1)}°</span></div>
+                        <input type="range" min="12" max="44" step="0.5" bind:value={viewportLayoutSettings.mobile.coverSpacingExpanded} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Spotlight Scale</span><span class="value">{(viewportLayoutSettings.mobile.spotlightScale * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="1" max="1.3" step="0.01" bind:value={viewportLayoutSettings.mobile.spotlightScale} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Width</span><span class="value">{(viewportLayoutSettings.mobile.infoWidthRatio * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0.65" max="1" step="0.01" bind:value={viewportLayoutSettings.mobile.infoWidthRatio} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Bottom Offset</span><span class="value">{(viewportLayoutSettings.mobile.infoBottomOffset * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0" max="0.1" step="0.005" bind:value={viewportLayoutSettings.mobile.infoBottomOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Info Side Offset</span><span class="value">{(viewportLayoutSettings.mobile.infoRightOffset * 100).toFixed(0)}%</span></div>
+                        <input type="range" min="0" max="0.1" step="0.005" bind:value={viewportLayoutSettings.mobile.infoRightOffset} />
+                    </div>
+                    <div class="control-group">
+                        <div class="control-header"><span>Title Scale</span><span class="value">{viewportLayoutSettings.mobile.titleScale.toFixed(2)}</span></div>
+                        <input type="range" min="0.55" max="1.05" step="0.01" bind:value={viewportLayoutSettings.mobile.titleScale} />
+                    </div>
+                </section>
+
                 <!-- Playback Speed -->
                 <div class="control-group">
                     <div class="control-header">
@@ -330,107 +483,6 @@
                     />
                 </div>
 
-                <!-- Cover Spacing (Normal) -->
-                <div class="control-group">
-                    <div class="control-header">
-                        <span>Cover Gap (Normal)</span>
-                        <button
-                            class="reset-btn"
-                            onclick={() =>
-                                projectCoverSettings.resetField("coverSpacing")}
-                            >↻</button
-                        >
-                    </div>
-                    <span class="value"
-                        >{projectCoverSettings.coverSpacing.toFixed(1)}°</span
-                    >
-                    <input
-                        type="range"
-                        min="5"
-                        max="25"
-                        step="0.5"
-                        bind:value={projectCoverSettings.coverSpacing}
-                    />
-                </div>
-
-                <!-- Cover Spacing (Expanded) -->
-                <div class="control-group">
-                    <div class="control-header">
-                        <span>Cover Gap (Hover)</span>
-                        <button
-                            class="reset-btn"
-                            onclick={() =>
-                                projectCoverSettings.resetField(
-                                    "coverSpacingExpanded",
-                                )}>↻</button
-                        >
-                    </div>
-                    <span class="value"
-                        >{projectCoverSettings.coverSpacingExpanded.toFixed(
-                            1,
-                        )}°</span
-                    >
-                    <input
-                        type="range"
-                        min="5"
-                        max="40"
-                        step="0.5"
-                        bind:value={projectCoverSettings.coverSpacingExpanded}
-                    />
-                </div>
-
-                <!-- Arc Radius -->
-                <div class="control-group">
-                    <div class="control-header">
-                        <span>Arc Radius</span>
-                        <button
-                            class="reset-btn"
-                            onclick={() =>
-                                projectCoverSettings.resetField(
-                                    "arcRadiusMultiplier",
-                                )}>↻</button
-                        >
-                    </div>
-                    <span class="value"
-                        >{(
-                            projectCoverSettings.arcRadiusMultiplier * 100
-                        ).toFixed(0)}%</span
-                    >
-                    <input
-                        type="range"
-                        min="0.3"
-                        max="1.0"
-                        step="0.05"
-                        bind:value={projectCoverSettings.arcRadiusMultiplier}
-                    />
-                </div>
-
-                <!-- Arc Center X -->
-                <div class="control-group">
-                    <div class="control-header">
-                        <span>Arc Center X</span>
-                        <button
-                            class="reset-btn"
-                            onclick={() =>
-                                projectCoverSettings.resetField(
-                                    "arcCenterXMultiplier",
-                                )}>↻</button
-                        >
-                    </div>
-                    <span class="value"
-                        >{(
-                            projectCoverSettings.arcCenterXMultiplier * 100
-                        ).toFixed(0)}%</span
-                    >
-                    <input
-                        type="range"
-                        min="-1.5"
-                        max="0.5"
-                        step="0.05"
-                        bind:value={projectCoverSettings.arcCenterXMultiplier}
-                    />
-                </div>
-
                 <!-- Scroll Interpolation -->
                 <div class="control-group">
                     <div class="control-header">
@@ -483,36 +535,10 @@
                     />
                 </div>
 
-                <!-- Spotlight Scale -->
-                <div class="control-group">
-                    <div class="control-header">
-                        <span>Spotlight Scale</span>
-                        <button
-                            class="reset-btn"
-                            onclick={() =>
-                                projectCoverSettings.resetField(
-                                    "spotlightScale",
-                                )}>↻</button
-                        >
-                    </div>
-                    <span class="value"
-                        >{(projectCoverSettings.spotlightScale * 100).toFixed(
-                            0,
-                        )}%</span
-                    >
-                    <input
-                        type="range"
-                        min="1.0"
-                        max="2.0"
-                        step="0.05"
-                        bind:value={projectCoverSettings.spotlightScale}
-                    />
-                </div>
-
                 <!-- Reset All -->
                 <button
                     class="reset-all-btn"
-                    onclick={() => projectCoverSettings.reset()}
+                    onclick={resetAllControls}
                 >
                     Reset All to Defaults
                 </button>
@@ -582,6 +608,27 @@
         padding: 12px;
         overflow-y: auto;
         flex: 1;
+    }
+
+    .mode-section {
+        padding: 10px 10px 2px;
+        margin-bottom: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.03);
+    }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        color: rgba(255, 255, 255, 0.82);
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        font-size: 11px;
     }
 
     .control-group {

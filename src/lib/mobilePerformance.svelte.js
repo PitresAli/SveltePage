@@ -6,7 +6,6 @@ import { browser } from '$app/environment';
  */
 
 function createMobilePerformance() {
-    // Detect mobile device (safe for SSR)
     let isMobileDevice = $state(
         browser &&
         (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
@@ -14,47 +13,43 @@ function createMobilePerformance() {
         ) || window.innerWidth < 768)
     );
 
-    // Detect low-end device based on hardware concurrency and memory
     const isLowEnd = $state(
         browser &&
         (navigator.hardwareConcurrency <= 4 ||
             (navigator.deviceMemory && navigator.deviceMemory <= 4))
     );
 
-    // Detect reduced motion preference
     const prefersReducedMotion = $state(
         browser &&
         window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
     );
 
-    // Detect touch capability
     const hasTouch = $state(
         browser &&
         ('ontouchstart' in window || navigator.maxTouchPoints > 0)
     );
 
-    // isMobile is now purely automatic (no override)
-    const isMobile = $derived.by(() => isMobileDevice);
-
-    // Calculate recommended WebGL quality based on device capabilities
     const recommendedQuality = $derived.by(() => {
         if (prefersReducedMotion) return 'low';
         if (isLowEnd) return 'low';
-        if (isMobile) return 'low'; // Aggressively use low quality on mobile to fix lag
+        if (isMobileDevice) return 'low';
         return 'high';
     });
 
-    // Calculate recommended DPR limit
     const maxDPR = $derived.by(() => {
         if (isLowEnd) return 1;
-        if (isMobile) return 1.3; // Increased from 1.0 (approx 30% boost)
+        if (isMobileDevice) return 1.3;
         return browser ? window.devicePixelRatio : 2;
     });
 
-    // Track window width reactively for breakpoints
+    const maxGlassPixels = $derived.by(() => {
+        if (isLowEnd) return 750_000;
+        if (isMobileDevice) return 1_000_000;
+        return 2_000_000;
+    });
+
     let windowWidth = $state(browser ? window.innerWidth : 1024);
 
-    // Screen size breakpoints (reactive via windowWidth)
     const screenSize = $derived.by(() => {
         const width = windowWidth;
         if (width < 480) return 'small-mobile';
@@ -63,23 +58,30 @@ function createMobilePerformance() {
         return 'desktop';
     });
 
-    // Update mobile detection and windowWidth on resize (only in browser)
     if (browser) {
+        let resizeTick = false;
         window.addEventListener('resize', () => {
-            windowWidth = window.innerWidth;
-            isMobileDevice = window.innerWidth < 768 ||
-                /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            if (!resizeTick) {
+                requestAnimationFrame(() => {
+                    windowWidth = window.innerWidth;
+                    isMobileDevice = window.innerWidth < 768 ||
+                        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+                    resizeTick = false;
+                });
+                resizeTick = true;
+              }
         });
     }
 
     return {
-        get isMobile() { return isMobile; },
+        get isMobile() { return isMobileDevice; },
         get isMobileDevice() { return isMobileDevice; },
         get isLowEnd() { return isLowEnd; },
         get prefersReducedMotion() { return prefersReducedMotion; },
         get hasTouch() { return hasTouch; },
         get recommendedQuality() { return recommendedQuality; },
         get maxDPR() { return maxDPR; },
+        get maxGlassPixels() { return maxGlassPixels; },
         get screenSize() { return screenSize; },
     };
 }

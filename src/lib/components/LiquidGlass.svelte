@@ -4,6 +4,7 @@
     import { MultiPassRenderer } from "$lib/webgl/MultiPassRenderer.js";
     import { computeGaussianKernel } from "$lib/webgl/gaussianKernel.js";
     import { vertexShader, blurVShader, blurHShader, mainFragmentShader, mainFragmentShaderPolygon } from "$lib/webgl/shaders.js";
+    import { ticker } from "$lib/ticker.js";
 
     let {
         imageSrc = "",
@@ -20,6 +21,7 @@
         // Glass shape control
         maskRadius = 0.5,
         maskRadiusPxOffset = 0,
+        logicalWidth = 1600, // The baseline width the polygon vertices were calculated against
         // Legacy props (still accepted for backward compat, mapped internally)
         innerRadius = 0.15,
         outerRadius = null,
@@ -56,8 +58,19 @@
         lightingIntensity = 0.42,
         // Tint (RGBA, A controls opacity)
         tintColor = [1, 1, 1, 0],
+        // Image transform: [scale, offsetX, offsetY] — 1=100%, 0=no offset
+        imageTransform = [1.0, 0.0, 0.0],
         // Performance: 'high' | 'medium' | 'low' | 'auto'
         quality = 'auto',
+        // Rasterise only the polygon's silhouette in the final pass instead of
+        // the whole canvas. The shape shader writes transparent black outside
+        // the polygon anyway, so the result is identical — it just stops paying
+        // for fragments it throws away, which for a thin slanted cell in a tall
+        // box is the large majority of them. Only valid for 4-vertex convex
+        // polygons (shapeMode 'polygon').
+        rasterizeShape = false,
+        // Override for the per-canvas backing-store pixel cap.
+        pixelBudget = null,
     } = $props();
 
     // Map legacy IOR props to dispersion offsets if provided
@@ -96,6 +109,91 @@
     let lastCanvasW = 0;
     let lastCanvasH = 0;
     let isAnimating = false;
+    // Backing-store downscale applied by the pixel budget (1 = none). Several
+    // uniforms are expressed in canvas pixels, so they must be scaled by this
+    // to keep the effect looking identical at a lower render resolution.
+    let renderScale = 1;
+
+    // Pre-allocate WebGL mask buffer to prevent heavy memory GC thrashing.
+    // Must stay in sync with MAX_POLY_VERTS in mainFragmentShaderPolygon.
+    // All callers use 4 vertices; 8 leaves headroom without reserving 200
+    // uniform vectors that weak drivers may spill.
+    const MAX_VERTS = 8;
+    const polyData = new Float32Array(MAX_VERTS * 2);
+
+    // Scratch buffers for the main pass silhouette.
+    const clipStrip = new Float32Array(8);
+    const grownPoly = new Float32Array(8);
+
+    // How far past the polygon edge to rasterise, in canvas pixels. The shader
+    // anti-aliases over `smoothstep(1.0, -1.0, rawSdf)`, i.e. one pixel either
+    // side of the boundary, so anything above 2 is safe. Measured here rather
+    // than in the caller's logical space because that is where the shader's
+    // pixel budget can shrink an assumed margin below the AA band.
+    const RASTER_MARGIN_PX = 3;
+
+    // Outward unit normal of edge (x0,y0)→(x1,y1), oriented away from (cx,cy).
+    function edgeNormal(x0, y0, x1, y1, cx, cy, out) {
+        let nx = -(y1 - y0);
+        let ny = x1 - x0;
+        const len = Math.hypot(nx, ny) || 1;
+        nx /= len;
+        ny /= len;
+        if (nx * ((x0 + x1) / 2 - cx) + ny * ((y0 + y1) / 2 - cy) < 0) {
+            nx = -nx;
+            ny = -ny;
+        }
+        out[0] = nx;
+        out[1] = ny;
+    }
+
+    const nPrev = [0, 0];
+    const nNext = [0, 0];
+
+    /**
+     * Offset a 4-vertex convex polygon outward by `margin` along each corner's
+     * miter, so the grown shape still contains every anti-aliased fragment
+     * however acute the corner is.
+     * @param {Float32Array} poly - 8 values, polygon order, canvas pixels
+     * @param {number} margin
+     * @param {Float32Array} out - 8 values, polygon order
+     */
+    function growPolygon(poly, margin, out) {
+        let cx = 0;
+        let cy = 0;
+        for (let i = 0; i < 8; i += 2) {
+            cx += poly[i];
+            cy += poly[i + 1];
+        }
+        cx /= 4;
+        cy /= 4;
+
+        for (let i = 0; i < 4; i++) {
+            const p = i * 2;
+            const a = ((i + 3) % 4) * 2;
+            const b = ((i + 1) % 4) * 2;
+            edgeNormal(poly[a], poly[a + 1], poly[p], poly[p + 1], cx, cy, nPrev);
+            edgeNormal(poly[p], poly[p + 1], poly[b], poly[b + 1], cx, cy, nNext);
+
+            let mx = nPrev[0] + nNext[0];
+            let my = nPrev[1] + nNext[1];
+            const len = Math.hypot(mx, my) || 1;
+            mx /= len;
+            my /= len;
+
+            // Miter length grows as the corner gets sharper; cap it so a
+            // degenerate corner cannot blow the quad up.
+            const reach = margin / Math.max(mx * nNext[0] + my * nNext[1], 0.2);
+            out[p] = poly[p] + mx * reach;
+            out[p + 1] = poly[p + 1] + my * reach;
+        }
+    }
+
+    // The blur passes are skipped outright at low quality, so their RGBA16F
+    // framebuffers are pure waste there — 8 bytes per pixel, two of them, per
+    // instance. Shrink them to 1x1 instead of allocating a full backing store.
+    const BLUR_PASSES = new Set(['vBlur', 'hBlur']);
+    let lastBlurSuspended = null;
 
     // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
@@ -120,7 +218,9 @@
         glareAngle, glareFactor, glareConvergence, glareRange, glareHardness,
         shineStrength, lightingIntensity, tintColor, resolvedQuality, highlightBias,
         // Polygon mode deps
-        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth
+        shapeMode, polygonVertices, cornerRadius, cellCenter, maxDepth,
+        // Image transform dep
+        imageTransform
     });
 
     function initWebGL() {
@@ -136,14 +236,24 @@
 
         // Enable alpha blending
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
         // Add render passes: vBlur → hBlur → main (to screen)
         renderer.addPass('vBlur', vertexShader, blurVShader, false);
         renderer.addPass('hBlur', vertexShader, blurHShader, false);
         // Choose shader based on shape mode
-        const fragShader = shapeMode === 'polygon' ? mainFragmentShaderPolygon : mainFragmentShader;
+        const fragShader = (shapeMode === 'polygon' || shapeMode === 'rectangle') ? mainFragmentShaderPolygon : mainFragmentShader;
         renderer.addPass('main', vertexShader, fragShader, true);
+
+        // Each pass allocates its framebuffer at the current canvas size on
+        // construction, so apply the blur suspension straight away rather than
+        // waiting for a resize that may never come.
+        lastBlurSuspended = resolvedQuality === 'low';
+        renderer.resize(
+            canvas.width,
+            canvas.height,
+            lastBlurSuspended ? BLUR_PASSES : null
+        );
 
         // Create image textures
         texture = gl.createTexture();
@@ -193,11 +303,14 @@
         img.src = imageSrc;
     }
 
+    const instanceId = Math.random().toString(36).substring(2, 9);
+    const tickerId = `liquid-glass-${instanceId}`;
+
     function wake() {
         // Only start if not already running, visible, and initialized
         if (!isAnimating && isVisible && isInitialized) {
             isAnimating = true;
-            render();
+            ticker.add(tickerId, render);
         }
     }
 
@@ -209,7 +322,7 @@
         if (!gl || !isInitialized || !renderer) {
             // Stop loop if things are broken/not ready
             isAnimating = false;
-            return;
+            return false;
         }
 
         const currentTime = (performance.now() - startTime) / 1000;
@@ -224,14 +337,12 @@
         // Smooth image crossfade
         imageMix += (1.0 - imageMix) * 0.08;
 
-        // Skip rendering if not visible (off-screen)
-        if (!isVisible) {
-            isAnimating = false;
-            return;
-        }
-
-        // Recompute blur weights if radius changed (clamp to shader max)
-        const curBlurRadius = Math.min(effectiveBlurRadius, 64);
+        // Recompute blur weights if radius changed (clamp to shader max).
+        // Radius is in canvas pixels, so it tracks the backing-store downscale.
+        const curBlurRadius = Math.max(
+            1,
+            Math.round(Math.min(effectiveBlurRadius, 64) * renderScale)
+        );
         if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
             blurWeights = computeGaussianKernel(curBlurRadius);
         }
@@ -244,23 +355,29 @@
         const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
         const resolution = [w, h];
 
-        // ──── Pass 1: Vertical blur ────
-        const vBlur = renderer.getPass('vBlur');
-        gl.useProgram(vBlur.program);
-        vBlur.setUniform('u_source', texture, 0);
-        vBlur.setUniform('u_resolution', resolution);
-        vBlur.setUniformInt('u_blurRadius', curBlurRadius);
-        gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
-        vBlur.render();
+        let blurredTex = texture;
+        
+        if (resolvedQuality !== 'low') {
+            // ──── Pass 1: Vertical blur ────
+            const vBlur = renderer.getPass('vBlur');
+            gl.useProgram(vBlur.program);
+            vBlur.setUniform('u_source', texture, 0);
+            vBlur.setUniform('u_resolution', resolution);
+            vBlur.setUniformInt('u_blurRadius', curBlurRadius);
+            gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
+            vBlur.render();
 
-        // ──── Pass 2: Horizontal blur ────
-        const hBlur = renderer.getPass('hBlur');
-        gl.useProgram(hBlur.program);
-        hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
-        hBlur.setUniform('u_resolution', resolution);
-        hBlur.setUniformInt('u_blurRadius', curBlurRadius);
-        gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
-        hBlur.render();
+            // ──── Pass 2: Horizontal blur ────
+            const hBlur = renderer.getPass('hBlur');
+            gl.useProgram(hBlur.program);
+            hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
+            hBlur.setUniform('u_resolution', resolution);
+            hBlur.setUniformInt('u_blurRadius', curBlurRadius);
+            gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
+            hBlur.render();
+            
+            blurredTex = hBlur.getOutputTexture();
+        }
 
         // ──── Pass 3: Main compositing ────
         const main = renderer.getPass('main');
@@ -270,11 +387,14 @@
         let texUnit = 0;
         main.setUniform('u_texture', texture, texUnit++);
         main.setUniform('u_textureOld', textureOld, texUnit++);
-        main.setUniform('u_blurred', hBlur.getOutputTexture(), texUnit++);
+        main.setUniform('u_blurred', blurredTex, texUnit++);
 
         // Resolution & time
         main.setUniform('u_resolution', resolution);
         main.setUniform('u_time', currentTime);
+        // One cell per canvas here, so its box is the whole canvas — this
+        // reproduces the mapping the shader used before u_cellBox existed.
+        main.setUniform('u_cellBox', [0, 0, w, h]);
 
         // Hover & transition
         main.setUniform('u_hovered', hoverValue);
@@ -289,24 +409,50 @@
 
         // Glass shape
         if (shapeMode === 'polygon') {
+            // Calculate the uniform scale factor from logical coordinates to physical canvas pixels
+            const scale = canvas.width / logicalWidth;
+            
             // Polygon mode: set polygon uniforms
-            const MAX_VERTS = 20;
-            const polyData = new Float32Array(MAX_VERTS * 2);
             const vertCount = Math.min(polygonVertices.length / 2, MAX_VERTS);
-            for (let i = 0; i < vertCount * 2; i++) {
-                polyData[i] = polygonVertices[i];
+            for (let i = 0; i < vertCount * 2; i += 2) {
+                // We use scale (which already includes dpr via canvas.width)
+                polyData[i] = polygonVertices[i] * scale;
+                polyData[i+1] = polygonVertices[i+1] * scale;
             }
             main.setUniform2fv('u_polyVertices', polyData);
             main.setUniformInt('u_polyCount', vertCount);
-            main.setUniform('u_cornerRadius', cornerRadius);
-            main.setUniform('u_cellCenter', cellCenter);
-            main.setUniform('u_maxDepth', maxDepth);
+            main.setUniform('u_cornerRadius', cornerRadius * scale);
+            main.setUniform('u_cellCenter', [cellCenter[0] * scale, cellCenter[1] * scale]);
+            main.setUniform('u_maxDepth', maxDepth * scale);
+        } else if (shapeMode === 'rectangle') {
+            // Rectangle mode: automatically construct standard rectangle vertices
+            const w = canvas.width;
+            const h = canvas.height;
+            const polyVertices = [0, 0, w, 0, w, h, 0, h];
+            const centerPt = [w / 2, h / 2];
+            const maxD = Math.min(w, h) / 2;
+
+            // Reuse the pre-allocated buffer — this runs every frame
+            for (let i = 0; i < 8; i++) {
+                polyData[i] = polyVertices[i];
+            }
+            
+            // Adjust corner radius relative to DPR scaling
+            const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
+            const scaledRadius = cornerRadius * dpr;
+
+            main.setUniform2fv('u_polyVertices', polyData);
+            main.setUniformInt('u_polyCount', 4);
+            main.setUniform('u_cornerRadius', scaledRadius);
+            main.setUniform('u_cellCenter', centerPt);
+            main.setUniform('u_maxDepth', maxD);
         } else {
             main.setUniform('u_maskRadius', effectiveMaskRadius);
         }
 
-        // Snell's law refraction
-        main.setUniform('u_refThickness', effectiveRefThickness);
+        // Snell's law refraction — thickness is compared against `depth`, which
+        // is in canvas pixels, so scale it with the backing store.
+        main.setUniform('u_refThickness', effectiveRefThickness * renderScale);
         main.setUniform('u_refFactor', effectiveRefFactor);
 
         // Chromatic dispersion
@@ -327,7 +473,9 @@
         main.setUniform('u_glareAngle', glareAngle);
         main.setUniform('u_glareFactor', glareFactor);
         main.setUniform('u_glareConvergence', glareConvergence);
-        main.setUniform('u_glareRange', glareRange);
+        // Glare geometry is `sdf/1500 * (500/range)^2`, so keeping it invariant
+        // under a linear scale of sdf needs range * sqrt(renderScale).
+        main.setUniform('u_glareRange', glareRange * Math.sqrt(renderScale));
         main.setUniform('u_glareHardness', glareHardness);
 
         // Shine & lighting
@@ -337,8 +485,30 @@
         // Tint
         main.setUniform('u_tint', tintColor);
 
+        // Image transform
+        main.setUniform('u_imageTransform', imageTransform);
+        main.setUniform('u_imageTransformOld', imageTransform); // same for old during crossfade
+
         // Quality
         main.setUniform('u_quality', qualityValue);
+
+        // Restrict rasterisation to the shape's silhouette when asked. The
+        // canvas is cleared first, so the fragments we no longer draw stay
+        // transparent — exactly what the shader wrote there before.
+        if (rasterizeShape && shapeMode === 'polygon' && polygonVertices.length === 8) {
+            // polyData already holds the polygon in canvas pixels.
+            growPolygon(polyData, RASTER_MARGIN_PX, grownPoly);
+            // Polygon order 0,1,2,3 → triangle-strip order 0,1,3,2.
+            const order = [0, 1, 3, 2];
+            for (let k = 0; k < 4; k++) {
+                const src = order[k] * 2;
+                clipStrip[k * 2] = (grownPoly[src] / w) * 2 - 1;
+                clipStrip[k * 2 + 1] = 1 - (grownPoly[src + 1] / h) * 2;
+            }
+            main.setGeometry(clipStrip);
+        } else {
+            main.resetGeometry();
+        }
 
         // Clear screen framebuffer before main pass
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -358,48 +528,71 @@
             transitionValue = transitionTarget;
             imageMix = 1.0;
             isAnimating = false;
-        } else {
-            animationId = requestAnimationFrame(render);
+            return false;
         }
     }
 
     function handleResize() {
         if (!container || !canvas) return;
-        const rect = container.getBoundingClientRect();
+        const cw = container.clientWidth;
+        const ch = container.clientHeight;
         const dpr = Math.min(window.devicePixelRatio, mobilePerformance.maxDPR);
 
-        if (shapeMode === 'polygon') {
-            // Polygon mode: use full container dimensions (not square)
-            const pw = Math.round(rect.width * dpr);
-            const ph = Math.round(rect.height * dpr);
+        if (shapeMode === 'polygon' || shapeMode === 'rectangle') {
+            // Polygon mode: use full container dimensions (not square).
+            // Clamp the backing store to a pixel budget — uniformly on both
+            // axes so the aspect ratio (and therefore the single logical→pixel
+            // scale used for the polygon uniforms) stays valid.
+            const budget = pixelBudget ?? mobilePerformance.maxGlassPixels;
+            const wanted = (cw * dpr) * (ch * dpr);
+            renderScale = wanted > budget ? Math.sqrt(budget / wanted) : 1;
 
-            if ((pw !== lastCanvasW || ph !== lastCanvasH) && pw > 0 && ph > 0) {
-                canvas.width = pw;
-                canvas.height = ph;
-                canvas.style.width = rect.width + "px";
-                canvas.style.height = rect.height + "px";
-                lastCanvasW = pw;
-                lastCanvasH = ph;
+            const pw = Math.round(cw * dpr * renderScale);
+            const ph = Math.round(ch * dpr * renderScale);
+
+            const blurSuspended = resolvedQuality === 'low';
+            const sizeChanged = pw !== lastCanvasW || ph !== lastCanvasH;
+
+            if ((sizeChanged || blurSuspended !== lastBlurSuspended) && pw > 0 && ph > 0) {
+                if (sizeChanged) {
+                    canvas.width = pw;
+                    canvas.height = ph;
+                    canvas.style.width = cw + "px";
+                    canvas.style.height = ch + "px";
+                    lastCanvasW = pw;
+                    lastCanvasH = ph;
+                }
+                lastBlurSuspended = blurSuspended;
 
                 if (renderer) {
-                    renderer.resize(pw, ph);
+                    renderer.resize(pw, ph, blurSuspended ? BLUR_PASSES : null);
                 }
                 wake();
             }
         } else {
             // Circle mode: force square canvas
-            const size = Math.min(rect.width, rect.height);
+            const size = Math.min(cw, ch);
             const pixelSize = Math.round(size * dpr);
 
-            if (pixelSize !== lastCanvasSize && pixelSize > 0) {
-                canvas.width = pixelSize;
-                canvas.height = pixelSize;
-                canvas.style.width = size + "px";
-                canvas.style.height = size + "px";
-                lastCanvasSize = pixelSize;
+            const blurSuspended = resolvedQuality === 'low';
+            const sizeChanged = pixelSize !== lastCanvasSize;
+
+            if ((sizeChanged || blurSuspended !== lastBlurSuspended) && pixelSize > 0) {
+                if (sizeChanged) {
+                    canvas.width = pixelSize;
+                    canvas.height = pixelSize;
+                    canvas.style.width = size + "px";
+                    canvas.style.height = size + "px";
+                    lastCanvasSize = pixelSize;
+                }
+                lastBlurSuspended = blurSuspended;
 
                 if (renderer) {
-                    renderer.resize(pixelSize, pixelSize);
+                    renderer.resize(
+                        pixelSize,
+                        pixelSize,
+                        blurSuspended ? BLUR_PASSES : null
+                    );
                 }
                 wake();
             }
@@ -411,20 +604,11 @@
             resizeObserver = new ResizeObserver(handleResize);
             resizeObserver.observe(container);
 
-            intersectionObserver = new IntersectionObserver(
-                (entries) => {
-                    const entry = entries[0];
-                    if (entry.isIntersecting) {
-                        isVisible = true;
-                        wake();
-                    } else {
-                        isVisible = false;
-                        isAnimating = false;
-                        if (animationId) cancelAnimationFrame(animationId);
-                    }
-                },
-                { threshold: 0 },
-            );
+            intersectionObserver = new IntersectionObserver((entries) => {
+                const entry = entries[0];
+                isVisible = entry.isIntersecting;
+                if (isVisible) wake();
+            }, { rootMargin: '200px' });
             intersectionObserver.observe(container);
 
             handleResize();
@@ -435,6 +619,7 @@
     });
 
     onDestroy(() => {
+        ticker.remove(tickerId);
         if (animationId) {
             cancelAnimationFrame(animationId);
         }
@@ -472,13 +657,20 @@
         const _ = renderingDeps;
         wake();
     });
+
+    // Framebuffer sizing depends on the quality tier and the budget, neither of
+    // which the ResizeObserver sees.
+    $effect(() => {
+        const _ = [resolvedQuality, pixelBudget];
+        if (isInitialized) handleResize();
+    });
 </script>
 
-<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon'} bind:this={container}>
+<div class="liquid-glass-container" class:polygon-mode={shapeMode === 'polygon' || shapeMode === 'rectangle'} bind:this={container}>
     <canvas
         bind:this={canvas}
         class="liquid-glass-canvas"
-        class:polygon-canvas={shapeMode === 'polygon'}
+        class:polygon-canvas={shapeMode === 'polygon' || shapeMode === 'rectangle'}
         onmousemove={handleMouseMove}
         style="opacity: {canvasOpacity};"
     ></canvas>
