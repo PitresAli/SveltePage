@@ -38,11 +38,10 @@
 
     .navigation-loader__screen { inset: 0; }
 
-    /* This holds the shared navigation anchor black for 100ms after the page begins revealing. */
+    /* Fade the entire navigation chrome together after the shared black hold. */
     .navigation-loader__header {
         inset: 0 0 auto;
         height: 7.75rem;
-        transition-delay: 100ms;
     }
 
     .navigation-loader__screen.revealing,
@@ -62,7 +61,7 @@
         width: 70px;
         height: 48px;
         transform: translateX(-50%);
-        transition: opacity 400ms cubic-bezier(0.65, 0, 0.35, 1) 300ms;
+        transition: opacity 400ms cubic-bezier(0.65, 0, 0.35, 1);
         padding: 0;
         border: 0;
         background: transparent;
@@ -89,7 +88,8 @@
     }
 
     @media (max-width: 640px) {
-        .navigation-loader__position { top: 1rem; }
+        /* Mirrors PageHeader's mobile back-button anchor exactly. */
+        .navigation-loader__position { top: 16px; }
         .navigation-loader__header { height: 5.75rem; }
     }
 </style>

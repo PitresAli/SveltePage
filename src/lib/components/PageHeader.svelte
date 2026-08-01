@@ -52,15 +52,19 @@
     @media (max-width: 640px) {
         .site-page-header {
             position: fixed;
-            top: 1rem;
-            width: calc(100vw - 20px);
+            top: 16px;
+            right: 10px;
+            left: 10px;
+            width: auto;
+            height: 48px;
+            transform: none;
         }
 
         .site-page-header__title {
             box-sizing: border-box;
             width: 100%;
             max-width: 100%;
-            margin-top: 0.45rem;
+            margin-top: 10px;
             font-size: clamp(2.1rem, 12vw, 3.5rem);
             transform: none;
             white-space: nowrap;
