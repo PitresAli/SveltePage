@@ -24,10 +24,10 @@
 
   let { children } = $props();
 
-  // One navigation rhythm everywhere: 250ms cover, route load, 100ms black hold,
-  // then a matching 250ms reveal. Keep these values in sync with the loader CSS.
-  const FADE_DURATION = 250;
-  const MINIMUM_BLACK_SCREEN = 100;
+  // One navigation rhythm everywhere: 400ms cover, route load, 300ms black hold,
+  // then a matching 400ms reveal. Keep these values in sync with the loader CSS.
+  const FADE_DURATION = 400;
+  const MINIMUM_BLACK_SCREEN = 300;
   let revealNavigation = $state(false);
   let showNavigationLoader = $state(false);
   let navigationBackHref = $state("/");
@@ -61,7 +61,7 @@
     await tick();
     await wait(MINIMUM_BLACK_SCREEN);
     revealNavigation = true;
-    await wait(350); // 100ms header hold + 250ms matching reveal
+    await wait(700); // 300ms header hold + 400ms matching reveal
     showNavigationLoader = false;
   });
 
