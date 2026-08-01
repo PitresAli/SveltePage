@@ -12,8 +12,7 @@
 
 <script>
   import favicon from "$lib/assets/favicon.svg";
-  import { onNavigate, afterNavigate } from "$app/navigation";
-  import { goto } from "$app/navigation";
+  import { onNavigate, afterNavigate, goto } from "$app/navigation";
   import { tick } from "svelte";
   import "../app.css";
 
@@ -25,9 +24,10 @@
 
   let { children } = $props();
 
-  const FADE_DURATION = 550;
+  // One navigation rhythm everywhere: 250ms cover, route load, 100ms black hold,
+  // then a matching 250ms reveal. Keep these values in sync with the loader CSS.
+  const FADE_DURATION = 250;
   const MINIMUM_BLACK_SCREEN = 100;
-  let isNavigating = $state(false);
   let revealNavigation = $state(false);
   let showNavigationLoader = $state(false);
   let navigationBackHref = $state("/");
@@ -40,7 +40,6 @@
   onNavigate(async (navigation) => {
     if (!navigation.to) return;
 
-    isNavigating = true;
     revealNavigation = false;
     showNavigationLoader = true;
     navigationBackHref = navigation.from?.url?.pathname || "/";
@@ -62,8 +61,7 @@
     await tick();
     await wait(MINIMUM_BLACK_SCREEN);
     revealNavigation = true;
-    await wait(650); // 100ms header hold + 550ms matching slow reveal
-    isNavigating = false;
+    await wait(350); // 100ms header hold + 250ms matching reveal
     showNavigationLoader = false;
   });
 

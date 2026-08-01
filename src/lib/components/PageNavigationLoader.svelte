@@ -32,8 +32,8 @@
     .navigation-loader__header {
         position: absolute;
         background: #000;
-        animation: navigation-cover 550ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
-        transition: opacity 550ms cubic-bezier(0.65, 0, 0.35, 1);
+        animation: navigation-cover 250ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+        transition: opacity 250ms cubic-bezier(0.65, 0, 0.35, 1);
     }
 
     .navigation-loader__screen { inset: 0; }
@@ -62,7 +62,7 @@
         width: 70px;
         height: 48px;
         transform: translateX(-50%);
-        transition: opacity 550ms cubic-bezier(0.65, 0, 0.35, 1) 100ms;
+        transition: opacity 250ms cubic-bezier(0.65, 0, 0.35, 1) 100ms;
         padding: 0;
         border: 0;
         background: transparent;

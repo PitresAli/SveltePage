@@ -401,7 +401,6 @@
     onDestroy(() => {
         ticker.remove(tickerId);
         if (rotationTimeout) clearTimeout(rotationTimeout);
-        if (rotationAnimationId) cancelAnimationFrame(rotationAnimationId);
         if (pendingSpotlightTimeout) clearTimeout(pendingSpotlightTimeout);
         handleDragEnd();
     });
@@ -427,7 +426,7 @@
             if (isTransitionComplete) {
                 // Already in complete state, just ensure rotation is running
                 isMovingToSpotlight = false;
-                if (!rotationAnimationId) startRotation();
+                if (!ticker.has(tickerId)) startRotation();
                 prevSpotlight = true; // Update immediately
             } else {
                 isMovingToSpotlight = false;
