@@ -3,8 +3,7 @@
     import { fly, fade } from "svelte/transition";
     import { quintOut } from "svelte/easing";
     import { onMount } from "svelte";
-    import BackButton from "$lib/components/BackButton.svelte";
-    import ContactSkeleton from "$lib/components/loaders/ContactSkeleton.svelte";
+    import PageHeader from "$lib/components/PageHeader.svelte";
 
     let { form } = $props();
     let mounted = $state(false);
@@ -23,27 +22,11 @@
     });
 </script>
 
-<main class="min-h-screen bg-black px-6 py-16">
-    <!-- Skeleton while loading -->
-    {#if !mounted}
-        <div transition:fade={{ duration: 300 }}>
-            <ContactSkeleton />
-        </div>
-    {/if}
-
-    <!-- Header with view transition name -->
-    <header class="w-full mb-16 text-center" class:opacity-0={!mounted}>
-        <BackButton />
-        <h1
-            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
-            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
-        >
-            contacts
-        </h1>
-    </header>
+<main class="relative min-h-screen bg-black px-6 pt-52 pb-16">
+    <PageHeader title="contacts" />
 
     <!-- Content area with view transition -->
-    <div class="max-w-3xl mx-auto" style="view-transition-name: page-content;">
+    <div class="max-w-3xl mx-auto">
         {#if mounted}
             <!-- Success message -->
             {#if form?.success}

@@ -12,38 +12,57 @@
 
 <script>
   import favicon from "$lib/assets/favicon.svg";
-  import { page } from "$app/state";
   import { onNavigate } from "$app/navigation";
+  import { tick } from "svelte";
   import "../app.css";
 
   import { injectAnalytics } from "@vercel/analytics/sveltekit";
   import { eclipseState } from "$lib/state.svelte.js";
+  import PageNavigationLoader from "$lib/components/PageNavigationLoader.svelte";
 
   injectAnalytics();
 
   let { children } = $props();
 
-  // Enable View Transitions API for navigation
-  onNavigate((navigation) => {
-    if (!document.startViewTransition) return;
+  const FADE_DURATION = 550;
+  const MINIMUM_BLACK_SCREEN = 100;
+  let isNavigating = $state(false);
+  let revealNavigation = $state(false);
+  let showNavigationLoader = $state(false);
+
+  const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+
+  // Navigation is intentionally coordinated here, not in individual routes. The
+  // fade-out finishes before SvelteKit swaps pages; the loader remains until the
+  // destination navigation completes, then holds black briefly before fading in.
+  onNavigate(async (navigation) => {
+    if (!navigation.to) return;
+
+    isNavigating = true;
+    revealNavigation = false;
+    showNavigationLoader = true;
+    await tick();
+    await wait(FADE_DURATION);
 
     const isBackToHome =
       navigation.to?.route.id === "/" && navigation.from?.route.id !== "/";
     if (isBackToHome) {
-      document.documentElement.classList.add("back-to-home");
       eclipseState.randomize();
     }
 
-    return new Promise((resolve) => {
-      const transition = document.startViewTransition(async () => {
-        resolve();
-        await navigation.complete;
+    void navigation.complete
+      .then(async () => {
+        await tick();
+        await wait(MINIMUM_BLACK_SCREEN);
+        revealNavigation = true;
+        await wait(650); // 100ms header hold + 550ms matching slow reveal
+        isNavigating = false;
+        showNavigationLoader = false;
+      })
+      .catch(() => {
+        isNavigating = false;
+        showNavigationLoader = false;
       });
-
-      transition.finished.finally(() => {
-        document.documentElement.classList.remove("back-to-home");
-      });
-    });
   });
 
   let showFontControls = $state(false);
@@ -102,6 +121,10 @@
   </main>
 </div>
 
+{#if showNavigationLoader}
+  <PageNavigationLoader revealing={revealNavigation} />
+{/if}
+
 <style>
   :global(html) {
     background: black;
@@ -145,132 +168,6 @@
     scrollbar-color: rgba(255, 255, 255, 0.2) black;
   }
 
-  /* View Transition Styles */
-
-  :global(::view-transition-old(page-content)) {
-    animation: fade-slide-out 0.25s ease-out forwards;
-  }
-
-  :global(::view-transition-new(page-content)) {
-    animation: fade-slide-in 0.4s ease-out 0.15s backwards;
-  }
-
-  :global(::view-transition-old(eclipse-image)),
-  :global(::view-transition-old(back-button)) {
-    animation: scale-fade-out 0.4s ease-out forwards;
-  }
-
-  :global(::view-transition-new(eclipse-image)),
-  :global(::view-transition-new(back-button)) {
-    animation: scale-fade-in 0.5s ease-out 0.1s backwards;
-  }
-
-  :global(::view-transition-group(eclipse-image)) {
-    animation-duration: 0.4s;
-  }
-
-  /* Page Header View Transitions - No scaling, just fade for smooth size matching */
-  :global(::view-transition-group(page-header)) {
-    animation-duration: 0.4s;
-    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  @keyframes fade-out {
-    to {
-      opacity: 0;
-    }
-  }
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-  }
-
-  @keyframes fade-slide-out {
-    to {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-  }
-
-  @keyframes fade-slide-in {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-  }
-
-  /* Custom property for animating radial mask stops */
-  @property --reveal-radius {
-    syntax: "<percentage>";
-    inherits: false;
-    initial-value: 0%;
-  }
-
-  /* Specific view transition for back-to-home navigation */
-  :global(.back-to-home) :global(::view-transition-new(eclipse-image)) {
-    animation: eclipse-radial-reveal 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    mix-blend-mode: normal;
-  }
-
-  @keyframes eclipse-radial-reveal {
-    0% {
-      opacity: 0;
-      --reveal-radius: 0%;
-      -webkit-mask-image: radial-gradient(
-        circle,
-        black var(--reveal-radius),
-        transparent calc(var(--reveal-radius) + 20%)
-      );
-      mask-image: radial-gradient(
-        circle,
-        black var(--reveal-radius),
-        transparent calc(var(--reveal-radius) + 20%)
-      );
-    }
-    100% {
-      opacity: 1;
-      --reveal-radius: 100%;
-      -webkit-mask-image: radial-gradient(
-        circle,
-        black var(--reveal-radius),
-        transparent calc(var(--reveal-radius) + 20%)
-      );
-      mask-image: radial-gradient(
-        circle,
-        black var(--reveal-radius),
-        transparent calc(var(--reveal-radius) + 20%)
-      );
-    }
-  }
-
-  @keyframes scale-fade-out {
-    to {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-  }
-
-  @keyframes scale-fade-in {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-  }
-
-  /* Header transitions - fade only, no scale to prevent size jumping */
-  @keyframes header-fade-out {
-    to {
-      opacity: 0;
-    }
-  }
-
-  @keyframes header-fade-in {
-    from {
-      opacity: 0;
-    }
-  }
   /* Global Scroll Progress Bar Redesign */
   .scroll-progress-container {
     position: fixed;

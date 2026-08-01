@@ -2,18 +2,16 @@
     import { fade, scale } from "svelte/transition";
     import { quintOut } from "svelte/easing";
     import { onMount } from "svelte";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import PageHeader from "$lib/components/PageHeader.svelte";
     import { eclipseState } from "$lib/state.svelte.js";
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
-    import BackLinkLoader from "$lib/components/loaders/BackLinkLoader.svelte";
-    import GallerySkeleton from "$lib/components/loaders/GallerySkeleton.svelte";
     import VoronoiGallery from "./VoronoiGallery.svelte";
     import SettingsPanel from "$lib/components/SettingsPanel.svelte";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
 
     let mounted = $state(false);
-    let pageLoading = $state(true); // New page loading state
+    let pageLoading = $state(false);
 
     // Mobile detection
     let isMobile = $derived(mobilePerformance.isMobile);
@@ -181,11 +179,6 @@
 
     onMount(() => {
         setTimeout(() => (mounted = true), 50);
-
-        // Simulate minimum loading time for effect (and to wait for layout)
-        setTimeout(() => {
-            pageLoading = false;
-        }, 600);
 
         // Smooth reveal animation
         // Target: height -> 53, opacity -> 0.8
@@ -429,34 +422,11 @@
 <main class="h-screen px-0 bg-black overflow-hidden flex flex-col">
     <!-- Header with glass effect and gradient -->
     <!-- Back button container (matches projects page positioning) -->
-    <div class="back-button-container" bind:this={headerElement}>
-        {#if pageLoading}
-            <div class="absolute inset-0 flex items-center justify-center z-50">
-                <BackLinkLoader />
-            </div>
-        {/if}
-        <div
-            class="transition-opacity duration-300"
-            class:opacity-0={pageLoading}
-        >
-            <BackButton />
-        </div>
-    </div>
-
-    <!-- Page title (matches projects page positioning and gradient) -->
-    <header class="pictures-header">
-        <h1
-            class="page-title text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
-            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
-        >
-            gallery
-        </h1>
-    </header>
+    <PageHeader title="gallery" />
 
     <!-- Content area with view transition -->
     <div
         class="w-full flex-1 relative overflow-hidden z-10"
-        style="view-transition-name: page-content;"
     >
         {#if mounted && !pageLoading}
             <!-- Voronoi Balloon Gallery -->

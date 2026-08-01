@@ -3,11 +3,10 @@
     import { browser } from "$app/environment";
     import { beforeNavigate, afterNavigate } from "$app/navigation";
     import { MyProjects } from "$lib/projects";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import PageHeader from "$lib/components/PageHeader.svelte";
     import RadialProjectCarousel from "$lib/components/RadialProjectCarousel.svelte";
     import ProjectCoverControls from "$lib/components/ProjectCoverControls.svelte";
     import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
-    import ProjectsSkeleton from "$lib/components/loaders/ProjectsSkeleton.svelte";
 
     // Get initial index from sessionStorage (for return navigation) - defined early for use in initialization
     function getStoredIndex() {
@@ -172,20 +171,7 @@
 </svelte:head>
 
 <div class="projects-page">
-    <!-- Back button above header -->
-    <div class="back-button-container">
-        <BackButton href="/" />
-    </div>
-
-    <!-- Page title with view transition -->
-    <header class="page-header">
-        <h1
-            class="text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
-            style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
-        >
-            projects
-        </h1>
-    </header>
+    <PageHeader title="projects" />
 
     <!-- Radial carousel -->
     {#if ready}
@@ -200,10 +186,6 @@
                 spotlightLimit={SPOTLIGHT_LIMIT}
             />
         {/key}
-    {:else}
-        <div class="skeleton-container">
-            <ProjectsSkeleton count={MyProjects.length} />
-        </div>
     {/if}
 
     <!-- Spotlight project info panel -->

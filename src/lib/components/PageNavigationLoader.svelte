@@ -1,0 +1,74 @@
+<script>
+    // This is deliberately the only full-page navigation loader. Keep route-specific
+    // skeletons out of page components so navigation always has one visual language.
+    let { revealing = false } = $props();
+</script>
+
+<div class="navigation-loader" aria-live="polite" aria-label="Loading page">
+    <div class:revealing class="navigation-loader__screen"></div>
+    <div class:revealing class="navigation-loader__header"></div>
+    <div class:revealing class="navigation-loader__position">
+        <div class="star" aria-hidden="true"></div>
+    </div>
+</div>
+
+<style>
+    .navigation-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: grid;
+        place-items: center;
+        pointer-events: all;
+    }
+
+    .navigation-loader__screen,
+    .navigation-loader__header {
+        position: absolute;
+        background: #000;
+        transition: opacity 550ms cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    .navigation-loader__screen { inset: 0; }
+
+    /* This holds the shared navigation anchor black for 100ms after the page begins revealing. */
+    .navigation-loader__header {
+        inset: 0 0 auto;
+        height: 7.75rem;
+        transition-delay: 100ms;
+    }
+
+    .navigation-loader__screen.revealing,
+    .navigation-loader__header.revealing,
+    .navigation-loader__position.revealing { opacity: 0; }
+
+    .navigation-loader__position {
+        position: absolute;
+        top: 3rem;
+        left: 50%;
+        z-index: 1;
+        width: 70px;
+        height: 48px;
+        transform: translateX(-50%);
+        transition: opacity 550ms cubic-bezier(0.65, 0, 0.35, 1) 100ms;
+    }
+
+    .star {
+        width: 100%;
+        height: 100%;
+        background: #fff;
+        -webkit-mask: url("/images/Back.svg") center / contain no-repeat;
+        mask: url("/images/Back.svg") center / contain no-repeat;
+        animation: loader-pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes loader-pulse {
+        0%, 100% { opacity: 0.28; transform: scale(0.82); }
+        50% { opacity: 1; transform: scale(1.12); }
+    }
+
+    @media (max-width: 640px) {
+        .navigation-loader__position { top: 1rem; }
+        .navigation-loader__header { height: 5.75rem; }
+    }
+</style>
