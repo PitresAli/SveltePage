@@ -12,7 +12,7 @@
 
 <script>
   import favicon from "$lib/assets/favicon.svg";
-  import { onNavigate } from "$app/navigation";
+  import { onNavigate, afterNavigate } from "$app/navigation";
   import { tick } from "svelte";
   import "../app.css";
 
@@ -50,19 +50,18 @@
       eclipseState.randomize();
     }
 
-    void navigation.complete
-      .then(async () => {
-        await tick();
-        await wait(MINIMUM_BLACK_SCREEN);
-        revealNavigation = true;
-        await wait(650); // 100ms header hold + 550ms matching slow reveal
-        isNavigating = false;
-        showNavigationLoader = false;
-      })
-      .catch(() => {
-        isNavigating = false;
-        showNavigationLoader = false;
-      });
+  });
+
+  // The destination is mounted by this point. Using afterNavigate avoids waiting
+  // on navigation.complete from inside its own lifecycle (which can hang on data-heavy routes).
+  afterNavigate(async () => {
+    if (!showNavigationLoader) return;
+    await tick();
+    await wait(MINIMUM_BLACK_SCREEN);
+    revealNavigation = true;
+    await wait(650); // 100ms header hold + 550ms matching slow reveal
+    isNavigating = false;
+    showNavigationLoader = false;
   });
 
   let showFontControls = $state(false);
