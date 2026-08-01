@@ -389,7 +389,7 @@
         >
             {#each corners.filter((c) => c.id === "TL" || c.id === "TR") as corner}
                 <h1
-                    class="absolute bottom-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl bg-gradient-to-t from-white via-white/80 to-white/40 bg-clip-text text-transparent transition-opacity duration-500 ease-in-out"
+                    class="home-page-title absolute bottom-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl bg-gradient-to-t from-white via-white/80 to-white/40 bg-clip-text text-transparent transition-opacity duration-500 ease-in-out"
                     style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); opacity: {(hoveredCorner &&
                         hoveredCorner.id === corner.id) ||
                     clickedCornerId === corner.id
@@ -446,7 +446,7 @@
         >
             {#each corners.filter((c) => c.id === "BL" || c.id === "BR") as corner}
                 <h1
-                    class="absolute top-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent transition-opacity duration-500 ease-in-out"
+                    class="home-page-title absolute top-0 left-0 right-0 mx-auto w-fit text-center text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent transition-opacity duration-500 ease-in-out"
                     style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); opacity: {(hoveredCorner &&
                         hoveredCorner.id === corner.id) ||
                     clickedCornerId === corner.id
@@ -492,5 +492,20 @@
         margin: 0;
         background: black;
         /* overflow: hidden; - Removed to prevent scroll clipping on other pages */
+    }
+
+    /* Mobile homepage titles intentionally use the whole available horizontal span. */
+    @media (max-width: 639px) {
+        .home-page-title {
+            box-sizing: border-box;
+            width: calc(100vw - 30px);
+            max-width: calc(100vw - 30px);
+            margin-right: 15px;
+            margin-left: 15px;
+            padding: 30px 0;
+            font-size: clamp(4rem, 20vw, 7.5rem);
+            line-height: 0.8;
+            letter-spacing: 0.015em !important;
+        }
     }
 </style>
