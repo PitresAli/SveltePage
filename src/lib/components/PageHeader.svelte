@@ -51,16 +51,19 @@
 
     @media (max-width: 640px) {
         .site-page-header {
+            position: fixed;
             top: 1rem;
-            width: calc(100% - 20px);
+            width: calc(100vw - 20px);
         }
 
         .site-page-header__title {
+            box-sizing: border-box;
+            width: 100%;
             max-width: 100%;
             margin-top: 0.45rem;
-            font-size: clamp(2.25rem, 13vw, 3.5rem);
-            overflow-wrap: anywhere;
-            text-wrap: balance;
+            font-size: clamp(2.1rem, 12vw, 3.5rem);
+            transform: none;
+            white-space: nowrap;
         }
     }
 </style>
