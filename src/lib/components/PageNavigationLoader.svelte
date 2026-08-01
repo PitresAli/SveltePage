@@ -26,6 +26,7 @@
     .navigation-loader__header {
         position: absolute;
         background: #000;
+        animation: navigation-cover 550ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
         transition: opacity 550ms cubic-bezier(0.65, 0, 0.35, 1);
     }
 
@@ -41,6 +42,11 @@
     .navigation-loader__screen.revealing,
     .navigation-loader__header.revealing,
     .navigation-loader__position.revealing { opacity: 0; }
+
+    .navigation-loader__screen.revealing,
+    .navigation-loader__header.revealing {
+        animation: none;
+    }
 
     .navigation-loader__position {
         position: absolute;
@@ -65,6 +71,11 @@
     @keyframes loader-pulse {
         0%, 100% { opacity: 0.28; transform: scale(0.82); }
         50% { opacity: 1; transform: scale(1.12); }
+    }
+
+    @keyframes navigation-cover {
+        from { opacity: 0; }
+        to { opacity: 1; }
     }
 
     @media (max-width: 640px) {
