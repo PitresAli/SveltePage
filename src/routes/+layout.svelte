@@ -13,6 +13,7 @@
 <script>
   import favicon from "$lib/assets/favicon.svg";
   import { onNavigate, afterNavigate } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { tick } from "svelte";
   import "../app.css";
 
@@ -29,6 +30,7 @@
   let isNavigating = $state(false);
   let revealNavigation = $state(false);
   let showNavigationLoader = $state(false);
+  let navigationBackHref = $state("/");
 
   const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
 
@@ -41,6 +43,7 @@
     isNavigating = true;
     revealNavigation = false;
     showNavigationLoader = true;
+    navigationBackHref = navigation.from?.url?.pathname || "/";
     await tick();
     await wait(FADE_DURATION);
 
@@ -63,6 +66,11 @@
     isNavigating = false;
     showNavigationLoader = false;
   });
+
+  function handleLoaderBack() {
+    // This remains available while the destination is still behind the loader.
+    goto(navigationBackHref);
+  }
 
   let showFontControls = $state(false);
   let currentFontState = $state({
@@ -128,7 +136,10 @@
 </div>
 
 {#if showNavigationLoader}
-  <PageNavigationLoader revealing={revealNavigation} />
+  <PageNavigationLoader
+    revealing={revealNavigation}
+    onBack={handleLoaderBack}
+  />
 {/if}
 
 <style>

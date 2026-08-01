@@ -1,15 +1,21 @@
 <script>
     // This is deliberately the only full-page navigation loader. Keep route-specific
     // skeletons out of page components so navigation always has one visual language.
-    let { revealing = false } = $props();
+    let { revealing = false, onBack = () => {} } = $props();
 </script>
 
 <div class="navigation-loader" aria-live="polite" aria-label="Loading page">
     <div class:revealing class="navigation-loader__screen"></div>
     <div class:revealing class="navigation-loader__header"></div>
-    <div class:revealing class="navigation-loader__position">
+    <button
+        type="button"
+        class:revealing
+        class="navigation-loader__position"
+        aria-label="Back"
+        onclick={onBack}
+    >
         <div class="star" aria-hidden="true"></div>
-    </div>
+    </button>
 </div>
 
 <style>
@@ -57,6 +63,10 @@
         height: 48px;
         transform: translateX(-50%);
         transition: opacity 550ms cubic-bezier(0.65, 0, 0.35, 1) 100ms;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
     }
 
     .star {
