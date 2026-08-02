@@ -348,8 +348,7 @@ void main() {
     float edgeDistNorm = dist / radius;
     float shine = pow(max(edgeDistNorm - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
     vec3 shineColor = vec3(shine * edgeFade);
-    shineColor.r += shine * 0.32 * u_hovered * edgeFade;
-    shineColor.g += shine * 0.22 * u_hovered * edgeFade;
+    // Contact hover is glyph-only; do not brighten the glass/background.
     tintedColor.rgb += shineColor;
 
     // ──── Final composite ────
@@ -422,6 +421,37 @@ uniform vec4 u_cellBox;
 // Refraction
 uniform float u_refThickness;
 uniform float u_refFactor;
+uniform vec2 u_refractionGradient;
+uniform float u_refractionGradientCurve;
+uniform float u_surfaceProfile;
+uniform float u_surfaceFrequency;
+uniform float u_surfaceAmplitude;
+uniform float u_surfaceSpeed;
+uniform float u_edgeRefraction;
+uniform float u_borderShape;
+uniform float u_borderRadius;
+uniform float u_borderThickness;
+uniform float u_borderSoftness;
+uniform vec2 u_fieldCenter;
+uniform vec2 u_fieldSize;
+uniform float u_textSunEnabled;
+uniform float u_textSunAngle;
+uniform float u_textSunPosition;
+uniform float u_textSunWidth;
+uniform float u_textSunIntensity;
+uniform float u_textSunSpeed;
+uniform vec3 u_textSunColor;
+uniform float u_textSunEdgeOnly;
+uniform float u_textSunEdgeWidth;
+uniform float u_textHoverIndex;
+uniform float u_textHoverEdgeOnly;
+uniform float u_textHoverEdgeWidth;
+uniform float u_textHoverIntensity;
+uniform float u_textContentTop;
+uniform float u_textLineGap;
+uniform vec4 u_textStretch;
+uniform vec2 u_textOffset;
+uniform float u_textAlignment;
 
 // Chromatic dispersion
 uniform float u_dispersionR;
@@ -615,6 +645,18 @@ void main() {
         (pixelPos.x - u_cellBox.x) / max(u_cellBox.z, 1.0),
         1.0 - (pixelPos.y - u_cellBox.y) / max(u_cellBox.w, 1.0)
     );
+    vec2 outputBoxUV = boxUV;
+    vec2 fieldUV = (boxUV - u_fieldCenter) / max(u_fieldSize, vec2(0.001)) + 0.5;
+    float outputScreenY = 1.0 - outputBoxUV.y;
+    float textRowY = clamp((outputScreenY - u_textContentTop) / max(1.0 - u_textContentTop, 0.01), 0.0, 0.9999);
+    float rowIndex = floor(textRowY * 4.0);
+    float rowStretch = rowIndex < 0.5 ? u_textStretch.x
+        : rowIndex < 1.5 ? u_textStretch.y
+        : rowIndex < 2.5 ? u_textStretch.z : u_textStretch.w;
+    float alignmentAnchor = u_textAlignment < 0.5 ? 0.025
+        : u_textAlignment < 1.5 ? 0.5 : 0.975;
+    boxUV.x = alignmentAnchor + (boxUV.x - u_textOffset.x - alignmentAnchor) / max(rowStretch, 1.0);
+    boxUV.y = clamp(boxUV.y + u_textOffset.y, 0.0, 1.0);
 
     // Texture UVs with aspect correction
     vec2 texUVNew = applyTransform(getTexUV(boxUV, u_textureSize, u_cellBox.zw), u_imageTransform);
@@ -632,18 +674,76 @@ void main() {
         edgeFactor = -1.0 * tan(thetaT - thetaI);
     }
 
-    // Whole-surface spherical-lens displacement: pushes UVs outward from center
-    // Strength is proportional to how deep we are (strongest at center)
-    vec2 centerVec = pixelPos - u_cellCenter;
-    float centerDist = length(centerVec) / max(maxD, 1.0);
-    // Gentle barrel distortion across full face (IOR-based) - increased by 5x
-    float lensStrength = (u_refFactor - 1.0) * 0.20 * edgeDistNorm;
-    vec2 lensOffset = -normalize(centerVec + vec2(0.001)) * lensStrength;
+    // Whole-surface displacement. Profile 0 is the established spherical lens;
+    // the optional profiles are alternate smooth glass surfaces, not a second
+    // post-processing effect.
+    vec2 fieldCenterPixel = u_cellBox.xy + vec2(u_fieldCenter.x, 1.0 - u_fieldCenter.y) * u_cellBox.zw;
+    vec2 centerVec = pixelPos - fieldCenterPixel;
+    float fieldRadius = max(min(u_fieldSize.x * u_cellBox.z, u_fieldSize.y * u_cellBox.w) * 0.5, 1.0);
+    float centerDist = length(centerVec) / fieldRadius;
+    float screenY = clamp(pixelPos.y / max(u_resolution.y, 1.0), 0.0, 1.0);
+    float verticalRefraction = mix(
+        u_refractionGradient.x,
+        u_refractionGradient.y,
+        pow(clamp(fieldUV.y, 0.0, 1.0), max(u_refractionGradientCurve, 0.05))
+    );
+    vec2 centeredUV = fieldUV - 0.5;
+    float profileBoost = u_surfaceProfile > 0.5 ? 2.4 : 1.0;
+    float fieldMask = 1.0 - smoothstep(0.65, 1.25, length(centeredUV / vec2(0.5)));
+    float lensStrength = (u_refFactor - 1.0) * 0.55 * profileBoost * mix(0.16, 1.0, fieldMask)
+        * u_surfaceAmplitude * verticalRefraction;
+    float profilePhase = u_time * u_surfaceSpeed;
+    float profileFrequency = max(u_surfaceFrequency, 0.05);
+    vec2 surfaceDirection = normalize(centerVec + vec2(0.001));
+
+    if (u_surfaceProfile > 0.5 && u_surfaceProfile < 1.5) {
+        // Liquid sheet: broad, coupled curves with no concentric ripple rings.
+        surfaceDirection = vec2(
+            sin((centeredUV.y * profileFrequency + profilePhase * 0.08) * PI),
+            cos((centeredUV.x * profileFrequency - profilePhase * 0.06) * PI) * 0.72
+        );
+    } else if (u_surfaceProfile > 1.5 && u_surfaceProfile < 2.5) {
+        // Vertical cylinder.
+        surfaceDirection = vec2(centeredUV.x * 2.0, 0.0);
+    } else if (u_surfaceProfile > 2.5 && u_surfaceProfile < 3.5) {
+        // Horizontal cylinder.
+        surfaceDirection = vec2(0.0, centeredUV.y * 2.0);
+    } else if (u_surfaceProfile > 3.5 && u_surfaceProfile < 4.5) {
+        // Soft bulge.
+        surfaceDirection = normalize(centeredUV + vec2(0.001))
+            * pow(clamp(length(centeredUV) * 1.6, 0.0, 1.0), 0.65);
+    } else if (u_surfaceProfile > 4.5) {
+        // Saddle / opposing fold.
+        surfaceDirection = vec2(centeredUV.x * 2.0, -centeredUV.y * 2.0);
+    }
+
+    vec2 lensOffset = -surfaceDirection * lensStrength;
     lensOffset /= u_cellBox.zw; // convert to the cell's UV space
 
     // Total displacement = Snell edge bend + spherical lens center
     float effectStrength = u_transition;
-    float dispersionAmount = mix(u_baseDispersion, u_hoverDispersion, u_hovered) * u_transition;
+    float surfaceHover = u_textHoverIndex >= 0.0 ? 0.0 : u_hovered;
+    float dispersionAmount = mix(u_baseDispersion, u_hoverDispersion, surfaceHover)
+        * u_transition * verticalRefraction;
+
+    float edgeDistance;
+    if (u_borderShape > 2.5) {
+        edgeDistance = 1.0 - length(centeredUV / vec2(0.5));
+    } else if (u_borderShape > 1.5) {
+        edgeDistance = 0.5 - abs(centeredUV.y);
+    } else {
+        vec2 q = abs(centeredUV) - (vec2(0.5 - u_borderRadius) - u_borderRadius);
+        edgeDistance = min(0.5 - max(q.x, q.y), 0.5);
+    }
+    float customEdge = 1.0 - smoothstep(0.0, max(u_borderSoftness, 0.001), edgeDistance);
+    edgeFactor *= verticalRefraction * u_edgeRefraction;
+    // A selected border field becomes a genuine second refracting edge inside
+    // the rectangular page, rather than merely dimming the page perimeter.
+    vec2 borderNormal = normalize(centeredUV + vec2(0.0001));
+    float borderRefraction = customEdge * clamp(u_borderThickness, 0.0, 1.0)
+        * (u_refFactor - 1.0) * u_surfaceAmplitude * 0.32 * verticalRefraction;
+    float combinedEdgeFactor = edgeFactor + borderRefraction;
+    vec2 combinedNormal = normalize(mix(normal, borderNormal, clamp(borderRefraction * 1.5, 0.0, 1.0)));
 
     // Edge factor drives directional bend; add lens offset for center
     float edgeH = clamp(nmerged / thickness, 0.0, 1.0);
@@ -653,16 +753,16 @@ void main() {
     vec4 refractedNew;
     vec4 refractedOld;
 
-    if (edgeFactor > 0.0) {
+    if (combinedEdgeFactor > 0.0) {
         // Edge zone: Snell refraction dominates
         refractedNew = getTextureDispersionPoly(
             u_texture, u_blurred, blurMix,
-            texUVNew + lensOffset, normal, edgeFactor, dispersionAmount * 2.0
+            texUVNew + lensOffset, combinedNormal, combinedEdgeFactor, dispersionAmount * 2.0
         );
         refractedOld = u_hasOld > 0.5
             ? getTextureDispersionPoly(
                 u_textureOld, u_blurred, blurMix,
-                texUVOld + lensOffset, normal, edgeFactor, dispersionAmount * 2.0
+                texUVOld + lensOffset, combinedNormal, combinedEdgeFactor, dispersionAmount * 2.0
             )
             : refractedNew;
     } else {
@@ -738,8 +838,7 @@ void main() {
     float angle = atan(toCenter.y, toCenter.x);
     float shine = pow(max(edgeDistInv - 0.5, 0.0) * 2.0, 3.0) * u_shineStrength * effectStrength * highlightMask;
     vec3 shineColor = vec3(shine * edgeFade);
-    shineColor.r += shine * 0.32 * u_hovered * edgeFade;
-    shineColor.g += shine * 0.22 * u_hovered * edgeFade;
+    // Full-page contact hover is applied to refracted glyphs below.
     tintedColor.rgb += shineColor;
 
     // ──── Final composite: full-surface refraction, no flat center ────
@@ -754,6 +853,42 @@ void main() {
     float lightingMask = pow(edgeDistInv, 2.0);
     finalColor.rgb += highlight3D * lightingMask;
     finalColor.rgb -= shadow3D * lightingMask;
+
+    // Animated sun-edge highlight clipped by the source text luminance. This
+    // stays inside the refracted glyphs and never requires replacing the source
+    // texture on hover or on each animation tick.
+    if (u_textSunEnabled > 0.5 && u_textSunIntensity > 0.001) {
+        float textLuminance = dot(refractedNew.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float textAA = max(fwidth(textLuminance) * 1.75, 0.008);
+        float textMask = smoothstep(0.18 - textAA, 0.48 + textAA, textLuminance);
+        float textEdgeHalfWidth = max(u_textSunEdgeWidth * 0.22, 0.035);
+        float textEdge = smoothstep(0.34 - textEdgeHalfWidth - textAA, 0.34 - textEdgeHalfWidth + textAA, textLuminance)
+            * (1.0 - smoothstep(0.34 + textEdgeHalfWidth - textAA, 0.34 + textEdgeHalfWidth + textAA, textLuminance));
+        float animatedAngle = u_textSunAngle + u_time * u_textSunSpeed;
+        vec2 sunDir = vec2(cos(animatedAngle), sin(animatedAngle));
+        float sunCoordinate = dot(outputBoxUV - 0.5, sunDir) + 0.5;
+        float sunWidth = max(u_textSunWidth, 0.005);
+        float sunBand = 1.0 - smoothstep(0.0, sunWidth, abs(sunCoordinate - u_textSunPosition));
+        float sunGlyphMask = mix(textMask, textEdge, clamp(u_textSunEdgeOnly, 0.0, 1.0));
+        float sunAlpha = sunGlyphMask * sunBand * u_textSunIntensity * effectStrength;
+        finalColor.rgb += u_textSunColor * sunAlpha;
+    }
+
+    // Hover is evaluated from the already-refracted glyph pixels, so the
+    // light follows the bent letter edge rather than the original canvas text.
+    float hoverLineCenter = 0.5 + (u_textHoverIndex - 1.5) * 0.25 * u_textLineGap;
+    float hoverLineDistance = abs(textRowY - hoverLineCenter);
+    float hoverLineMask = 1.0 - smoothstep(0.105, 0.14, hoverLineDistance);
+    if (u_textHoverIndex >= 0.0 && hoverLineMask > 0.001 && u_hovered > 0.001) {
+        float hoverLuminance = dot(refractedNew.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float hoverAA = max(fwidth(hoverLuminance) * 1.75, 0.008);
+        float hoverText = smoothstep(0.18 - hoverAA, 0.48 + hoverAA, hoverLuminance);
+        float hoverEdgeHalfWidth = max(u_textHoverEdgeWidth * 0.22, 0.035);
+        float hoverEdge = smoothstep(0.34 - hoverEdgeHalfWidth - hoverAA, 0.34 - hoverEdgeHalfWidth + hoverAA, hoverLuminance)
+            * (1.0 - smoothstep(0.34 + hoverEdgeHalfWidth - hoverAA, 0.34 + hoverEdgeHalfWidth + hoverAA, hoverLuminance));
+        float hoverMask = mix(hoverText, hoverEdge, clamp(u_textHoverEdgeOnly, 0.0, 1.0));
+        finalColor.rgb += vec3(1.0, 0.82, 0.9) * hoverMask * hoverLineMask * u_textHoverIntensity * u_hovered;
+    }
 
     // Fade in with transition
     finalColor = mix(vec4(texture(u_texture, texUVNew).rgb, 1.0), finalColor, effectStrength);
