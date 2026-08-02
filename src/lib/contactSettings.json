@@ -1,9 +1,123 @@
 {
- "text":{"fontFamily":"NeueMetana","items":[{"label":"email personal","text":"email personal","href":"mailto:alipitres@gmail.com","copyValue":"alipitres@gmail.com","type":"email"},{"label":"school","text":"school","href":"mailto:xlastname@stud.vutbr.cz","copyValue":"xlastname@stud.vutbr.cz","type":"email"},{"label":"discord","text":"discord","href":"https://discord.gg/yourhandle","copyValue":"yourhandle","type":"discord"},{"label":"linked in","text":"linked in","href":"https://linkedin.com/in/yourprofile","copyValue":"","type":"link"}],"fontWeight":700,"fontScale":1,"topOpacity":1,"bottomOpacity":0.68,"bottomGrey":188,"edgeOpacity":0.95,"centerOpacity":1},
- "layout":{"alignment":"center","offsetX":0,"offsetY":0,"lineGap":0.82,"stretchEnabled":false,"stretchPersonal":1,"stretchSchool":1,"stretchDiscord":1,"stretchLinkedIn":1},
- "background":{"red":31,"green":2,"blue":19,"midpoint":52,"intensity":1},
- "refraction":{"enabled":true,"surfaceShape":"liquid","refThickness":68,"refFactor":1.52,"gradientTop":0.12,"gradientBottom":1,"gradientCurve":1.35,"surfaceFrequency":1.15,"surfaceAmplitude":8,"surfaceSpeed":0.08,"edgeRefraction":0.65,"dispersionR":-0.035,"dispersionG":0,"dispersionB":0.035,"baseDispersion":0.35,"hoverDispersion":0.35,"blurRadius":2,"fresnelRange":70,"fresnelHardness":0.22,"fresnelFactor":0.38,"glareAngle":-0.79,"glareFactor":0.48,"glareConvergence":0.5,"glareRange":74,"glareHardness":0.08,"shineStrength":0.16,"lightingIntensity":0.18,"tintR":1,"tintG":0.9,"tintB":0.94,"tintA":0.035,"quality":"high"},
- "sunEdge":{"enabled":true,"intensity":0.7,"angle":118,"position":48,"spread":11,"speed":0.32,"edgeOnly":true,"edgeWidth":0.16,"colorR":255,"colorG":226,"colorB":196},
- "hover":{"innerGlowOpacity":0.72,"transitionSpeed":0.24,"edgeOnly":true,"edgeWidth":0.2},
- "border":{"shape":"rectangle","radius":0,"thickness":1,"softness":0.3,"fieldX":0.5,"fieldY":0.5,"fieldWidth":1,"fieldHeight":1}
+    "text": {
+        "items": [
+            {
+                "label": "email",
+                "text": "email",
+                "href": "mailto:alipitres@gmail.com",
+                "copyValue": "alipitres@gmail.com",
+                "type": "email"
+            },
+            {
+                "label": "school",
+                "text": "school",
+                "href": "mailto:xlastname@stud.vutbr.cz",
+                "copyValue": "xlastname@stud.vutbr.cz",
+                "type": "email"
+            },
+            {
+                "label": "discord",
+                "text": "discord",
+                "href": "https://discord.gg/yourhandle",
+                "copyValue": "yourhandle",
+                "type": "discord"
+            },
+            {
+                "label": "linked in",
+                "text": "linked in",
+                "href": "https://linkedin.com/in/yourprofile",
+                "copyValue": "",
+                "type": "link"
+            }
+        ],
+        "fontWeight": 400,
+        "fontScale": 1.06,
+        "topOpacity": 0.87,
+        "bottomOpacity": 0.82,
+        "bottomGrey": 203,
+        "edgeOpacity": 0.49,
+        "centerOpacity": 1,
+        "fontFamily": "NeueMetana"
+    },
+    "layout": {
+        "alignment": "left",
+        "offsetX": 0.075,
+        "offsetY": 0.015,
+        "lineGap": 0.71,
+        "stretchEnabled": false,
+        "stretchPersonal": 1,
+        "stretchSchool": 1,
+        "stretchDiscord": 1,
+        "stretchLinkedIn": 1
+    },
+    "background": {
+        "red": 10,
+        "green": 0,
+        "blue": 7,
+        "midpoint": 25,
+        "intensity": 0.83
+    },
+    "refraction": {
+        "enabled": true,
+        "surfaceShape": "vertical cylinder",
+        "refThickness": 1,
+        "refFactor": 2.86,
+        "gradientTop": 1.18,
+        "gradientBottom": 0.11,
+        "gradientCurve": 2.2,
+        "surfaceFrequency": 4.6,
+        "surfaceAmplitude": 17.2,
+        "surfaceSpeed": 0,
+        "edgeRefraction": 1,
+        "dispersionR": 0,
+        "dispersionG": 0,
+        "dispersionB": 0,
+        "baseDispersion": 7.2,
+        "hoverDispersion": 37.5,
+        "blurRadius": 1,
+        "quality": "high",
+        "fresnelRange": 1,
+        "fresnelHardness": 0,
+        "fresnelFactor": 0,
+        "glareAngle": -3.14,
+        "glareFactor": 0,
+        "glareConvergence": 0,
+        "glareRange": 1,
+        "glareHardness": 0,
+        "shineStrength": 0,
+        "lightingIntensity": 0.22,
+        "tintR": 1,
+        "tintG": 0.48,
+        "tintB": 0.66,
+        "tintA": 0
+    },
+    "sunEdge": {
+        "enabled": true,
+        "intensity": 0.26,
+        "angle": 118,
+        "position": 36,
+        "spread": 17,
+        "speed": 0.06,
+        "edgeOnly": false,
+        "edgeWidth": 0.7,
+        "colorR": 255,
+        "colorG": 226,
+        "colorB": 196
+    },
+    "hover": {
+        "innerGlowOpacity": 0.97,
+        "transitionSpeed": 0.04,
+        "edgeOnly": true,
+        "edgeWidth": 0.18
+    },
+    "border": {
+        "shape": "rectangle",
+        "radius": 0.05,
+        "thickness": 0,
+        "softness": 1,
+        "fieldX": 0.56,
+        "fieldY": 0.51,
+        "fieldWidth": 1.2,
+        "fieldHeight": 1.24
+    }
 }
