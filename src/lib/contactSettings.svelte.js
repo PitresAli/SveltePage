@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
 import defaults from './contactSettings.json';
-const STORAGE_KEY = 'contact-settings-v6';
+const STORAGE_KEY = 'contact-settings-v13';
 function normalize(settings, base) {
  if (typeof settings !== 'object' || settings === null || typeof base !== 'object' || base === null) return base;
  if (Array.isArray(base)) return base.map((value,index)=>normalize(settings[index],value));
