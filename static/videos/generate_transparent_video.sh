@@ -1,24 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Function to process video (forward or reverse)
-function process_video {
-  local output_file=$1
-  local reverse_flag=$2
+SEQ_DIR="${1:-CDVideoSeq1}"
+PREFIX="${2:-0001-0150-trans-opt}"
+FRAMERATE="${3:-24}"
+SCALE="${4:-864:864}"
 
-  if [ "$reverse_flag" == "true" ]; then
-    echo "Generating reverse transparent video: $output_file"
-    ffmpeg -y -f image2 -framerate 24 -i CDVideoSeq1/%04d.png \
-      -vf "reverse,scale=864:864,gblur=sigma=0.5" \
-      -c:v libvpx-vp9 -b:v 0 -crf 34 -pix_fmt yuva420p -auto-alt-ref 0 \
-      "$output_file"
-  else
-    echo "Generating forward transparent video: $output_file"
-    ffmpeg -y -f image2 -framerate 24 -i CDVideoSeq1/%04d.png \
-      -vf "scale=864:864,gblur=sigma=0.5" \
-      -c:v libvpx-vp9 -b:v 0 -crf 34 -pix_fmt yuva420p -auto-alt-ref 0 \
-      "$output_file"
-  fi
-}
+if [[ ! -d "$SEQ_DIR" ]]; then
+  echo "Sequence directory '$SEQ_DIR' not found."
+  exit 1
+fi
 
-# Run processing
-process_video "0001-0150-trans-opt.webm" "false"
-process_video "0001-0150-r-trans-opt.webm" "true"
+INPUT_PATTERN="$SEQ_DIR/%04d.png"
+
+echo "Generating cover videos from: $INPUT_PATTERN"
+
+echo "- Forward transparent WebM"
+ffmpeg -y -f image2 -framerate "$FRAMERATE" -i "$INPUT_PATTERN" \
+  -vf "scale=$SCALE,gblur=sigma=0.5" \
+  -c:v libvpx-vp9 -b:v 0 -crf 34 -pix_fmt yuva420p -auto-alt-ref 0 \
+  "${PREFIX}.webm"
+
+echo "- Reverse transparent WebM"
+ffmpeg -y -f image2 -framerate "$FRAMERATE" -i "$INPUT_PATTERN" \
+  -vf "reverse,scale=$SCALE,gblur=sigma=0.5" \
+  -c:v libvpx-vp9 -b:v 0 -crf 34 -pix_fmt yuva420p -auto-alt-ref 0 \
+  "${PREFIX/-trans-opt/-r-trans-opt}.webm"
+
+echo "- Forward MP4 fallback"
+ffmpeg -y -f image2 -framerate "$FRAMERATE" -i "$INPUT_PATTERN" \
+  -vf "scale=$SCALE,format=yuv420p" \
+  -c:v libx264 -profile:v high -level 4.0 -movflags +faststart -crf 20 -preset medium \
+  "${PREFIX}.mp4"
+
+echo "- Reverse MP4 fallback"
+ffmpeg -y -f image2 -framerate "$FRAMERATE" -i "$INPUT_PATTERN" \
+  -vf "reverse,scale=$SCALE,format=yuv420p" \
+  -c:v libx264 -profile:v high -level 4.0 -movflags +faststart -crf 20 -preset medium \
+  "${PREFIX/-trans-opt/-r-trans-opt}.mp4"
+
+echo "- Last frame image"
+ffmpeg -y -f image2 -framerate "$FRAMERATE" -i "$INPUT_PATTERN" \
+  -vf "select=eq(n\,149),scale=$SCALE" -vframes 1 "cover-lastframe-v2.png"
+
+echo "Done."
