@@ -319,6 +319,7 @@
 
     // Single hover activation Spring (only for the hovered cell)
     const hoverSpring = new Spring(0, { stiffness: 0.15, damping: 1.0, precision: 0.01 });
+    const decay = 0.55;
     let hoverSpringIdx = $state(-1);
 
     $effect(() => {
@@ -403,8 +404,6 @@
     const SLANT = 1600;
     const minHeight = $derived(mobilePerformance.isMobile ? 125 : 50); // 2.5x on mobile
     const maxHeight = $derived(mobilePerformance.isMobile ? 1500 : 600); // 2.5x on mobile
-    const decay = 0.55;
-
     // How far a cell opens up when its lightbox is entered.
     const EXPAND = 2;
 
