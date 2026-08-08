@@ -22,6 +22,8 @@
 
   injectAnalytics();
 
+  injectAnalytics();
+
   let { children } = $props();
 
   // One navigation rhythm everywhere: 400ms cover, route load, 300ms black hold,
