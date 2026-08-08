@@ -17,12 +17,14 @@
   import "../app.css";
 
   import { injectAnalytics } from "@vercel/analytics/sveltekit";
+  import { dev } from "$app/environment";
   import { eclipseState } from "$lib/state.svelte.js";
   import PageNavigationLoader from "$lib/components/PageNavigationLoader.svelte";
 
-  injectAnalytics();
-
-  injectAnalytics();
+  // Vercel serves analytics from a same-origin endpoint in production. Its
+  // development helper is external and conflicts with this site's CSP, so do
+  // not inject it locally (and never inject the tracker twice).
+  if (!dev) injectAnalytics();
 
   let { children } = $props();
 

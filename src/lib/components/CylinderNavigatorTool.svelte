@@ -196,20 +196,20 @@
             <button class="reset-btn" onclick={resetCurrent}>Reset</button>
         </div>
         <div class="ctrl-row">
-            <label class="ctrl-label">Scale</label>
-            <input type="range" min="0.3" max="3.0" step="0.01" value={tf.scale}
+            <label class="ctrl-label" for="cell-scale">Scale</label>
+            <input id="cell-scale" type="range" min="0.3" max="3.0" step="0.01" value={tf.scale}
                 oninput={(e)=>transforms[selectedIdx]={...tf,scale:+e.target.value}} />
             <span class="ctrl-val">{tf.scale.toFixed(2)}x</span>
         </div>
         <div class="ctrl-row">
-            <label class="ctrl-label">Offset X</label>
-            <input type="range" min="-0.5" max="0.5" step="0.005" value={tf.x}
+            <label class="ctrl-label" for="cell-offset-x">Offset X</label>
+            <input id="cell-offset-x" type="range" min="-0.5" max="0.5" step="0.005" value={tf.x}
                 oninput={(e)=>transforms[selectedIdx]={...tf,x:+e.target.value}} />
             <span class="ctrl-val">{(tf.x*100).toFixed(1)}%</span>
         </div>
         <div class="ctrl-row">
-            <label class="ctrl-label">Offset Y</label>
-            <input type="range" min="-0.5" max="0.5" step="0.005" value={tf.y}
+            <label class="ctrl-label" for="cell-offset-y">Offset Y</label>
+            <input id="cell-offset-y" type="range" min="-0.5" max="0.5" step="0.005" value={tf.y}
                 oninput={(e)=>transforms[selectedIdx]={...tf,y:+e.target.value}} />
             <span class="ctrl-val">{(tf.y*100).toFixed(1)}%</span>
         </div>

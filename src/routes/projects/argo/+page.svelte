@@ -68,7 +68,6 @@
     class="presentation"
     role="region"
     aria-label="ARGO project presentation"
-    tabindex="0"
     onwheel={handleWheel}
     onpointerdown={handlePointerDown}
     onpointerup={handlePointerUp}

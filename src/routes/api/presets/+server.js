@@ -13,7 +13,13 @@ import path from 'path';
  */
 
 const PRESETS_PATH = path.resolve('src/lib/aboutPresets.json');
+const STATIC_DIR = path.resolve('static');
 const SKY_DIR = path.resolve('static/sky');
+
+function isWithin(parent, candidate) {
+	const relative = path.relative(parent, candidate);
+	return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+}
 
 // Two tiers: the 4k is the visual target, the 2k is what weak GPUs get.
 // VRAM is driven by dimensions, not file size, so the small tier is the one
@@ -74,8 +80,8 @@ export async function POST({ request }) {
 		// `source` is a public URL like /renders/foo.png — resolve it under static/
 		// and refuse anything that escapes, since it is used as a read path.
 		const rel = source.replace(/^\/+/, '');
-		const srcPath = path.resolve('static', rel);
-		if (!srcPath.startsWith(path.resolve('static'))) {
+		const srcPath = path.resolve(STATIC_DIR, rel);
+		if (!isWithin(STATIC_DIR, srcPath)) {
 			return json({ error: 'Invalid source path' }, { status: 400 });
 		}
 		if (!fs.existsSync(srcPath)) {
@@ -166,7 +172,7 @@ export async function DELETE({ request }) {
 
 		for (const img of Object.values(preset.images ?? {})) {
 			const p = path.resolve('static', img.url.replace(/^\/+/, ''));
-			if (p.startsWith(SKY_DIR) && fs.existsSync(p)) fs.unlinkSync(p);
+			if (isWithin(SKY_DIR, p) && fs.existsSync(p)) fs.unlinkSync(p);
 		}
 
 		store.presets = store.presets.filter((p) => p.id !== id);

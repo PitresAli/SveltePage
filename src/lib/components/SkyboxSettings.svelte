@@ -17,8 +17,6 @@
         onShip = () => {}
     } = $props();
 
-    const s = settings;
-
     const GROUPS = [
         {
             title: 'View',
@@ -84,20 +82,20 @@
                 <h3>{group.title}</h3>
                 {#if group.note}<p class="note">{group.note}</p>{/if}
                 {#each group.fields as f}
-                    {#if f.key in s}
+                    {#if f.key in settings}
                         <label class="field">
                             <span class="lbl">{f.label}</span>
                             {#if f.type === 'bool'}
-                                <input type="checkbox" bind:checked={s[f.key]} />
+                                <input type="checkbox" bind:checked={settings[f.key]} />
                             {:else}
                                 <input
                                     type="range"
                                     min={f.min}
                                     max={f.max}
                                     step={f.step}
-                                    bind:value={s[f.key]}
+                                    bind:value={settings[f.key]}
                                 />
-                                <span class="val">{Number(s[f.key]).toFixed(2)}</span>
+                                <span class="val">{Number(settings[f.key]).toFixed(2)}</span>
                             {/if}
                         </label>
                     {/if}

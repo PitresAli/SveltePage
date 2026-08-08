@@ -54,7 +54,14 @@ export async function POST({ request }) {
 
         // Generate filename from provided name or timestamp
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        const filename = name ? `${name}.png` : `render_${timestamp}.png`;
+        const safeBase = name
+            ? path.basename(String(name))
+                .replace(/\.[^.]+$/, '')
+                .replace(/[^a-zA-Z0-9_-]+/g, '-')
+                .replace(/^-+|-+$/g, '')
+                .slice(0, 80)
+            : '';
+        const filename = safeBase ? `${safeBase}.png` : `render_${timestamp}.png`;
         const filepath = path.join(RENDERS_DIR, filename);
 
         fs.writeFileSync(filepath, buffer);

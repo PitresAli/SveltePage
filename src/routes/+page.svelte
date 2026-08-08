@@ -255,6 +255,7 @@
 </script>
 
 <svelte:head>
+    <title>Pitres — portfolio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -267,16 +268,13 @@
     bind:innerWidth={width}
     bind:innerHeight={height}
     on:mousemove={handleMouseMove}
+    onclick={handleClick}
 />
 
 <div
     class="relative w-full h-screen overflow-hidden bg-black {hoveredCorner
         ? 'cursor-pointer'
         : 'cursor-default'}"
-    onclick={handleClick}
-    role="button"
-    tabindex="0"
-    onkeydown={(e) => e.key === "Enter" && handleClick()}
 >
 
     <!-- Center Elements -->
@@ -485,6 +483,17 @@
             />
         </div>
     {/each}
+
+    <nav class="mobile-home-nav" aria-label="Primary navigation">
+        {#each corners as corner}
+            <a
+                class="mobile-home-link mobile-home-link--{corner.id}"
+                href={corner.route}
+            >
+                {corner.label}
+            </a>
+        {/each}
+    </nav>
 </div>
 
 <style>
@@ -496,6 +505,44 @@
 
     /* Mobile homepage titles intentionally use the whole available horizontal span. */
     @media (max-width: 639px) {
+        .mobile-home-nav {
+            position: absolute;
+            inset: max(1rem, env(safe-area-inset-top)) 1rem
+                max(1rem, env(safe-area-inset-bottom));
+            z-index: 80;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            pointer-events: none;
+        }
+
+        .mobile-home-link {
+            color: rgba(255, 255, 255, 0.86);
+            font-family: var(--heading-font, "Italiana", serif);
+            font-size: clamp(1rem, 4.8vw, 1.35rem);
+            letter-spacing: 0.08em;
+            line-height: 1;
+            text-decoration: none;
+            text-shadow: 0 2px 18px rgba(0, 0, 0, 0.95);
+            pointer-events: auto;
+        }
+
+        .mobile-home-link--TL,
+        .mobile-home-link--TR {
+            align-self: start;
+        }
+
+        .mobile-home-link--BL,
+        .mobile-home-link--BR {
+            align-self: end;
+        }
+
+        .mobile-home-link--TR,
+        .mobile-home-link--BR {
+            justify-self: end;
+            text-align: right;
+        }
+
         .home-page-title {
             box-sizing: border-box;
             width: calc(100vw - 14px);
@@ -508,6 +555,38 @@
             letter-spacing: 0.015em !important;
             transform: none !important;
             white-space: nowrap;
+        }
+    }
+
+    @media (min-width: 640px) {
+        .mobile-home-nav {
+            position: absolute;
+            inset: 1rem;
+            z-index: 80;
+            pointer-events: none;
+        }
+
+        .mobile-home-link {
+            position: absolute;
+            color: transparent;
+            font-family: var(--heading-font, "Italiana", serif);
+            font-size: 1.25rem;
+            letter-spacing: 0.08em;
+            line-height: 1;
+            text-decoration: none;
+            pointer-events: none;
+        }
+
+        .mobile-home-link--TL { top: 0; left: 0; }
+        .mobile-home-link--TR { top: 0; right: 0; }
+        .mobile-home-link--BL { bottom: 0; left: 0; }
+        .mobile-home-link--BR { right: 0; bottom: 0; }
+
+        .mobile-home-link:focus-visible {
+            color: rgba(255, 255, 255, 0.95);
+            outline: 1px solid rgba(255, 255, 255, 0.7);
+            outline-offset: 0.45rem;
+            text-shadow: 0 2px 18px #000;
         }
     }
 </style>

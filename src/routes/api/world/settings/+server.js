@@ -1,4 +1,5 @@
 import { json } from "@sveltejs/kit";
+import { dev } from "$app/environment";
 import { writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -6,6 +7,10 @@ import path from "node:path";
 const TARGET = "src/lib/argo/world.default.json";
 
 export async function POST({ request }) {
+    if (!dev) {
+        return json({ ok: false, error: "Not available" }, { status: 403 });
+    }
+
     let body;
     try {
         body = await request.json();

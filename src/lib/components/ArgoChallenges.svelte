@@ -235,15 +235,9 @@
         <div
             class="challenge-lightbox"
             transition:fade={{ duration: LIGHTBOX_FADE_DURATION }}
-            onclick={closeLightbox}
-            role="button"
-            tabindex="0"
-            onkeydown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                    e.stopPropagation();
-                }
-            }}
+            role="presentation"
         >
+            <button class="lightbox-dismiss" onclick={closeLightbox} aria-label="Close challenge"></button>
             <div class="lightbox-header">
                 <BackButton href="/projects/argo" onclick={closeLightbox} />
             </div>
@@ -251,9 +245,8 @@
             <div class="lightbox-content-wrapper">
                 <div
                     class="lightbox-content"
-                    onclick={(e) => e.stopPropagation()}
-                    role="button"
-                    tabindex="0"
+                    role="dialog"
+                    aria-modal="true"
                 >
                     <div class="lightbox-image-wrapper">
                         {#if !lightboxImageLoaded}
@@ -465,6 +458,16 @@
         -webkit-backdrop-filter: blur(22px);
         color: #fff;
         overflow-y: auto;
+    }
+
+    .lightbox-dismiss {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: transparent;
+        cursor: default;
     }
 
     .lightbox-content-wrapper {

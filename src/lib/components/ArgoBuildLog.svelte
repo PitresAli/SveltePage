@@ -59,6 +59,7 @@
                         class="log-copy"
                         onmouseenter={() => (hoveredIndex = index)}
                         onmouseleave={() => (hoveredIndex = -1)}
+                        role="group"
                     >
                         <span class="log-date">{entry.dateLabel}</span>
                         <h2 class="log-title">{entry.title}</h2>

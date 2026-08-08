@@ -82,13 +82,17 @@
             <ArgoArrowControl direction="next" size={56} onclick={next} label="Next design" />
         </div>
 
-        <div class="progress" aria-hidden="true">
+        <div class="progress" aria-label="Select design">
             {#each argoDesigns as _, i}
-                <span
+                <button
+                    type="button"
                     class="progress-seg"
                     class:progress-seg--active={i === index}
                     onmouseenter={() => (index = i)}
-                ></span>
+                    onclick={() => (index = i)}
+                    aria-label={`Show design ${i + 1}`}
+                    aria-current={i === index ? "true" : undefined}
+                ></button>
             {/each}
         </div>
 
@@ -210,6 +214,8 @@
         height: 2px;
         border-radius: 1px;
         background: rgba(255, 255, 255, 0.14);
+        border: 0;
+        padding: 0;
         cursor: pointer;
         transition: background 260ms ease;
     }

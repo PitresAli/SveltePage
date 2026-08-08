@@ -11,6 +11,9 @@ const config = {
 			directives: {
 				'default-src': ['self'],
 				'script-src': ['self'],
+				// Svelte's SSR event replay uses tiny inline event attributes such
+				// as `onload="this.__e=event"` until hydration attaches listeners.
+				'script-src-attr': ['unsafe-inline'],
 				'style-src': ['self', 'unsafe-inline', 'https://fonts.googleapis.com'],
 				'font-src': ['self', 'https://fonts.gstatic.com'],
 				'img-src': ['self', 'data:', 'blob:'],

@@ -82,10 +82,12 @@
     let canvasOpacity = $state(0);
     let isVisible = true;
     let blurWeights = null;
+    let blurDirty = true;
     let lastCanvasW = 0;
     let lastCanvasH = 0;
     let isAnimating = false;
     let destroyed = false;
+    let initTimeoutId = null;
     let loadTimeoutId = null;
     let activeLoadToken = 0;
     let useFallback = $state(false);
@@ -273,6 +275,7 @@
                 gl.CLAMP_TO_EDGE,
             );
 
+            blurDirty = true;
             transitionValue = 0;
             const startAnim = () => {
                 if (destroyed || loadToken !== activeLoadToken) return;
@@ -360,6 +363,7 @@
         const curBlurRadius = Math.min(effectiveBlurRadius, 64);
         if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
             blurWeights = computeGaussianKernel(curBlurRadius);
+            blurDirty = true;
         }
 
         const w = canvas.width;
@@ -368,28 +372,30 @@
 
         // ──── Pass 1: Vertical blur ────
         const vBlur = renderer.getPass("vBlur");
-        gl.useProgram(vBlur.program);
-        vBlur.setUniform("u_source", texture, 0);
-        vBlur.setUniform("u_resolution", resolution);
-        vBlur.setUniformInt("u_blurRadius", curBlurRadius);
-        gl.uniform1fv(vBlur.uniforms["u_blurWeights"], blurWeights);
-        vBlur.render();
+        const hBlur = renderer.getPass("hBlur");
+        if (blurDirty) {
+            gl.useProgram(vBlur.program);
+            vBlur.setUniform("u_source", texture, 0);
+            vBlur.setUniform("u_resolution", resolution);
+            vBlur.setUniformInt("u_blurRadius", curBlurRadius);
+            gl.uniform1fv(vBlur.uniforms["u_blurWeights"], blurWeights);
+            vBlur.render();
 
         // ──── Pass 2: Horizontal blur ────
-        const hBlur = renderer.getPass("hBlur");
-        gl.useProgram(hBlur.program);
-        hBlur.setUniform("u_source", vBlur.getOutputTexture(), 0);
-        hBlur.setUniform("u_resolution", resolution);
-        hBlur.setUniformInt("u_blurRadius", curBlurRadius);
-        gl.uniform1fv(hBlur.uniforms["u_blurWeights"], blurWeights);
-        hBlur.render();
+            gl.useProgram(hBlur.program);
+            hBlur.setUniform("u_source", vBlur.getOutputTexture(), 0);
+            hBlur.setUniform("u_resolution", resolution);
+            hBlur.setUniformInt("u_blurRadius", curBlurRadius);
+            gl.uniform1fv(hBlur.uniforms["u_blurWeights"], blurWeights);
+            hBlur.render();
+            blurDirty = false;
+        }
 
         // ──── Pass 3: Main compositing ────
         const main = renderer.getPass("main");
         gl.useProgram(main.program);
 
         // Textures
-        let texUnit = 0;
         main.setUniformInt("u_texture", 0); // Explicit int for sampler
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -426,23 +432,13 @@
             textureSizeOld.width,
             textureSizeOld.height,
         ]);
-
-        // Organic Voronoi parameters
-        const MAX_CELLS = 100; // Match shader
-        const centersData = new Float32Array(MAX_CELLS * 2);
-        const centersCount = Math.min(
-            Math.floor(allCenters.length / 2),
-            MAX_CELLS,
-        );
-        for (let i = 0; i < centersCount * 2; i++) {
-            centersData[i] = allCenters[i];
-        }
-        main.setUniform2fv("u_allCenters", centersData);
-        main.setUniformInt("u_cellCount", centersCount);
-        main.setUniformInt("u_thisCellIndex", thisCellIndex);
-        main.setUniform("u_boundsOffset", boundsOffset);
-        main.setUniform("u_gap", gap);
-        main.setUniform("u_smoothness", smoothness);
+        // The shader always applies an image transform. WebGL initializes
+        // unset uniforms to zero, which made applyTransform divide by zero
+        // and clamp every quadrant to a texture edge. OrganicGlass currently
+        // has no per-cell transform controls, so use the identity transform.
+        const identityImageTransform = [1.0, 0.0, 0.0];
+        main.setUniform("u_imageTransform", identityImageTransform);
+        main.setUniform("u_imageTransformOld", identityImageTransform);
 
         // Snell's law refraction
         main.setUniform("u_refThickness", refThickness);
@@ -563,6 +559,7 @@
 
             if (renderer) {
                 renderer.resize(pw, ph);
+                blurDirty = true;
             }
             wake();
         }
@@ -593,8 +590,17 @@
             intersectionObserver.observe(container);
 
             handleResize();
-            initWebGL();
-            loadTexture();
+
+            // Compiling three programs in every gallery cell at once causes a
+            // severe main-thread/GPU spike. The gallery already supplies a
+            // staggered delay, so use it for initialisation as well as the
+            // entrance animation. Final rendering is unchanged.
+            initTimeoutId = setTimeout(() => {
+                initTimeoutId = null;
+                if (destroyed) return;
+                initWebGL();
+                loadTexture();
+            }, transitionDelay);
         }
     });
 
@@ -604,6 +610,11 @@
         if (loadTimeoutId) {
             clearTimeout(loadTimeoutId);
             loadTimeoutId = null;
+        }
+
+        if (initTimeoutId) {
+            clearTimeout(initTimeoutId);
+            initTimeoutId = null;
         }
 
         if (animationId) {
@@ -676,6 +687,7 @@
         justify-content: center;
         position: relative;
         overflow: hidden;
+        contain: layout paint size;
     }
 
     .organic-glass-canvas {

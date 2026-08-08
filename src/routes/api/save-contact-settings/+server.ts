@@ -1,8 +1,13 @@
 import { json } from '@sveltejs/kit';
+import { dev } from '$app/environment';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export async function POST({ request }) {
+    if (!dev) {
+        return json({ ok: false, error: 'Not available' }, { status: 403 });
+    }
+
     try {
         const body = await request.json();
         const file = fileURLToPath(
