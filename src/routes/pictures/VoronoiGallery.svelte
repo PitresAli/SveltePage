@@ -5,6 +5,10 @@
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
     import { computeVoronoiLayout } from "./voronoiLayout.js";
 
+    const readyImageCache =
+        globalThis.__picturesReadyImageCache ||
+        (globalThis.__picturesReadyImageCache = new Set());
+
     let {
         images = [],
         onHoverChange = () => {},
@@ -30,9 +34,60 @@
         smoothness: 0,
     });
     let lastLayoutKey = $state("");
+    let cellLoadState = $state(new Map());
 
     // DPR for coordinate scaling
     let currentDPR = $state(1);
+
+    function getCellKey(index, src) {
+        return `${index}|${src ?? ""}`;
+    }
+
+    function getCurrentSrc(index) {
+        return images[index]?.src ?? "";
+    }
+
+    function isCellReady(index) {
+        const src = getCurrentSrc(index);
+        return cellLoadState.get(getCellKey(index, src)) === "ready";
+    }
+
+    function handleCellReady(index, src) {
+        if (!src || src !== getCurrentSrc(index)) return;
+
+        readyImageCache.add(src);
+        const key = getCellKey(index, src);
+        if (cellLoadState.get(key) === "ready") return;
+
+        const next = new Map(cellLoadState);
+        next.set(key, "ready");
+        cellLoadState = next;
+    }
+
+    function handleCellError(index, src, reason) {
+        if (!src || src !== getCurrentSrc(index)) return;
+
+        const key = getCellKey(index, src);
+        const current = cellLoadState.get(key);
+        if (current === "ready") return;
+
+        const next = new Map(cellLoadState);
+        next.set(key, reason === "timeout" ? "timeout" : "failed");
+        cellLoadState = next;
+    }
+
+    $effect(() => {
+        const signature = images.map((img) => img?.src ?? "").join("|");
+        void signature;
+
+        const next = new Map();
+        for (let i = 0; i < images.length; i++) {
+            const src = images[i]?.src ?? "";
+            const key = getCellKey(i, src);
+            next.set(key, src && readyImageCache.has(src) ? "ready" : "pending");
+        }
+        cellLoadState = next;
+    });
 
     function generateLayout() {
         const w = containerSize.width;
@@ -261,6 +316,7 @@
             class="voronoi-cell"
             class:is-hovered={hoveredIndex === cell.photoIndex}
             class:is-preview={previewIndex === cell.photoIndex}
+            class:is-ready={isCellReady(cell.photoIndex)}
             style="
                 left: {cell.x}px;
                 top: {cell.y}px;
@@ -271,6 +327,16 @@
             <div class="cell-glass-wrapper">
                 <OrganicGlass
                     imageSrc={images[cell.photoIndex]?.src ?? ""}
+                    initiallyVisible={isCellReady(cell.photoIndex)}
+                    loadTimeoutMs={5000}
+                    onReady={({ src }) =>
+                        handleCellReady(cell.photoIndex, src)}
+                    onError={({ src, reason }) =>
+                        handleCellError(
+                            cell.photoIndex,
+                            src,
+                            reason,
+                        )}
                     isHovered={hoveredIndex === cell.photoIndex ||
                         previewIndex === cell.photoIndex}
                     highlightBias={0.5}
@@ -327,8 +393,15 @@
     .voronoi-cell {
         position: absolute;
         pointer-events: none; /* KEY: Let clicks pass through to container */
-        transition: filter 0.3s ease;
+        opacity: 0;
+        transition:
+            filter 0.3s ease,
+            opacity 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
         z-index: 1;
+    }
+
+    .voronoi-cell.is-ready {
+        opacity: 1;
     }
 
     .voronoi-cell:hover,

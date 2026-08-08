@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Canvas-rendered route artwork reads the heading family from the root. */
+:root { --heading-font: 'NeueMetana', sans-serif; }
+
 /* Neue Metana Next */
 @font-face {
   font-family: 'NeueMetanaNext';

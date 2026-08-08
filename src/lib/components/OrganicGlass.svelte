@@ -15,6 +15,10 @@
         isHovered = false,
         highlightBias = 1,
         transitionDelay = 0,
+        onReady = () => {},
+        onError = () => {},
+        initiallyVisible = false,
+        loadTimeoutMs = 5000,
         // Organic Voronoi parameters
         allCenters = [], // Flat array of all cell centers [x1,y1, x2,y2, ...]
         cellCount = 0, // Number of cells
@@ -57,6 +61,7 @@
     /** @type {MultiPassRenderer|null} */
     let renderer = null;
     let gl;
+    let loseContextExt = null;
     let texture;
     let textureOld;
     let animationId;
@@ -67,19 +72,24 @@
     let isInitialized = false;
     let resizeObserver;
     let intersectionObserver;
-    let currentTint = [...tintColor]; // Smooth transition state
+    let currentTint = $state([1, 1, 1, 0]); // Smooth transition state
 
     let hoverValue = 0;
     let transitionValue = 0;
     let transitionTarget = 0;
     let imageMix = 0;
     let hasOldTexture = false;
-    let canvasOpacity = $state(1);
+    let canvasOpacity = $state(0);
     let isVisible = true;
     let blurWeights = null;
     let lastCanvasW = 0;
     let lastCanvasH = 0;
     let isAnimating = false;
+    let destroyed = false;
+    let loadTimeoutId = null;
+    let activeLoadToken = 0;
+    let useFallback = $state(false);
+    let fallbackLoaded = $state(false);
 
     // Resolve quality level
     const resolvedQuality = $derived.by(() => {
@@ -93,6 +103,15 @@
         if (resolvedQuality === "medium") return Math.min(blurRadius, 16);
         return blurRadius;
     });
+
+    // Use value-based signatures so equivalent array props don't wake all cells.
+    const allCentersSig = $derived(allCenters.join(","));
+    const boundsOffsetSig = $derived(
+        `${boundsOffset?.[0] ?? 0}:${boundsOffset?.[1] ?? 0}`,
+    );
+    const tintSig = $derived(
+        `${tintColor?.[0] ?? 0}:${tintColor?.[1] ?? 0}:${tintColor?.[2] ?? 0}:${tintColor?.[3] ?? 0}`,
+    );
 
     // Track all visual parameters to wake up the renderer
     const renderingDeps = $derived({
@@ -115,13 +134,13 @@
         glareHardness,
         shineStrength,
         lightingIntensity,
-        tintColor,
+        tintSig,
         resolvedQuality,
         highlightBias,
-        allCenters,
+        allCentersSig,
         cellCount,
         thisCellIndex,
-        boundsOffset,
+        boundsOffsetSig,
         gap,
         smoothness,
     });
@@ -139,9 +158,11 @@
         gl = renderer.context;
 
         if (!gl) {
-            console.error("WebGL2 not supported");
+            useFallback = true;
             return;
         }
+
+        loseContextExt = gl.getExtension("WEBGL_lose_context");
 
         // Enable alpha blending
         gl.enable(gl.BLEND);
@@ -169,7 +190,40 @@
     }
 
     function loadTexture() {
-        if (!gl || !texture || !imageSrc) return;
+        if (!imageSrc) return;
+
+        if (useFallback || !gl || !texture) {
+            activeLoadToken += 1;
+            const loadToken = activeLoadToken;
+
+            fallbackLoaded = false;
+            canvasOpacity = initiallyVisible ? 1 : 0;
+
+            const fallbackImage = new Image();
+            fallbackImage.crossOrigin = "anonymous";
+            fallbackImage.onload = () => {
+                if (destroyed || loadToken !== activeLoadToken) return;
+                fallbackLoaded = true;
+                canvasOpacity = 1;
+                onReady({ src: imageSrc, loadToken });
+            };
+            fallbackImage.onerror = () => {
+                if (destroyed || loadToken !== activeLoadToken) return;
+                onError({ src: imageSrc, reason: "error", loadToken });
+            };
+            fallbackImage.src = imageSrc;
+            return;
+        }
+
+        activeLoadToken += 1;
+        const loadToken = activeLoadToken;
+
+        if (loadTimeoutId) {
+            clearTimeout(loadTimeoutId);
+            loadTimeoutId = null;
+        }
+
+        canvasOpacity = initiallyVisible ? 1 : 0;
 
         // Swap textures for crossfade
         if (img && img.complete) {
@@ -184,6 +238,13 @@
         img = new Image();
         img.crossOrigin = "anonymous";
         img.onload = () => {
+            if (destroyed || loadToken !== activeLoadToken || !gl) return;
+
+            if (loadTimeoutId) {
+                clearTimeout(loadTimeoutId);
+                loadTimeoutId = null;
+            }
+
             textureSize = {
                 width: img.naturalWidth || img.width || 1,
                 height: img.naturalHeight || img.height || 1,
@@ -214,8 +275,10 @@
 
             transitionValue = 0;
             const startAnim = () => {
+                if (destroyed || loadToken !== activeLoadToken) return;
                 transitionTarget = 1;
                 canvasOpacity = 1;
+                onReady({ src: imageSrc, loadToken });
                 wake();
             };
             if (transitionDelay > 0) {
@@ -224,10 +287,34 @@
                 startAnim();
             }
         };
+        img.onerror = () => {
+            if (destroyed || loadToken !== activeLoadToken) return;
+
+            if (loadTimeoutId) {
+                clearTimeout(loadTimeoutId);
+                loadTimeoutId = null;
+            }
+
+            canvasOpacity = 0;
+            onError({ src: imageSrc, reason: "error", loadToken });
+        };
+
+        if (loadTimeoutMs > 0) {
+            loadTimeoutId = setTimeout(() => {
+                if (destroyed || loadToken !== activeLoadToken) return;
+                onError({ src: imageSrc, reason: "timeout", loadToken });
+            }, loadTimeoutMs);
+        }
+
         img.src = imageSrc;
     }
 
     function wake() {
+        // Skip waking hidden, non-transitioning, non-hovered cells.
+        if (canvasOpacity === 0 && transitionTarget === 0 && !isHovered) {
+            return;
+        }
+
         if (!isAnimating && isVisible && isInitialized) {
             isAnimating = true;
             render();
@@ -483,6 +570,9 @@
 
     onMount(() => {
         if (container && canvas) {
+            currentTint = [...tintColor];
+            canvasOpacity = initiallyVisible ? 1 : 0;
+
             resizeObserver = new ResizeObserver(handleResize);
             resizeObserver.observe(container);
 
@@ -505,18 +595,32 @@
             handleResize();
             initWebGL();
             loadTexture();
-            wake();
         }
     });
 
     onDestroy(() => {
+        destroyed = true;
+
+        if (loadTimeoutId) {
+            clearTimeout(loadTimeoutId);
+            loadTimeoutId = null;
+        }
+
         if (animationId) {
             cancelAnimationFrame(animationId);
         }
+
+        if (loseContextExt) {
+            loseContextExt.loseContext();
+            loseContextExt = null;
+        }
+
         if (renderer) {
             renderer.dispose();
             renderer = null;
         }
+
+        gl = null;
         if (resizeObserver) {
             resizeObserver.disconnect();
         }
@@ -542,14 +646,19 @@
         wake();
     });
 
-    // Wake up if any visual parameter changes
-    $effect(() => {
-        const _ = renderingDeps;
-        wake();
-    });
 </script>
 
 <div class="organic-glass-container" bind:this={container}>
+    {#if useFallback}
+        <img
+            src={imageSrc}
+            alt=""
+            class="organic-glass-fallback"
+            class:is-loaded={fallbackLoaded}
+            draggable="false"
+        />
+    {/if}
+
     <canvas
         bind:this={canvas}
         class="organic-glass-canvas"
@@ -575,5 +684,20 @@
         transition: opacity 1200ms cubic-bezier(0.1, 0.7, 0.2, 0.95);
         width: 100%;
         height: 100%;
+    }
+
+    .organic-glass-fallback {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+        transition: opacity 520ms cubic-bezier(0.22, 0.61, 0.36, 1);
+        pointer-events: none;
+    }
+
+    .organic-glass-fallback.is-loaded {
+        opacity: 1;
     }
 </style>

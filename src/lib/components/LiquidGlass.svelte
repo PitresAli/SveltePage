@@ -5,6 +5,7 @@
     import { computeGaussianKernel } from "$lib/webgl/gaussianKernel.js";
     import { vertexShader, blurVShader, blurHShader, mainFragmentShader, mainFragmentShaderPolygon } from "$lib/webgl/shaders.js";
     import { ticker } from "$lib/ticker.js";
+    import { contactSettings } from "$lib/contactSettings.svelte.js";
 
     let {
         imageSrc = "",
@@ -28,6 +29,38 @@
         // Refraction (Snell's law)
         refThickness = 60.0,
         refFactor = 1.4,
+        // Optional full-surface controls. Defaults preserve the established
+        // Gallery rendering; the contact page uses them to ramp the same glass
+        // from a quiet top edge to a stronger lower edge.
+        refractionGradient = [1.0, 1.0],
+        refractionGradientCurve = 1.0,
+        surfaceProfile = 0,
+        surfaceFrequency = 1.0,
+        surfaceAmplitude = 1.0,
+        surfaceSpeed = 0.0,
+        edgeRefraction = null,
+        borderShape = 'rectangle',
+        borderRadius = 0,
+        borderThickness = 1,
+        borderSoftness = 0.3,
+        fieldCenter = [0.5, 0.5],
+        fieldSize = [1.0, 1.0],
+        textSunEnabled = null,
+        textSunAngle = 2.06,
+        textSunPosition = 0.48,
+        textSunWidth = 0.11,
+        textSunIntensity = 0.52,
+        textSunSpeed = 0.32,
+        textSunColor = [1.0, 0.886, 0.77],
+        textSunEdgeOnly = true,
+        textSunEdgeWidth = 0.16,
+        textHoverIndex = -1,
+        textHoverEdgeOnly = true,
+        textHoverEdgeWidth = 0.2,
+        textHoverIntensity = 0.7,
+        textContentTop = 0.25,
+        textStretch = [1.0, 1.85, 1.75, 1.65],
+        instantImageUpdates = null,
         // Chromatic dispersion per-channel offsets
         dispersionR = -0.02,
         dispersionG = 0.0,
@@ -81,6 +114,46 @@
     // Map legacy baseStrength/hoverBoost to refThickness if provided
     const effectiveRefThickness = $derived(refThickness);
     const effectiveRefFactor = $derived(refFactor);
+    const effectiveEdgeRefraction = $derived(
+        edgeRefraction ?? (shapeMode === 'rectangle' ? 0.12 : 1.0)
+    );
+    const effectiveSurfaceAmplitude = $derived(
+        surfaceAmplitude * (shapeMode === 'rectangle' ? 0.9 : 1.0)
+    );
+    const effectiveTextSunEnabled = $derived(
+        textSunEnabled ?? shapeMode === 'rectangle'
+    );
+    const effectiveInstantImageUpdates = $derived(
+        instantImageUpdates ?? shapeMode === 'rectangle'
+    );
+    const effectiveTextStretch = $derived(
+        shapeMode === 'rectangle' && contactSettings.values.layout?.stretchEnabled
+            ? [
+                contactSettings.values.layout.stretchPersonal ?? textStretch[0],
+                contactSettings.values.layout.stretchSchool ?? textStretch[1],
+                contactSettings.values.layout.stretchDiscord ?? textStretch[2],
+                contactSettings.values.layout.stretchLinkedIn ?? textStretch[3]
+            ]
+            : [1, 1, 1, 1]
+    );
+    const effectiveTextOffset = $derived(
+        shapeMode === 'rectangle'
+            ? [contactSettings.values.layout?.offsetX ?? 0, contactSettings.values.layout?.offsetY ?? 0]
+            : [0, 0]
+    );
+    const effectiveTextAlignment = $derived(
+        shapeMode === 'rectangle'
+            ? (contactSettings.values.layout?.alignment === 'right' ? 2 : contactSettings.values.layout?.alignment === 'center' ? 1 : 0)
+            : 0
+    );
+    const effectiveBorderShape = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.shape ?? borderShape) : borderShape);
+    const effectiveBorderRadius = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.radius ?? borderRadius) : borderRadius);
+    const effectiveBorderThickness = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.thickness ?? borderThickness) : borderThickness);
+    const effectiveBorderSoftness = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.softness ?? borderSoftness) : borderSoftness);
+    const effectiveFieldCenter = $derived(shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldX ?? fieldCenter[0], contactSettings.values.border?.fieldY ?? fieldCenter[1]] : fieldCenter);
+    const effectiveFieldSize = $derived(shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldWidth ?? fieldSize[0], contactSettings.values.border?.fieldHeight ?? fieldSize[1]] : fieldSize);
+    const effectiveHoverFade = $derived(shapeMode === 'rectangle' ? Math.max(0.01, (contactSettings.values.hover?.transitionSpeed ?? 0.24) * 0.24) : 0.05);
+    const effectiveTextLineGap = $derived(shapeMode === 'rectangle' ? (contactSettings.values.layout?.lineGap ?? 0.82) : 1.0);
 
     let container;
     let canvas;
@@ -98,10 +171,12 @@
     let resizeObserver;
     let intersectionObserver;
     let hoverValue = 0;
+    let activeTextHoverIndex = -1;
     let transitionValue = 0;
     let transitionTarget = 0;
     let imageMix = 0; // 0 = old, 1 = new
     let hasOldTexture = false;
+    let imageRequestId = 0;
     let canvasOpacity = $state(1);
     let isVisible = true;
     let blurWeights = null;
@@ -212,6 +287,9 @@
     const renderingDeps = $derived({
         maskRadius, maskRadiusPxOffset,
         effectiveRefThickness, effectiveRefFactor,
+        refractionGradient, refractionGradientCurve,
+        surfaceProfile, surfaceFrequency, effectiveSurfaceAmplitude, surfaceSpeed, effectiveEdgeRefraction, effectiveBorderShape, effectiveBorderRadius, effectiveBorderThickness, effectiveBorderSoftness, effectiveFieldCenter, effectiveFieldSize,
+        effectiveTextSunEnabled, textSunAngle, textSunPosition, textSunWidth, textSunIntensity, textSunSpeed, textSunColor, textSunEdgeOnly, textSunEdgeWidth, textHoverIndex, textHoverEdgeOnly, textHoverEdgeWidth, textHoverIntensity, textContentTop, effectiveTextLineGap, effectiveInstantImageUpdates, effectiveTextStretch, effectiveTextOffset, effectiveTextAlignment,
         effectiveDispR, effectiveDispG, effectiveDispB,
         baseDispersion, hoverDispersion, effectiveBlurRadius,
         fresnelRange, fresnelHardness, fresnelFactor,
@@ -268,39 +346,68 @@
 
     function loadTexture() {
         if (!gl || !texture || !imageSrc) return;
+        const requestId = ++imageRequestId;
 
-        // Swap textures for crossfade
+        // Gallery cards use a crossfade. The full-page contact surface updates
+        // its hover mask in place so pointer movement never produces a flash.
         if (img && img.complete) {
-            hasOldTexture = true;
-            textureSizeOld = { ...textureSize };
-            const temp = textureOld;
-            textureOld = texture;
-            texture = temp;
-            imageMix = 0;
+            if (effectiveInstantImageUpdates) {
+                hasOldTexture = false;
+                imageMix = 1;
+            } else {
+                hasOldTexture = true;
+                textureSizeOld = { ...textureSize };
+                const temp = textureOld;
+                textureOld = texture;
+                texture = temp;
+                imageMix = 0;
+            }
         }
 
-        img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
+         if (typeof imageSrc === 'string') {
+            img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => {
+                if (requestId !== imageRequestId || !gl) return;
+                textureSize = {
+                    width: img.naturalWidth || img.width || 1,
+                    height: img.naturalHeight || img.height || 1,
+                };
+                gl.bindTexture(gl.TEXTURE_2D, texture);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+                transitionValue = effectiveInstantImageUpdates ? 1 : 0;
+                transitionTarget = 1;
+                canvasOpacity = 1;
+                wake();
+            };
+            img.src = imageSrc;
+        } else {
+            // Assume it's a Canvas or Video element
             textureSize = {
-                width: img.naturalWidth || img.width || 1,
-                height: img.naturalHeight || img.height || 1,
+                width: imageSrc.width || 1,
+                height: imageSrc.height || 1,
             };
             gl.bindTexture(gl.TEXTURE_2D, texture);
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imageSrc);
             gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-            transitionValue = 0;
+            transitionValue = effectiveInstantImageUpdates ? 1 : 0;
             transitionTarget = 1;
             canvasOpacity = 1;
             wake();
-        };
-        img.src = imageSrc;
+        }
     }
 
     const instanceId = Math.random().toString(36).substring(2, 9);
@@ -329,7 +436,9 @@
 
         // Smooth hover transition (lerp toward target)
         const targetHover = isHovered ? 1.0 : 0.0;
-        hoverValue += (targetHover - hoverValue) * 0.05;
+        hoverValue += (targetHover - hoverValue) * effectiveHoverFade;
+        if (textHoverIndex >= 0) activeTextHoverIndex = textHoverIndex;
+        else if (hoverValue < 0.002) activeTextHoverIndex = -1;
 
         // Smooth transition in for glass morphing
         transitionValue += (transitionTarget - transitionValue) * 0.06;
@@ -454,6 +563,37 @@
         // is in canvas pixels, so scale it with the backing store.
         main.setUniform('u_refThickness', effectiveRefThickness * renderScale);
         main.setUniform('u_refFactor', effectiveRefFactor);
+        main.setUniform('u_refractionGradient', refractionGradient);
+        main.setUniform('u_refractionGradientCurve', refractionGradientCurve);
+        main.setUniform('u_surfaceProfile', surfaceProfile);
+        main.setUniform('u_surfaceFrequency', surfaceFrequency);
+        main.setUniform('u_surfaceAmplitude', effectiveSurfaceAmplitude);
+        main.setUniform('u_surfaceSpeed', surfaceSpeed);
+        main.setUniform('u_edgeRefraction', effectiveEdgeRefraction);
+        main.setUniform('u_borderShape', effectiveBorderShape === 'rounded' ? 1 : effectiveBorderShape === 'pill' ? 2 : effectiveBorderShape === 'ellipse' ? 3 : 0);
+        main.setUniform('u_borderRadius', effectiveBorderRadius);
+        main.setUniform('u_borderThickness', effectiveBorderThickness);
+        main.setUniform('u_borderSoftness', effectiveBorderSoftness);
+        main.setUniform('u_fieldCenter', effectiveFieldCenter);
+        main.setUniform('u_fieldSize', effectiveFieldSize);
+        main.setUniform('u_textSunEnabled', effectiveTextSunEnabled ? 1 : 0);
+        main.setUniform('u_textSunAngle', textSunAngle);
+        main.setUniform('u_textSunPosition', textSunPosition);
+        main.setUniform('u_textSunWidth', textSunWidth);
+        main.setUniform('u_textSunIntensity', textSunIntensity);
+        main.setUniform('u_textSunSpeed', textSunSpeed);
+        main.setUniform('u_textSunColor', textSunColor);
+        main.setUniform('u_textSunEdgeOnly', textSunEdgeOnly ? 1 : 0);
+        main.setUniform('u_textSunEdgeWidth', textSunEdgeWidth);
+        main.setUniform('u_textHoverIndex', activeTextHoverIndex);
+        main.setUniform('u_textHoverEdgeOnly', textHoverEdgeOnly ? 1 : 0);
+        main.setUniform('u_textHoverEdgeWidth', textHoverEdgeWidth);
+        main.setUniform('u_textHoverIntensity', textHoverIntensity);
+        main.setUniform('u_textContentTop', textContentTop);
+        main.setUniform('u_textLineGap', effectiveTextLineGap);
+        main.setUniform('u_textStretch', effectiveTextStretch);
+        main.setUniform('u_textOffset', effectiveTextOffset);
+        main.setUniform('u_textAlignment', effectiveTextAlignment);
 
         // Chromatic dispersion
         main.setUniform('u_dispersionR', effectiveDispR);
@@ -523,7 +663,13 @@
         const deltaImageMix = Math.abs(imageMix - 1.0);
 
         // If physics have settled, stop rendering to save CPU
-        if (deltaHover < 0.001 && deltaTransition < 0.001 && deltaImageMix < 0.001) {
+        if (
+            deltaHover < 0.001 &&
+            deltaTransition < 0.001 &&
+            deltaImageMix < 0.001 &&
+            Math.abs(surfaceSpeed) < 0.0001
+            && Math.abs(textSunSpeed) < 0.0001
+        ) {
             hoverValue = targetHover;
             transitionValue = transitionTarget;
             imageMix = 1.0;
@@ -638,8 +784,16 @@
     // Wake up if image source changes
     $effect(() => {
         if (imageSrc && isInitialized) {
-            transitionValue = 0;
-            transitionTarget = 0;
+            // Contact's full-page texture is regenerated during resize/hover.
+            // Keep the current frame visible until the replacement image has
+            // uploaded; resetting the transition here causes a black flash.
+            if (effectiveInstantImageUpdates) {
+                transitionValue = 1;
+                transitionTarget = 1;
+            } else {
+                transitionValue = 0;
+                transitionTarget = 0;
+            }
             setTimeout(() => {
                 loadTexture();
             }, transitionDelay);

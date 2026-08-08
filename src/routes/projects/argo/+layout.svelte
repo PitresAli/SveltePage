@@ -1,0 +1,133 @@
+<script>
+    import { onMount } from "svelte";
+    import { fade } from "svelte/transition";
+    import { page } from "$app/state";
+    import { beforeNavigate } from "$app/navigation";
+    import BackButton from "$lib/components/BackButton.svelte";
+    import ArgoVehicle from "$lib/components/ArgoVehicle.svelte";
+    import ArgoWorldToolbox from "$lib/components/ArgoWorldToolbox.svelte";
+    import { world } from "$lib/argo/worldSettings.svelte.js";
+
+    let { children } = $props();
+    let routeId = $derived(page.route?.id ?? "");
+
+    function dispatchShake() {
+        window.dispatchEvent(new CustomEvent("argo-shake"));
+    }
+
+    onMount(() => {
+        const off = beforeNavigate(() => {
+            // fading the world out/in and shaking particles on page change
+            dispatchShake();
+        });
+        return off;
+    });
+</script>
+
+<svelte:head>
+    <meta
+        name="description"
+        content="ARGO - an underwater ROV, built one challenge at a time."
+    />
+</svelte:head>
+
+<div
+    class="argo-shell"
+    style="--argo-bg-top: {world.colors.bgTop}; --argo-bg-bottom: {world.colors.bgBottom}; --argo-fog-color: {world.colors.fogColor}; --argo-caustic: {world.colors.causticColor}; --argo-text: {world.colors.textPrimary}; --argo-text-dim: {world.colors.textDim}; --argo-black: {world.colors.black}; --argo-display: 'Syne', sans-serif;"
+>
+    <div class="argo-visual-world">
+        <ArgoVehicle />
+    </div>
+
+    <header class="argo-header">
+        <BackButton href="/projects" />
+    </header>
+
+    <main class="argo-content">
+        {#key routeId}
+            <div
+                class="argo-route"
+                in:fade={{ duration: 420 }}
+                out:fade={{ duration: 220 }}
+            >
+                {@render children()}
+            </div>
+        {/key}
+    </main>
+
+    <ArgoWorldToolbox />
+</div>
+
+<style>
+    .argo-shell {
+        position: fixed;
+        inset: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        background: var(--argo-bg-bottom);
+        color: var(--argo-text, #fff);
+        font-family: "Space Grotesk", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+        isolation: isolate;
+    }
+
+    .argo-visual-world {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+    }
+
+    :global(::selection) {
+        background: var(--argo-caustic, #bcd8ff);
+        color: var(--argo-black, #000);
+    }
+
+    .argo-header {
+        position: fixed;
+        top: 1.2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 100;
+        pointer-events: none;
+    }
+
+    .argo-header :global(a) {
+        pointer-events: auto;
+    }
+
+    .argo-content {
+        position: relative;
+        z-index: 2;
+        min-height: 100svh;
+        padding: 6.5rem 1rem 5rem;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .argo-route {
+        position: relative;
+        z-index: 0;
+        width: 100%;
+    }
+
+    :global(.hero-stage),
+    :global(.entry-tile),
+    :global(.design-image),
+    :global(.challenges-map),
+    :global(.build-log) {
+        box-shadow:
+            0 32px 90px rgba(0, 2, 8, 0.56),
+            0 0 56px color-mix(in srgb, var(--argo-caustic) 7%, transparent);
+    }
+
+    .argo-body {
+        width: 100%;
+        max-width: 1100px;
+        margin: 0 auto;
+    }
+</style>
