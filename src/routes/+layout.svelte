@@ -115,7 +115,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@300;400;500;600&family=Gruppo&family=Zen+Kaku+Gothic+Antique&family=Aboreto&family=Fahkwang&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Italiana&family=Inter:wght@300;400;500;600&family=Gruppo&family=Zen+Kaku+Gothic+Antique&family=Aboreto&family=Fahkwang&family=Syne:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600&display=swap"
     rel="stylesheet"
   />
   <link
