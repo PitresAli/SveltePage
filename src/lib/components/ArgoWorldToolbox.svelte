@@ -1,9 +1,10 @@
 <script>
     import { fade } from "svelte/transition";
-    import { world } from "$lib/argo/worldSettings.svelte.js";
-    import { saveWorldLocal, saveWorldToRepo, resetWorld } from "$lib/argo/worldSettings.svelte.js";
+    import { world, saveWorldLocal, saveWorldToRepo, resetWorld, uiState } from "$lib/argo/worldSettings.svelte.js";
 
     let isOpen = $state(false);
+    let activeTab = $state("glass");
+    let search = $state("");
     let saving = $state(false);
     let savedLocal = $state(false);
     let savedRepo = $state(false);
@@ -50,6 +51,8 @@
 
         { section: "Caustics" },
         { label: "Enabled", key: "caustics/enabled", bool: true },
+        { label: "Stretch X", key: "caustics/stretchX", min: 0.1, max: 5.0, step: 0.01 },
+        { label: "Stretch Y", key: "caustics/stretchY", min: 0.1, max: 5.0, step: 0.01 },
         { label: "Focused light intensity", key: "caustics/intensity", min: 0, max: 4, step: 0.01 },
         { label: "Speed", key: "caustics/speed", min: 0, max: 3, step: 0.01 },
         { label: "Surface wavelength scale", key: "caustics/scale", min: 0.25, max: 6, step: 0.01 },
@@ -147,13 +150,226 @@
         { label: "Shine strength", key: "glass/shineStrength", min: 0, max: 1, step: 0.01 },
     ];
 
+    const textSliders = [
+        { section: "Slide 0 (Hero)" },
+        { label: "Title", key: "text/s0Title", text: true },
+        { label: "Title Size", key: "text/s0TitleSize", min: 1, max: 40, step: 0.1 },
+        { label: "Title Spacing", key: "text/s0TitleSpacing", min: -0.5, max: 2, step: 0.01 },
+        { label: "Gap to Subtitle", key: "text/s0Gap", min: 0, max: 10, step: 0.1 },
+        { label: "Position X", key: "text/s0PosX", min: -100, max: 100, step: 1 },
+        { label: "Position Y", key: "text/s0PosY", min: -100, max: 100, step: 1 },
+        { label: "Subtitle", key: "text/s0Subtitle", text: true },
+        { label: "Subtitle Size", key: "text/s0SubtitleSize", min: 0.1, max: 5, step: 0.05 },
+        { label: "Subtitle Spacing", key: "text/s0SubtitleSpacing", min: -0.5, max: 1, step: 0.01 },
+
+        { section: "Slide 1" },
+        { label: "Text", key: "text/s1Text", textarea: true },
+        { label: "Size", key: "text/s1Size", min: 1, max: 10, step: 0.1 },
+        { label: "Spacing", key: "text/s1Spacing", min: -0.5, max: 1, step: 0.01 },
+        { label: "Position X", key: "text/s1PosX", min: -100, max: 100, step: 1 },
+        { label: "Position Y", key: "text/s1PosY", min: -100, max: 100, step: 1 },
+
+        { section: "Slide 2" },
+        { label: "Text", key: "text/s2Text", textarea: true },
+        { label: "Size", key: "text/s2Size", min: 1, max: 10, step: 0.1 },
+        { label: "Spacing", key: "text/s2Spacing", min: -0.5, max: 1, step: 0.01 },
+        { label: "Position X", key: "text/s2PosX", min: -100, max: 100, step: 1 },
+        { label: "Position Y", key: "text/s2PosY", min: -100, max: 100, step: 1 },
+
+    ];
+
+    const qualityOptions = [
+        { label: "Auto", value: "auto" }, { label: "Low", value: "low" },
+        { label: "Medium", value: "medium" }, { label: "High", value: "high" }
+    ];
+    const profileOptions = [
+        { label: "Spherical lens", value: 0 }, { label: "Liquid sheet", value: 1 },
+        { label: "Vertical cylinder", value: 2 }, { label: "Horizontal cylinder", value: 3 },
+        { label: "Soft bulge", value: 4 }, { label: "Saddle fold", value: 5 }
+    ];
+    const blendOptions = ["normal", "screen", "overlay", "soft-light", "plus-lighter"].map((value) => ({ label: value, value }));
+    const shapeOptions = ["rectangle", "rounded", "pill", "ellipse"].map((value) => ({ label: value, value }));
+
+    const glassControls = [
+        { section: "Hero · layout & performance" },
+        { label: "Layer opacity", key: "heroGlass/opacity", min: 0, max: 1, step: 0.01 },
+        { label: "Blend mode", key: "heroGlass/blendMode", select: blendOptions },
+        { label: "Logo width factor", key: "heroGlass/logoWidthFactor", min: 1, max: 12, step: 0.05 },
+        { label: "Maximum width (vw)", key: "heroGlass/logoMaxWidthVw", min: 20, max: 100, step: 1 },
+        { label: "Shadow Y", key: "heroGlass/shadowY", min: -40, max: 80, step: 1 },
+        { label: "Shadow blur", key: "heroGlass/shadowBlur", min: 0, max: 100, step: 1 },
+        { label: "Shadow opacity", key: "heroGlass/shadowOpacity", min: 0, max: 1, step: 0.01 },
+        { label: "Render quality", key: "heroGlass/quality", select: qualityOptions },
+        { label: "Pixel budget", key: "heroGlass/pixelBudget", min: 100000, max: 2400000, step: 50000 },
+        { section: "Hero · glass surface" },
+        { label: "Surface profile", key: "heroGlass/surfaceProfile", select: profileOptions, numeric: true },
+        { label: "Surface frequency", key: "heroGlass/surfaceFrequency", min: 0.05, max: 6, step: 0.01 },
+        { label: "Surface amplitude", key: "heroGlass/surfaceAmplitude", min: 0, max: 12, step: 0.05 },
+        { label: "Surface speed", key: "heroGlass/surfaceSpeed", min: 0, max: 2, step: 0.005 },
+        { label: "Edge refraction", key: "heroGlass/edgeRefraction", min: 0, max: 2, step: 0.01 },
+        { label: "Border shape", key: "heroGlass/borderShape", select: shapeOptions },
+        { label: "Border radius", key: "heroGlass/borderRadius", min: 0, max: 160, step: 1 },
+        { label: "Border thickness", key: "heroGlass/borderThickness", min: 0, max: 1, step: 0.01 },
+        { label: "Border softness", key: "heroGlass/borderSoftness", min: 0.001, max: 1, step: 0.01 },
+        { section: "Hero · refraction & color" },
+        { label: "Refraction thickness", key: "heroGlass/refThickness", min: 0, max: 180, step: 1 },
+        { label: "Refraction factor", key: "heroGlass/refFactor", min: 1, max: 3, step: 0.01 },
+        { label: "Dispersion red", key: "heroGlass/dispersionR", min: -0.15, max: 0.15, step: 0.001 },
+        { label: "Dispersion green", key: "heroGlass/dispersionG", min: -0.15, max: 0.15, step: 0.001 },
+        { label: "Dispersion blue", key: "heroGlass/dispersionB", min: -0.15, max: 0.15, step: 0.001 },
+        { label: "Base dispersion", key: "heroGlass/baseDispersion", min: 0, max: 20, step: 0.05 },
+        { label: "Hover dispersion", key: "heroGlass/hoverDispersion", min: 0, max: 20, step: 0.05 },
+        { label: "Blur radius", key: "heroGlass/blurRadius", min: 0, max: 60, step: 1 },
+        { label: "Tint color", key: "heroGlass/tintColor", vectorColor: true },
+        { label: "Tint opacity", key: "heroGlass/tintAlpha", min: 0, max: 1, step: 0.01 },
+        { section: "Hero · reflections & light" },
+        { label: "Fresnel factor", key: "heroGlass/fresnelFactor", min: 0, max: 2, step: 0.01 },
+        { label: "Fresnel range", key: "heroGlass/fresnelRange", min: 1, max: 180, step: 1 },
+        { label: "Fresnel hardness", key: "heroGlass/fresnelHardness", min: 0, max: 1, step: 0.01 },
+        { label: "Glare factor", key: "heroGlass/glareFactor", min: 0, max: 2, step: 0.01 },
+        { label: "Glare angle", key: "heroGlass/glareAngle", min: -3.142, max: 3.142, step: 0.01 },
+        { label: "Glare convergence", key: "heroGlass/glareConvergence", min: 0, max: 1, step: 0.01 },
+        { label: "Glare range", key: "heroGlass/glareRange", min: 1, max: 180, step: 1 },
+        { label: "Glare hardness", key: "heroGlass/glareHardness", min: 0, max: 1, step: 0.01 },
+        { label: "Shine strength", key: "heroGlass/shineStrength", min: 0, max: 2, step: 0.01 },
+        { label: "Lighting intensity", key: "heroGlass/lightingIntensity", min: 0, max: 2, step: 0.01 },
+        { section: "Hero · source gradient" },
+        { label: "Top color", key: "heroGlass/sourceTopColor", color: true },
+        { label: "Middle color", key: "heroGlass/sourceMiddleColor", color: true },
+        { label: "Bottom color", key: "heroGlass/sourceBottomColor", color: true },
+        { label: "Highlight color", key: "heroGlass/sourceHighlightColor", color: true },
+        { label: "Highlight X", key: "heroGlass/sourceHighlightX", min: 0, max: 100, step: 1 },
+        { label: "Highlight Y", key: "heroGlass/sourceHighlightY", min: 0, max: 100, step: 1 },
+        { label: "Highlight radius", key: "heroGlass/sourceHighlightRadius", min: 1, max: 200, step: 1 },
+        { label: "Highlight opacity", key: "heroGlass/sourceHighlightOpacity", min: 0, max: 1, step: 0.01 },
+        { section: "Hero · animated sun" },
+        { label: "Enabled", key: "heroGlass/textSunEnabled", bool: true },
+        { label: "Color", key: "heroGlass/textSunColor", vectorColor: true },
+        { label: "Intensity", key: "heroGlass/textSunIntensity", min: 0, max: 2, step: 0.01 },
+        { label: "Angle", key: "heroGlass/textSunAngle", min: -3.142, max: 3.142, step: 0.01 },
+        { label: "Position", key: "heroGlass/textSunPosition", min: 0, max: 1, step: 0.01 },
+        { label: "Width", key: "heroGlass/textSunWidth", min: 0.005, max: 1, step: 0.005 },
+        { label: "Speed", key: "heroGlass/textSunSpeed", min: -2, max: 2, step: 0.01 },
+
+        { section: "Slide 3 · layout & performance" },
+        { label: "Idle opacity", key: "navGlass/idleOpacity", min: 0, max: 1, step: 0.01 },
+        { label: "Hover opacity", key: "navGlass/hoverOpacity", min: 0, max: 1, step: 0.01 },
+        { label: "Blend mode", key: "navGlass/blendMode", select: blendOptions },
+        { label: "Idle width scale", key: "navGlass/idleScaleX", min: 0.5, max: 1.5, step: 0.005 },
+        { label: "Hover width scale", key: "navGlass/hoverScaleX", min: 0.5, max: 1.5, step: 0.005 },
+        { label: "Opacity transition (ms)", key: "navGlass/opacityTransitionMs", min: 0, max: 3000, step: 10 },
+        { label: "Scale transition (ms)", key: "navGlass/scaleTransitionMs", min: 0, max: 3000, step: 10 },
+        { label: "Render quality", key: "navGlass/quality", select: qualityOptions },
+        { label: "Pixel budget", key: "navGlass/pixelBudget", min: 100000, max: 1800000, step: 50000 },
+        { section: "Slide 3 · cylinder surface" },
+        { label: "Surface profile", key: "navGlass/surfaceProfile", select: profileOptions, numeric: true },
+        { label: "Surface frequency", key: "navGlass/surfaceFrequency", min: 0.05, max: 6, step: 0.01 },
+        { label: "Surface amplitude", key: "navGlass/surfaceAmplitude", min: 0, max: 12, step: 0.05 },
+        { label: "Surface speed", key: "navGlass/surfaceSpeed", min: 0, max: 2, step: 0.005 },
+        { label: "Edge refraction", key: "navGlass/edgeRefraction", min: 0, max: 2, step: 0.01 },
+        { label: "Border shape", key: "navGlass/borderShape", select: shapeOptions },
+        { label: "Border radius", key: "navGlass/borderRadius", min: 0, max: 160, step: 1 },
+        { label: "Border thickness", key: "navGlass/borderThickness", min: 0, max: 1, step: 0.01 },
+        { label: "Border softness", key: "navGlass/borderSoftness", min: 0.001, max: 1, step: 0.01 },
+        { section: "Slide 3 · refraction & color" },
+        { label: "Refraction thickness", key: "navGlass/refThickness", min: 0, max: 180, step: 1 },
+        { label: "Refraction factor", key: "navGlass/refFactor", min: 1, max: 3, step: 0.01 },
+        { label: "Dispersion red", key: "navGlass/dispersionR", min: -0.15, max: 0.15, step: 0.001 },
+        { label: "Dispersion green", key: "navGlass/dispersionG", min: -0.15, max: 0.15, step: 0.001 },
+        { label: "Dispersion blue", key: "navGlass/dispersionB", min: -0.15, max: 0.15, step: 0.001 },
+        { label: "Base dispersion", key: "navGlass/baseDispersion", min: 0, max: 20, step: 0.05 },
+        { label: "Hover dispersion", key: "navGlass/hoverDispersion", min: 0, max: 20, step: 0.05 },
+        { label: "Blur radius", key: "navGlass/blurRadius", min: 0, max: 60, step: 1 },
+        { label: "Tint color", key: "navGlass/tintColor", vectorColor: true },
+        { label: "Tint opacity", key: "navGlass/tintAlpha", min: 0, max: 1, step: 0.01 },
+        { section: "Slide 3 · reflections & light" },
+        { label: "Fresnel factor", key: "navGlass/fresnelFactor", min: 0, max: 2, step: 0.01 },
+        { label: "Fresnel range", key: "navGlass/fresnelRange", min: 1, max: 180, step: 1 },
+        { label: "Fresnel hardness", key: "navGlass/fresnelHardness", min: 0, max: 1, step: 0.01 },
+        { label: "Glare factor", key: "navGlass/glareFactor", min: 0, max: 2, step: 0.01 },
+        { label: "Glare angle", key: "navGlass/glareAngle", min: -3.142, max: 3.142, step: 0.01 },
+        { label: "Glare convergence", key: "navGlass/glareConvergence", min: 0, max: 1, step: 0.01 },
+        { label: "Glare range", key: "navGlass/glareRange", min: 1, max: 180, step: 1 },
+        { label: "Glare hardness", key: "navGlass/glareHardness", min: 0, max: 1, step: 0.01 },
+        { label: "Shine strength", key: "navGlass/shineStrength", min: 0, max: 2, step: 0.01 },
+        { label: "Lighting intensity", key: "navGlass/lightingIntensity", min: 0, max: 2, step: 0.01 },
+        { section: "Slide 3 · mask & source gradient" },
+        { label: "Mask width", key: "navGlass/maskInnerX", min: 10, max: 160, step: 1 },
+        { label: "Mask height", key: "navGlass/maskInnerY", min: 10, max: 160, step: 1 },
+        { label: "Solid area", key: "navGlass/maskSolid", min: 0, max: 90, step: 1 },
+        { label: "Fade midpoint", key: "navGlass/maskMid", min: 1, max: 99, step: 1 },
+        { label: "Midpoint opacity", key: "navGlass/maskMidAlpha", min: 0, max: 1, step: 0.01 },
+        { label: "Edge color", key: "navGlass/sourceEdgeColor", color: true },
+        { label: "Shade color", key: "navGlass/sourceShadeColor", color: true },
+        { label: "Mid color", key: "navGlass/sourceMidColor", color: true },
+        { label: "Light color", key: "navGlass/sourceLightColor", color: true },
+        { label: "Highlight position", key: "navGlass/sourceHighlightPosition", min: 5, max: 95, step: 0.5 },
+        { label: "Highlight width", key: "navGlass/sourceHighlightWidth", min: 1, max: 45, step: 0.5 },
+        { label: "Vertical shade", key: "navGlass/sourceVerticalShade", min: 0, max: 1, step: 0.01 },
+        { section: "Slide 3 · animated sun" },
+        { label: "Enabled", key: "navGlass/textSunEnabled", bool: true },
+        { label: "Color", key: "navGlass/textSunColor", vectorColor: true },
+        { label: "Intensity", key: "navGlass/textSunIntensity", min: 0, max: 2, step: 0.01 },
+        { label: "Angle", key: "navGlass/textSunAngle", min: -3.142, max: 3.142, step: 0.01 },
+        { label: "Position", key: "navGlass/textSunPosition", min: 0, max: 1, step: 0.01 },
+        { label: "Width", key: "navGlass/textSunWidth", min: 0.005, max: 1, step: 0.005 },
+        { label: "Speed", key: "navGlass/textSunSpeed", min: -2, max: 2, step: 0.01 },
+    ];
+
+    function rgbArrayToHex(value) {
+        if (!Array.isArray(value)) return "#ffffff";
+        return `#${value.slice(0, 3).map((channel) => Math.round(Math.max(0, Math.min(1, channel)) * 255).toString(16).padStart(2, "0")).join("")}`;
+    }
+
+    function writeVectorColor(path, hex) {
+        const current = readPath(path);
+        const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+        writePath(path, [...rgb, Array.isArray(current) && current.length > 3 ? current[3] : 1]);
+    }
+
+    function groupControls(controls) {
+        const groups = [];
+        let group = null;
+        for (const control of controls) {
+            if (control.section) {
+                group = { title: control.section, controls: [] };
+                groups.push(group);
+            } else if (group) {
+                group.controls.push(control);
+            }
+        }
+        return groups;
+    }
+
+    const currentControls = $derived(activeTab === "world" ? sliders : activeTab === "slides" ? textSliders : glassControls);
+    const visibleGroups = $derived.by(() => {
+        const query = search.trim().toLowerCase();
+        return groupControls(currentControls).map((group) => ({
+            ...group,
+            controls: query
+                ? group.controls.filter((control) => `${group.title} ${control.label} ${control.key}`.toLowerCase().includes(query))
+                : group.controls
+        })).filter((group) => group.controls.length > 0);
+    });
+
     function readPath(path) {
         const [group, key] = path.split("/");
+        if (uiState.editMode === "mobile") {
+            if (world.mobile && world.mobile[group] && key in world.mobile[group]) {
+                return world.mobile[group][key];
+            }
+        }
         return world[group][key];
     }
 
     function writePath(path, value) {
         const [group, key] = path.split("/");
+        if (uiState.editMode === "mobile") {
+            if (!world.mobile) world.mobile = {};
+            if (!world.mobile[group]) world.mobile[group] = {};
+            world.mobile[group][key] = value;
+            return;
+        }
         world[group][key] = value;
     }
 </script>
@@ -162,7 +378,10 @@
     class="toolbox-trigger"
     class:active={isOpen}
     aria-label="World settings toolbox"
-    onclick={() => (isOpen = !isOpen)}
+    onclick={(e) => {
+        e.stopPropagation();
+        isOpen = !isOpen;
+    }}
 >
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
         <path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7z" />
@@ -173,12 +392,37 @@
 {#if isOpen}
     <div class="toolbox" transition:fade={{ duration: 220 }}>
         <div class="toolbox-header">
-            <h3>the world</h3>
+            <div class="toolbox-tabs">
+                <input type="radio" id="tab-world" name="tab-group" value="world" bind:group={activeTab} class="sr-only" />
+                <label for="tab-world" class="tab-btn" class:active={activeTab === 'world'}>World</label>
+
+                <input type="radio" id="tab-slides" name="tab-group" value="slides" bind:group={activeTab} class="sr-only" />
+                <label for="tab-slides" class="tab-btn" class:active={activeTab === 'slides'}>Slides</label>
+
+                <input type="radio" id="tab-glass" name="tab-group" value="glass" bind:group={activeTab} class="sr-only" />
+                <label for="tab-glass" class="tab-btn" class:active={activeTab === 'glass'}>Glass</label>
+            </div>
+            <div class="toolbox-mode">
+                <input type="radio" id="mode-desktop" name="mode-group" value="desktop" checked={uiState.editMode === "desktop"} onchange={() => (uiState.editMode = "desktop")} class="sr-only" aria-label="Edit desktop settings" />
+                <label for="mode-desktop" class="mode-btn" class:active={uiState.editMode === 'desktop'} title="Edit desktop settings">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                </label>
+
+                <input type="radio" id="mode-mobile" name="mode-group" value="mobile" checked={uiState.editMode === "mobile"} onchange={() => (uiState.editMode = "mobile")} class="sr-only" aria-label="Edit mobile settings" />
+                <label for="mode-mobile" class="mode-btn" class:active={uiState.editMode === 'mobile'} title="Edit mobile settings">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                </label>
+            </div>
             <button class="toolbox-action" onclick={handleReset}>Reset</button>
         </div>
 
         <div class="toolbox-body">
-            {#each sliders as control}
+            <div class="toolbox-search">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+                <input type="search" placeholder="Find a setting…" bind:value={search} aria-label="Find a toolbox setting" />
+                {#if search}<button aria-label="Clear search" onclick={() => (search = "")}>×</button>{/if}
+            </div>
+            {#snippet controlItem(control)}
                 {#if control.section}
                     <div class="toolbox-section">{control.section}</div>
                 {:else if control.bool}
@@ -198,11 +442,43 @@
                             <span class="color-hex">{readPath(control.key)}</span>
                         </span>
                     </div>
+                {:else if control.vectorColor}
+                    <div class="color-row">
+                        <label for={control.key}>{control.label}</label>
+                        <span class="color-input-wrap">
+                            <input type="color" id={control.key} value={rgbArrayToHex(readPath(control.key))} oninput={(event) => writeVectorColor(control.key, event.currentTarget.value)} />
+                            <span class="color-hex">{rgbArrayToHex(readPath(control.key))}</span>
+                        </span>
+                    </div>
+                {:else if control.select}
+                    <div class="select-row">
+                        <label for={control.key}>{control.label}</label>
+                        <select id={control.key} value={readPath(control.key)} onchange={(event) => writePath(control.key, control.numeric ? Number(event.currentTarget.value) : event.currentTarget.value)}>
+                            {#each control.select as option}<option value={option.value}>{option.label}</option>{/each}
+                        </select>
+                    </div>
+                {:else if control.text}
+                    <div class="text-row">
+                        <label for={control.key}>{control.label}</label>
+                        <input type="text" id={control.key} bind:value={() => readPath(control.key), (v) => writePath(control.key, v)} />
+                    </div>
+                {:else if control.textarea}
+                    <div class="textarea-row">
+                        <label for={control.key}>{control.label}</label>
+                        <textarea id={control.key} bind:value={() => readPath(control.key), (v) => writePath(control.key, v)}></textarea>
+                    </div>
                 {:else}
                     <div class="control-row">
                         <div class="label-row">
                             <label for={control.key}>{control.label}</label>
-                            <span class="value">{Number(readPath(control.key)).toFixed(control.step < 0.01 ? 3 : 1)}</span>
+                            <input
+                                type="number"
+                                class="value-input"
+                                min={control.min}
+                                max={control.max}
+                                step={control.step}
+                                bind:value={() => readPath(control.key), (v) => writePath(control.key, Number(v))}
+                            />
                         </div>
                         <input
                             type="range"
@@ -210,10 +486,21 @@
                             min={control.min}
                             max={control.max}
                             step={control.step}
-                            bind:value={() => readPath(control.key), (v) => writePath(control.key, v)}
+                            bind:value={() => readPath(control.key), (v) => writePath(control.key, Number(v))}
                         />
                     </div>
                 {/if}
+            {/snippet}
+
+            {#each visibleGroups as group, index}
+                <details class="toolbox-group" open={Boolean(search) || (activeTab === "glass" && index === 0)}>
+                    <summary><span>{group.title}</span><small>{group.controls.length}</small></summary>
+                    <div class="toolbox-group-controls">
+                        {#each group.controls as control}{@render controlItem(control)}{/each}
+                    </div>
+                </details>
+            {:else}
+                <p class="toolbox-empty">No settings match “{search}”.</p>
             {/each}
         </div>
 
@@ -233,7 +520,8 @@
         position: fixed;
         right: 22px;
         top: 22px;
-        z-index: 1200;
+        z-index: 99999;
+        pointer-events: auto;
         width: 42px;
         height: 42px;
         border-radius: 50%;
@@ -263,8 +551,9 @@
         position: fixed;
         right: 22px;
         top: 76px;
-        z-index: 1199;
-        width: 300px;
+        z-index: 99998;
+        pointer-events: auto;
+        width: 360px;
         max-height: calc(100vh - 96px);
         display: flex;
         flex-direction: column;
@@ -280,20 +569,87 @@
 
     .toolbox-header {
         display: flex;
-        align-items: center;
         justify-content: space-between;
-        padding: 14px 16px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        align-items: center;
+        padding: 0.75rem;
+        background: #09101c;
+        border-bottom: 1px solid #1a2538;
+        gap: 0.5rem;
     }
 
-    .toolbox-header h3 {
+    .toolbox-tabs {
+        display: flex;
+        gap: 0.25rem;
+        background: #121a28;
+        padding: 0.25rem;
+        border-radius: 6px;
+    }
+
+    .toolbox-mode {
+        display: flex;
+        gap: 0.25rem;
+        background: #121a28;
+        padding: 0.25rem;
+        border-radius: 6px;
+        margin-left: auto;
+    }
+
+    .mode-btn {
+        padding: 0.35rem 0.6rem;
+        font-size: 0.75rem;
+        border-radius: 4px;
+        color: #8fa3b8;
+        cursor: pointer;
+        transition: all 150ms ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mode-btn:hover {
+        color: #fff;
+    }
+
+    .mode-btn.active {
+        background: #2a3a54;
+        color: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .tab-btn {
+        background: transparent;
+        border: none;
+        color: var(--argo-text-dim, #8fa3b8);
         font-family: var(--argo-display, "Syne", sans-serif);
         font-weight: 700;
-        font-size: 0.95rem;
+        font-size: 0.7rem;
         letter-spacing: 0.04em;
         text-transform: uppercase;
-        margin: 0;
+        padding: 0.28rem 0.38rem;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: color 200ms ease;
+    }
+
+    .tab-btn:hover {
+        color: rgba(255, 255, 255, 0.8);
+    }
+
+    .tab-btn.active {
         color: var(--argo-text, #fff);
+        background: #2a3a54;
     }
 
     .toolbox-action {
@@ -320,6 +676,75 @@
         scrollbar-width: thin;
         scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
     }
+
+    .toolbox-search {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 8px;
+        margin: 0 -10px 8px;
+        padding: 10px;
+        color: rgba(255,255,255,0.45);
+        background: rgba(6, 14, 24, 0.96);
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .toolbox-search input {
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #fff;
+        font: 0.76rem inherit;
+    }
+
+    .toolbox-search input::placeholder { color: rgba(255,255,255,0.38); }
+    .toolbox-search button {
+        border: 0;
+        background: transparent;
+        color: rgba(255,255,255,0.62);
+        font-size: 1.1rem;
+        cursor: pointer;
+    }
+
+    .toolbox-group {
+        border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .toolbox-group summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 2px;
+        color: rgba(255,255,255,0.66);
+        font-family: var(--argo-display, "Syne", sans-serif);
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .toolbox-group summary::-webkit-details-marker { display: none; }
+    .toolbox-group summary::before { content: "›"; transition: transform 160ms ease; }
+    .toolbox-group[open] summary::before { transform: rotate(90deg); }
+    .toolbox-group summary span { flex: 1; }
+    .toolbox-group summary small {
+        padding: 2px 6px;
+        border-radius: 99px;
+        background: rgba(255,255,255,0.07);
+        color: rgba(255,255,255,0.42);
+        font-size: 0.62rem;
+        letter-spacing: 0;
+    }
+
+    .toolbox-group-controls { padding: 2px 4px 9px 18px; }
+    .toolbox-empty { color: rgba(255,255,255,0.5); font-size: 0.76rem; text-align: center; padding: 28px 8px; }
 
     .toolbox-section {
         font-family: var(--argo-display, "Syne", sans-serif);
@@ -349,10 +774,31 @@
         color: rgba(255, 255, 255, 0.82);
     }
 
-    .label-row .value {
-        font-size: 0.68rem;
-        font-variant-numeric: tabular-nums;
-        color: rgba(255, 255, 255, 0.4);
+    .label-row .value-input {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        color: #fff;
+        font-family: inherit;
+        font-size: 0.75rem;
+        padding: 0.15rem 0.3rem;
+        width: 60px;
+        text-align: right;
+    }
+
+    .value-input:focus {
+        outline: none;
+        border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .value-input::-webkit-outer-spin-button,
+    .value-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    .value-input[type=number] {
+        -moz-appearance: textfield;
     }
 
     input[type="range"] {
@@ -394,6 +840,26 @@
 
     .toggle-row input { accent-color: #9ecbff; }
 
+    .select-row {
+        display: grid;
+        grid-template-columns: 1fr minmax(120px, 46%);
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        font-size: 0.76rem;
+        color: rgba(255,255,255,0.82);
+    }
+
+    .select-row select {
+        min-width: 0;
+        padding: 6px 7px;
+        border: 1px solid rgba(255,255,255,0.12);
+        border-radius: 6px;
+        background: #111c2b;
+        color: #fff;
+        font: inherit;
+    }
+
     .color-row label {
         font-size: 0.76rem;
         color: rgba(255, 255, 255, 0.82);
@@ -419,6 +885,34 @@
         font-size: 0.68rem;
         color: rgba(255, 255, 255, 0.45);
         font-variant-numeric: tabular-nums;
+    }
+
+    .text-row, .textarea-row {
+        margin-bottom: 12px;
+    }
+
+    .text-row label, .textarea-row label {
+        display: block;
+        font-size: 0.76rem;
+        color: rgba(255, 255, 255, 0.82);
+        margin-bottom: 6px;
+    }
+
+    .text-row input, .textarea-row textarea {
+        width: 100%;
+        box-sizing: border-box;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #fff;
+        padding: 6px 8px;
+        border-radius: 6px;
+        font-family: inherit;
+        font-size: 0.76rem;
+    }
+
+    .textarea-row textarea {
+        resize: vertical;
+        min-height: 60px;
     }
 
     .toolbox-actions {
@@ -450,5 +944,18 @@
     .toolbox-btn:disabled {
         opacity: 0.5;
         cursor: default;
+    }
+
+    @media (max-width: 700px) {
+        .toolbox {
+            right: 10px;
+            top: 68px;
+            width: min(370px, calc(100vw - 20px));
+            max-height: calc(100svh - 78px);
+        }
+        .toolbox-header { flex-wrap: wrap; }
+        .toolbox-tabs { order: 1; }
+        .toolbox-mode { order: 2; }
+        .toolbox-action { order: 3; }
     }
 </style>

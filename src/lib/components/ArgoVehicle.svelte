@@ -7,7 +7,7 @@
     import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
     import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
     import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-    import { world } from "$lib/argo/worldSettings.svelte.js";
+    import { world, getGroup } from "$lib/argo/worldSettings.svelte.js";
     import {
         CAUSTIC_GLSL,
         FLOOR_VERTEX,
@@ -50,6 +50,8 @@
             uBottomColor: { value: new THREE.Color() },
             uCausticColor: { value: new THREE.Color() },
             uFogColor: { value: new THREE.Color() },
+            uStretchX: { value: 1 },
+            uStretchY: { value: 1 },
             uCausticIntensity: { value: 1 },
             uCausticScale: { value: 1 },
             uCausticFlow: { value: 1 },
@@ -168,6 +170,7 @@
                     uniform float uTime, uCausticIntensity, uCausticScale, uCausticFlow, uWaveAmplitude, uWavePacket, uWavePeriod;
                     uniform float uNormalStrength, uSeabedDepth, uWaterIor, uSunX, uSunY, uSunSize;
                     uniform float uFocusThreshold, uFocusRange, uCausticSharpness, uHaloStrength, uAbsorption;
+                    uniform float uStretchX, uStretchY;
                     uniform vec3 uCausticColor;
                     ${CAUSTIC_GLSL}`,
                 ).replace(
@@ -188,7 +191,7 @@
         });
 
         function waterHeight(x, y, time) {
-            const v = world.vehicle;
+            const v = getGroup("vehicle");
             return (
                 Math.sin(x * 1.17 + y * 0.43 + time * 0.72) * 0.55 +
                 Math.sin(x * -0.62 + y * 1.31 - time * 0.48 + 1.7) * 0.3 +
@@ -200,7 +203,8 @@
             exitTarget = event.detail?.exit ? 1 : 0;
         }
         function handleShake() {
-            particleBurst = Math.max(particleBurst, world.particles.shake);
+            const particles = getGroup("particles");
+            particleBurst = Math.max(particleBurst, particles.shake);
         }
         document.addEventListener("argo-vehicle-stage", handleVehicleStage);
         document.addEventListener("argo-shake", handleShake);
@@ -212,7 +216,9 @@
         function resize() {
             const width = Math.max(canvas.clientWidth, 1);
             const height = Math.max(canvas.clientHeight, 1);
-            const pixelRatio = Math.min(window.devicePixelRatio || 1, world.render.pixelRatio);
+            const render = getGroup("render");
+            const cameraSettings = getGroup("camera");
+            const pixelRatio = Math.min(window.devicePixelRatio || 1, render.pixelRatio);
             const sizeChanged = width !== lastWidth || height !== lastHeight;
             if (pixelRatio !== lastPixelRatio || sizeChanged) {
                 renderer.setPixelRatio(pixelRatio);
@@ -224,14 +230,14 @@
                 lastWidth = width;
                 lastHeight = height;
             }
-            if (sizeChanged || world.camera.frustumHeight !== lastFrustumHeight) {
+            if (sizeChanged || cameraSettings.frustumHeight !== lastFrustumHeight) {
                 const aspect = width / height;
-                const halfHeight = world.camera.frustumHeight * 0.5;
+                const halfHeight = cameraSettings.frustumHeight * 0.5;
                 camera.left = -halfHeight * aspect;
                 camera.right = halfHeight * aspect;
                 camera.top = halfHeight;
                 camera.bottom = -halfHeight;
-                lastFrustumHeight = world.camera.frustumHeight;
+                lastFrustumHeight = cameraSettings.frustumHeight;
                 camera.updateProjectionMatrix();
             }
         }
@@ -243,16 +249,22 @@
         const start = performance.now();
         function frame(now) {
             const elapsed = (now - start) / 1000;
-            const v = world.vehicle;
-            const c = world.caustics;
-            const fog = world.fog;
-            const cameraSettings = world.camera;
+            const v = getGroup("vehicle");
+            const c = getGroup("caustics");
+            const fog = getGroup("fog");
+            const cameraSettings = getGroup("camera");
+            const colors = getGroup("colors");
+            const particles = getGroup("particles");
+            const liquidFilter = getGroup("liquidFilter");
+            const render = getGroup("render");
 
             causticUniforms.uTime.value = elapsed * c.speed;
-            causticUniforms.uTopColor.value.set(world.colors.bgTop);
-            causticUniforms.uBottomColor.value.set(world.colors.bgBottom);
-            causticUniforms.uCausticColor.value.set(world.colors.causticColor);
-            causticUniforms.uFogColor.value.set(world.colors.fogColor);
+            causticUniforms.uTopColor.value.set(colors.bgTop);
+            causticUniforms.uBottomColor.value.set(colors.bgBottom);
+            causticUniforms.uCausticColor.value.set(colors.causticColor);
+            causticUniforms.uFogColor.value.set(colors.fogColor);
+            causticUniforms.uStretchX.value = c.stretchX;
+            causticUniforms.uStretchY.value = c.stretchY;
             causticUniforms.uCausticIntensity.value = c.enabled ? c.intensity : 0;
             causticUniforms.uCausticScale.value = c.scale;
             causticUniforms.uCausticFlow.value = c.flow;
@@ -278,10 +290,10 @@
             causticUniforms.uFogNoiseScale.value = fog.noiseScale;
             causticUniforms.uFogNoiseSpeed.value = fog.noiseSpeed;
 
-            physicalFog.color.set(world.colors.fogColor);
+            physicalFog.color.set(colors.fogColor);
             physicalFog.density = fog.density * 0.095;
             scene.fog = fog.enabled ? physicalFog : null;
-            renderer.toneMappingExposure = world.render.exposure;
+            renderer.toneMappingExposure = render.exposure;
 
             camera.position.set(cameraSettings.positionX, cameraSettings.positionY, cameraSettings.positionZ);
             camera.rotation.set(
@@ -303,7 +315,7 @@
                 Math.sin(elevation) * 8,
             );
             sun.color.set(v.sunColor);
-            sun.intensity = v.sunIntensity;
+            sun.intensity = v.sunIntensity * Math.max(0, 1 - exitProgress * 1.2);
 
             exitProgress += (exitTarget - exitProgress) * 0.055;
             const swayTime = elapsed * v.swaySpeed;
@@ -322,30 +334,30 @@
                 rig.rotation.z = THREE.MathUtils.degToRad(v.rotationZ) + Math.sin(swayTime * 0.31) * v.yawDrift;
                 rig.position.x = v.positionX;
                 rig.position.y += (v.positionY + centerHeight * v.heave - rig.position.y) * ease;
-                rig.position.z = v.positionZ + exitProgress * 3.8;
-                rig.scale.setScalar(v.scale * (1 + exitProgress * 2.8));
+                rig.position.z = v.positionZ;
+                rig.scale.setScalar(v.scale);
                 model.visible = v.enabled;
                 model.material.color.set(v.color);
                 model.material.roughness = v.roughness;
                 model.material.metalness = v.metalness;
                 model.material.clearcoat = v.clearcoat;
-                model.material.opacity = Math.max(0, 1 - exitProgress * 1.2);
+                model.material.opacity = 1;
             }
 
             particleBurst *= 0.94;
-            particleGeometry.setDrawRange(0, world.particles.enabled ? Math.min(particleCount, Math.floor(world.particles.count)) : 0);
+            particleGeometry.setDrawRange(0, particles.enabled ? Math.min(particleCount, Math.floor(particles.count)) : 0);
             particleMaterial.uniforms.uTime.value = elapsed;
-            particleMaterial.uniforms.uSpeed.value = world.particles.speed;
-            particleMaterial.uniforms.uSize.value = world.particles.size;
+            particleMaterial.uniforms.uSpeed.value = particles.speed;
+            particleMaterial.uniforms.uSize.value = particles.size;
             particleMaterial.uniforms.uBurst.value = particleBurst;
-            particleMaterial.uniforms.uColor.value.set(world.colors.causticColor);
+            particleMaterial.uniforms.uColor.value.set(colors.causticColor);
 
             liquidPass.uniforms.uTime.value = elapsed;
-            liquidPass.uniforms.uEnabled.value = world.liquidFilter.enabled ? 1 : 0;
-            liquidPass.uniforms.uStrength.value = world.liquidFilter.strength;
-            liquidPass.uniforms.uScale.value = world.liquidFilter.scale;
-            liquidPass.uniforms.uSpeed.value = world.liquidFilter.speed;
-            liquidPass.uniforms.uComplexity.value = world.liquidFilter.complexity;
+            liquidPass.uniforms.uEnabled.value = liquidFilter.enabled ? 1 : 0;
+            liquidPass.uniforms.uStrength.value = liquidFilter.strength;
+            liquidPass.uniforms.uScale.value = liquidFilter.scale;
+            liquidPass.uniforms.uSpeed.value = liquidFilter.speed;
+            liquidPass.uniforms.uComplexity.value = liquidFilter.complexity;
 
             resize();
             composer.render();

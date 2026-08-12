@@ -6,7 +6,9 @@
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import { argoChallenges } from "$lib/argoContent.svelte.js";
     import { computeChallengeLayout } from "$lib/argo/challengeLayout.js";
-    import { world } from "$lib/argo/worldSettings.svelte.js";
+    import { world, getGroup } from "$lib/argo/worldSettings.svelte.js";
+
+    const glass = $derived(getGroup("glass"));
 
     const LIGHTBOX_FADE_DURATION = 340;
     const LIGHTBOX_IMAGE_FADE_DURATION = 1400;
@@ -189,17 +191,17 @@
                                 cellCenter={cell.localCenter}
                                 maxDepth={cell.maxDepth}
                                 cornerRadius={4}
-                                refThickness={world.glass.refThickness}
-                                refFactor={world.glass.refFactor}
-                                dispersionR={world.glass.dispersionR}
-                                dispersionG={world.glass.dispersionG}
-                                dispersionB={world.glass.dispersionB}
-                                baseDispersion={world.glass.baseDispersion}
-                                hoverDispersion={world.glass.hoverDispersion}
-                                blurRadius={world.glass.blurRadius}
-                                fresnelFactor={world.glass.fresnelFactor}
-                                glareFactor={world.glass.glareFactor}
-                                shineStrength={world.glass.shineStrength}
+                                refThickness={glass.refThickness}
+                                refFactor={glass.refFactor}
+                                dispersionR={glass.dispersionR}
+                                dispersionG={glass.dispersionG}
+                                dispersionB={glass.dispersionB}
+                                baseDispersion={glass.baseDispersion}
+                                hoverDispersion={glass.hoverDispersion}
+                                blurRadius={glass.blurRadius}
+                                fresnelFactor={glass.fresnelFactor}
+                                glareFactor={glass.glareFactor}
+                                shineStrength={glass.shineStrength}
                             />
                             {#if hoveredIndex === cell.index}
                                 <span class="sonar" aria-hidden="true"></span>

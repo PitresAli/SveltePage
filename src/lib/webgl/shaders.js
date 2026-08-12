@@ -138,6 +138,9 @@ uniform vec4 u_tint;
 // Quality (0=off, 1=low, 2=medium, 3=high)
 uniform float u_quality;
 
+// Transparent background
+uniform float u_transparentBg;
+
 // ──────── SDF ────────
 float sdCircle(vec2 p, float r) {
     return length(p) - r;
@@ -368,6 +371,11 @@ void main() {
 
     // Apply anti-aliasing alpha
     finalColor.a *= aa;
+    
+    if (u_transparentBg > 0.5) {
+        float luma = max(finalColor.r, max(finalColor.g, finalColor.b));
+        finalColor.a *= clamp(luma, 0.0, 1.0);
+    }
 
     fragColor = finalColor;
 }
@@ -483,6 +491,9 @@ uniform vec4 u_tint;
 
 // Quality
 uniform float u_quality;
+
+// Transparent background
+uniform float u_transparentBg;
 
 // Smooth minimum function (polynomial)
 float smin(float a, float b, float k) {
@@ -894,6 +905,12 @@ void main() {
     finalColor = mix(vec4(texture(u_texture, texUVNew).rgb, 1.0), finalColor, effectStrength);
 
     finalColor.a *= aa;
+    
+    if (u_transparentBg > 0.5) {
+        float luma = max(finalColor.r, max(finalColor.g, finalColor.b));
+        finalColor.a *= clamp(luma, 0.0, 1.0);
+    }
+    
     fragColor = finalColor;
 }
 `;

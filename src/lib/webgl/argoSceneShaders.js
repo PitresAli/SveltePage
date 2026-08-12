@@ -7,7 +7,7 @@ void argoWaveTerm(vec2 q, vec2 direction, float frequency, float amplitude, floa
     gradient += cos(phase) * scaledAmplitude * frequency * direction * uCausticScale;
 }
 vec3 argoWave(vec2 p, float time) {
-    vec2 q = p * uCausticScale;
+    vec2 q = vec2(p.x / uStretchX, p.y / uStretchY) * uCausticScale;
     q += vec2(sin(q.y * 0.31 + time * 0.17), cos(q.x * 0.27 - time * 0.13)) * uCausticFlow * 0.18;
     vec2 travelDirection = normalize(vec2(0.82, 0.57));
     float cycle = fract(time / max(uWavePeriod, 2.0));
@@ -70,6 +70,8 @@ uniform vec3 uTopColor;
 uniform vec3 uBottomColor;
 uniform vec3 uCausticColor;
 uniform vec3 uFogColor;
+uniform float uStretchX;
+uniform float uStretchY;
 uniform float uCausticIntensity;
 uniform float uCausticScale;
 uniform float uCausticFlow;

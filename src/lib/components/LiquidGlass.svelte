@@ -104,6 +104,8 @@
         rasterizeShape = false,
         // Override for the per-canvas backing-store pixel cap.
         pixelBudget = null,
+        // Opt-in to pull overrides from the global contactSettings store (used only by contact page)
+        useContactOverrides = false,
     } = $props();
 
     // Map legacy IOR props to dispersion offsets if provided
@@ -127,7 +129,7 @@
         instantImageUpdates ?? shapeMode === 'rectangle'
     );
     const effectiveTextStretch = $derived(
-        shapeMode === 'rectangle' && contactSettings.values.layout?.stretchEnabled
+        useContactOverrides && shapeMode === 'rectangle' && contactSettings.values.layout?.stretchEnabled
             ? [
                 contactSettings.values.layout.stretchPersonal ?? textStretch[0],
                 contactSettings.values.layout.stretchSchool ?? textStretch[1],
@@ -137,23 +139,23 @@
             : [1, 1, 1, 1]
     );
     const effectiveTextOffset = $derived(
-        shapeMode === 'rectangle'
+        useContactOverrides && shapeMode === 'rectangle'
             ? [contactSettings.values.layout?.offsetX ?? 0, contactSettings.values.layout?.offsetY ?? 0]
             : [0, 0]
     );
     const effectiveTextAlignment = $derived(
-        shapeMode === 'rectangle'
+        useContactOverrides && shapeMode === 'rectangle'
             ? (contactSettings.values.layout?.alignment === 'right' ? 2 : contactSettings.values.layout?.alignment === 'center' ? 1 : 0)
             : 0
     );
-    const effectiveBorderShape = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.shape ?? borderShape) : borderShape);
-    const effectiveBorderRadius = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.radius ?? borderRadius) : borderRadius);
-    const effectiveBorderThickness = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.thickness ?? borderThickness) : borderThickness);
-    const effectiveBorderSoftness = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.softness ?? borderSoftness) : borderSoftness);
-    const effectiveFieldCenter = $derived(shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldX ?? fieldCenter[0], contactSettings.values.border?.fieldY ?? fieldCenter[1]] : fieldCenter);
-    const effectiveFieldSize = $derived(shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldWidth ?? fieldSize[0], contactSettings.values.border?.fieldHeight ?? fieldSize[1]] : fieldSize);
-    const effectiveHoverFade = $derived(shapeMode === 'rectangle' ? Math.max(0.01, (contactSettings.values.hover?.transitionSpeed ?? 0.24) * 0.24) : 0.05);
-    const effectiveTextLineGap = $derived(shapeMode === 'rectangle' ? (contactSettings.values.layout?.lineGap ?? 0.82) : 1.0);
+    const effectiveBorderShape = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.shape ?? borderShape) : borderShape);
+    const effectiveBorderRadius = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.radius ?? borderRadius) : borderRadius);
+    const effectiveBorderThickness = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.thickness ?? borderThickness) : borderThickness);
+    const effectiveBorderSoftness = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.softness ?? borderSoftness) : borderSoftness);
+    const effectiveFieldCenter = $derived(useContactOverrides && shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldX ?? fieldCenter[0], contactSettings.values.border?.fieldY ?? fieldCenter[1]] : fieldCenter);
+    const effectiveFieldSize = $derived(useContactOverrides && shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldWidth ?? fieldSize[0], contactSettings.values.border?.fieldHeight ?? fieldSize[1]] : fieldSize);
+    const effectiveHoverFade = $derived(useContactOverrides && shapeMode === 'rectangle' ? Math.max(0.01, (contactSettings.values.hover?.transitionSpeed ?? 0.24) * 0.24) : 0.05);
+    const effectiveTextLineGap = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.layout?.lineGap ?? 0.82) : 1.0);
 
     let container;
     let canvas;
@@ -336,6 +338,13 @@
         // Create image textures
         texture = gl.createTexture();
         textureOld = gl.createTexture();
+        
+        // Initialize with transparent pixel to avoid solid black background when no imageSrc is provided
+        const transparentPixel = new Uint8Array([0, 0, 0, 0]);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, transparentPixel);
+        gl.bindTexture(gl.TEXTURE_2D, textureOld);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, transparentPixel);
 
         // Pre-compute blur kernel
         blurWeights = computeGaussianKernel(effectiveBlurRadius);
@@ -345,7 +354,14 @@
     }
 
     function loadTexture() {
-        if (!gl || !texture || !imageSrc) return;
+        if (!gl || !texture) return;
+        if (!imageSrc) {
+            transitionValue = 1;
+            transitionTarget = 1;
+            canvasOpacity = 1;
+            wake();
+            return;
+        }
         const requestId = ++imageRequestId;
 
         // Gallery cards use a crossfade. The full-page contact surface updates
@@ -364,18 +380,39 @@
             }
         }
 
-         if (typeof imageSrc === 'string') {
-            img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = () => {
+        if (typeof imageSrc === 'string') {
+            const nextImage = new Image();
+            img = nextImage;
+            nextImage.crossOrigin = "anonymous";
+            nextImage.onload = () => {
                 if (requestId !== imageRequestId || !gl) return;
+                const naturalWidth = nextImage.naturalWidth || nextImage.width;
+                const naturalHeight = nextImage.naturalHeight || nextImage.height;
+                if (!naturalWidth || !naturalHeight || !nextImage.complete) return;
+
+                // Chromium can report INVALID_VALUE when an SVG-backed Image is
+                // passed directly to texImage2D, especially while reactive data
+                // URLs are changing. Rasterise SVGs first so WebGL always gets
+                // stable RGBA pixel data.
+                let uploadSource = nextImage;
+                if (/^(?:data:image\/svg\+xml)|\.svg(?:[?#]|$)/i.test(imageSrc)) {
+                    const raster = document.createElement('canvas');
+                    const dpr = Math.min(window.devicePixelRatio || 1, mobilePerformance.maxDPR);
+                    raster.width = Math.max(1, Math.round((container?.clientWidth || naturalWidth) * dpr));
+                    raster.height = Math.max(1, Math.round((container?.clientHeight || naturalHeight) * dpr));
+                    const context = raster.getContext('2d');
+                    if (!context) return;
+                    context.drawImage(nextImage, 0, 0, raster.width, raster.height);
+                    uploadSource = raster;
+                }
+
                 textureSize = {
-                    width: img.naturalWidth || img.width || 1,
-                    height: img.naturalHeight || img.height || 1,
+                    width: uploadSource.width,
+                    height: uploadSource.height,
                 };
                 gl.bindTexture(gl.TEXTURE_2D, texture);
                 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSource);
                 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -387,7 +424,10 @@
                 canvasOpacity = 1;
                 wake();
             };
-            img.src = imageSrc;
+            nextImage.onerror = () => {
+                if (requestId === imageRequestId) canvasOpacity = 0;
+            };
+            nextImage.src = imageSrc;
         } else {
             // Assume it's a Canvas or Video element
             textureSize = {
@@ -628,6 +668,9 @@
         // Image transform
         main.setUniform('u_imageTransform', imageTransform);
         main.setUniform('u_imageTransformOld', imageTransform); // same for old during crossfade
+
+        // Transparent Background toggle
+        main.setUniform('u_transparentBg', !imageSrc ? 1.0 : 0.0);
 
         // Quality
         main.setUniform('u_quality', qualityValue);
