@@ -109,6 +109,9 @@ function getUniformLocations(gl, program) {
 
 // ─── RenderPass ───
 
+// Clip-space triangle strip covering the whole viewport.
+const FULLSCREEN_QUAD = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
+
 class RenderPass {
     /**
      * @param {WebGL2RenderingContext} gl
@@ -130,15 +133,40 @@ class RenderPass {
         // Create VAO with fullscreen quad
         this.vao = gl.createVertexArray();
         gl.bindVertexArray(this.vao);
-        const buf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        this.buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+        gl.bufferData(gl.ARRAY_BUFFER, FULLSCREEN_QUAD, gl.DYNAMIC_DRAW);
         const loc = gl.getAttribLocation(this.program, 'a_position');
         if (loc >= 0) {
             gl.enableVertexAttribArray(loc);
             gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
         }
         gl.bindVertexArray(null);
+        this.customGeometry = false;
+    }
+
+    /**
+     * Replace the pass geometry with an arbitrary 4-vertex triangle strip in
+     * clip space. The vertex shader derives v_uv from a_position, so shrinking
+     * the drawn area to the shape's silhouette leaves every rasterised fragment
+     * identical — it just stops shading the ones that would be discarded.
+     * @param {Float32Array} clipStrip - [x0,y0, x1,y1, x2,y2, x3,y3]
+     */
+    setGeometry(clipStrip) {
+        const gl = this.gl;
+        if (!this.buf) return;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+        gl.bufferData(gl.ARRAY_BUFFER, clipStrip, gl.DYNAMIC_DRAW);
+        this.customGeometry = true;
+    }
+
+    /** Restore the default fullscreen quad. */
+    resetGeometry() {
+        if (!this.customGeometry) return;
+        const gl = this.gl;
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+        gl.bufferData(gl.ARRAY_BUFFER, FULLSCREEN_QUAD, gl.DYNAMIC_DRAW);
+        this.customGeometry = false;
     }
 
     resize(width, height) {
@@ -226,6 +254,7 @@ class RenderPass {
             gl.deleteFramebuffer(this.fbo.fbo);
             gl.deleteTexture(this.fbo.texture);
         }
+        if (this.buf) gl.deleteBuffer(this.buf);
         if (this.vao) gl.deleteVertexArray(this.vao);
     }
 }
@@ -275,9 +304,18 @@ export class MultiPassRenderer {
         return this.passes.get(name);
     }
 
-    resize(width, height) {
-        for (const pass of this.passes.values()) {
-            pass.resize(width, height);
+    /**
+     * @param {number} width
+     * @param {number} height
+     * @param {Set<string>} [suspended] - passes to shrink to 1x1 instead. A
+     *   suspended pass keeps its program but releases its framebuffer memory,
+     *   which matters because the blur FBOs are RGBA16F (8 bytes/px) and are
+     *   skipped entirely at low quality.
+     */
+    resize(width, height, suspended) {
+        for (const [name, pass] of this.passes) {
+            const off = suspended?.has(name);
+            pass.resize(off ? 1 : width, off ? 1 : height);
         }
     }
 

@@ -424,10 +424,19 @@
     function handleCylinderClick(stepIndex, step) {
         if (step && step.imageGroups && step.imageGroups.length > 0) {
             if (typeof document !== "undefined" && document.startViewTransition) {
-                document.startViewTransition(async () => {
+                try {
+                    const transition = document.startViewTransition(async () => {
+                        openCellLightbox(step, stepIndex);
+                        await tick();
+                    });
+                    // Browsers can abort a view transition during rapid scroll
+                    // or another in-flight transition. The lightbox state is
+                    // already correct, so suppress those cosmetic rejections.
+                    transition.ready.catch(() => {});
+                    transition.finished.catch(() => {});
+                } catch {
                     openCellLightbox(step, stepIndex);
-                    await tick();
-                });
+                }
             } else {
                 openCellLightbox(step, stepIndex);
             }
