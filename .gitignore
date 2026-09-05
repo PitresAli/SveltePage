@@ -21,3 +21,6 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local toolbox working state (shared by local dev instances, never committed)
+.contact-settings.saved.json

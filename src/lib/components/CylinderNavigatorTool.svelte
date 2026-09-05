@@ -1,4 +1,5 @@
 <script>
+ import ToolboxNavigation from "./ToolboxNavigation.svelte";
     import LiquidGlass from "./LiquidGlass.svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
     import { Spring } from "svelte/motion";
@@ -174,6 +175,7 @@
         <span class="ctrl-title">Image Transform</span>
         <button class="copy-btn" onclick={copyJSON}>{copyMsg || "Copy JSON"}</button>
     </div>
+    <ToolboxNavigation/>
     <div class="cell-picker">
         {#each processSteps as step, i}
             <button class="cell-btn" class:active={selectedIdx===i} onclick={()=>scrollToCell(i)}>

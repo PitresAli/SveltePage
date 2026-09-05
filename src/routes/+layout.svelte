@@ -34,6 +34,24 @@
 
   const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
 
+  // GPU/image-heavy routes can opt into the same transition without revealing
+  // a half-built first frame. Put data-navigation-ready on the route root and
+  // dispatch `sveltepage:ready` after its first complete renderable frame.
+  async function waitForDestinationFrame() {
+    const routeRoot = document.querySelector("[data-navigation-ready]");
+    if (!routeRoot || routeRoot.getAttribute("data-navigation-ready") === "true") return;
+    await new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timeout);
+        document.removeEventListener("sveltepage:ready", finish);
+        resolve();
+      };
+      const timeout = setTimeout(finish, 5000);
+      document.addEventListener("sveltepage:ready", finish, { once: true });
+      if (routeRoot.getAttribute("data-navigation-ready") === "true") finish();
+    });
+  }
+
   // Navigation is intentionally coordinated here, not in individual routes. The
   // fade-out finishes before SvelteKit swaps pages; the loader remains until the
   // destination navigation completes, then holds black briefly before fading in.
@@ -42,6 +60,7 @@
 
     revealNavigation = false;
     showNavigationLoader = true;
+    document.documentElement.dataset.navigationCovered = 'true';
     navigationBackHref = navigation.from?.url?.pathname || "/";
     await tick();
     await wait(FADE_DURATION);
@@ -59,10 +78,13 @@
   afterNavigate(async () => {
     if (!showNavigationLoader) return;
     await tick();
+    await waitForDestinationFrame();
     await wait(MINIMUM_BLACK_SCREEN);
     revealNavigation = true;
     await wait(700); // 300ms header hold + 400ms matching reveal
     showNavigationLoader = false;
+    delete document.documentElement.dataset.navigationCovered;
+    document.dispatchEvent(new CustomEvent('sveltepage:uncovered'));
   });
 
   function handleLoaderBack() {

@@ -9,6 +9,8 @@
 
     let {
         imageSrc = "",
+        textMaskSrc = null,
+        textMaskVersion = 0,
         isHovered = false,
         highlightBias = 1,
         transitionDelay = 0,
@@ -58,6 +60,12 @@
         textHoverEdgeOnly = true,
         textHoverEdgeWidth = 0.2,
         textHoverIntensity = 0.7,
+        textHoverBounds = [
+            [0, 0, 1, 0],
+            [0, 0, 1, 0],
+            [0, 0, 1, 0],
+            [0, 0, 1, 0]
+        ],
         textContentTop = 0.25,
         textStretch = [1.0, 1.85, 1.75, 1.65],
         instantImageUpdates = null,
@@ -162,6 +170,7 @@
     let gl;
     let texture;
     let textureOld;
+    let textMaskTexture;
     let animationId;
     let startTime;
     let img;
@@ -289,7 +298,7 @@
         effectiveRefThickness, effectiveRefFactor,
         refractionGradient, refractionGradientCurve,
         surfaceProfile, surfaceFrequency, effectiveSurfaceAmplitude, surfaceSpeed, effectiveEdgeRefraction, effectiveBorderShape, effectiveBorderRadius, effectiveBorderThickness, effectiveBorderSoftness, effectiveFieldCenter, effectiveFieldSize,
-        effectiveTextSunEnabled, textSunAngle, textSunPosition, textSunWidth, textSunIntensity, textSunSpeed, textSunColor, textSunEdgeOnly, textSunEdgeWidth, textHoverIndex, textHoverEdgeOnly, textHoverEdgeWidth, textHoverIntensity, textContentTop, effectiveTextLineGap, effectiveInstantImageUpdates, effectiveTextStretch, effectiveTextOffset, effectiveTextAlignment,
+        effectiveTextSunEnabled, textSunAngle, textSunPosition, textSunWidth, textSunIntensity, textSunSpeed, textSunColor, textSunEdgeOnly, textSunEdgeWidth, textMaskVersion, textHoverIndex, textHoverEdgeOnly, textHoverEdgeWidth, textHoverIntensity, textContentTop, effectiveTextLineGap, effectiveInstantImageUpdates, effectiveTextStretch, effectiveTextOffset, effectiveTextAlignment,
         effectiveDispR, effectiveDispG, effectiveDispB,
         baseDispersion, hoverDispersion, effectiveBlurRadius,
         fresnelRange, fresnelHardness, fresnelFactor,
@@ -336,12 +345,32 @@
         // Create image textures
         texture = gl.createTexture();
         textureOld = gl.createTexture();
+        textMaskTexture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, textMaskTexture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
         // Pre-compute blur kernel
         blurWeights = computeGaussianKernel(effectiveBlurRadius);
 
         startTime = performance.now();
         isInitialized = true;
+        uploadTextMask();
+    }
+
+    function uploadTextMask() {
+        if (!gl || !textMaskTexture || !textMaskSrc) return;
+        gl.bindTexture(gl.TEXTURE_2D, textMaskTexture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textMaskSrc);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
 
     function loadTexture() {
@@ -497,6 +526,7 @@
         main.setUniform('u_texture', texture, texUnit++);
         main.setUniform('u_textureOld', textureOld, texUnit++);
         main.setUniform('u_blurred', blurredTex, texUnit++);
+        main.setUniform('u_textMask', textMaskTexture, texUnit++);
 
         // Resolution & time
         main.setUniform('u_resolution', resolution);
@@ -589,6 +619,10 @@
         main.setUniform('u_textHoverEdgeOnly', textHoverEdgeOnly ? 1 : 0);
         main.setUniform('u_textHoverEdgeWidth', textHoverEdgeWidth);
         main.setUniform('u_textHoverIntensity', textHoverIntensity);
+        main.setUniform('u_textHoverBounds0', textHoverBounds[0] ?? [0, 0, 1, 0]);
+        main.setUniform('u_textHoverBounds1', textHoverBounds[1] ?? [0, 0, 1, 0]);
+        main.setUniform('u_textHoverBounds2', textHoverBounds[2] ?? [0, 0, 1, 0]);
+        main.setUniform('u_textHoverBounds3', textHoverBounds[3] ?? [0, 0, 1, 0]);
         main.setUniform('u_textContentTop', textContentTop);
         main.setUniform('u_textLineGap', effectiveTextLineGap);
         main.setUniform('u_textStretch', effectiveTextStretch);
@@ -797,6 +831,14 @@
             setTimeout(() => {
                 loadTexture();
             }, transitionDelay);
+        }
+    });
+
+    $effect(() => {
+        const _ = [textMaskSrc, textMaskVersion];
+        if (isInitialized && textMaskSrc) {
+            uploadTextMask();
+            wake();
         }
     });
 

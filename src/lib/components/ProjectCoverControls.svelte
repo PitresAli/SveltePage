@@ -1,4 +1,5 @@
 <script>
+ import ToolboxNavigation from "./ToolboxNavigation.svelte";
     import {
         projectCoverSettings,
         viewportLayoutSettings,
@@ -33,6 +34,7 @@
         </div>
 
         {#if !isCollapsed}
+    <ToolboxNavigation/>
             <div class="panel-content">
                 <section class="mode-section">
                     <div class="section-header">
