@@ -154,7 +154,12 @@
                 "latitudeOrigin": "bottom",
                 "stretchEnabled": true,
                 "longitudeScale": 1.02,
-                "latitudeScale": 1
+                "latitudeScale": 1,
+                "shimmerEnabled": true,
+                "shimmerDuration": 250,
+                "shimmerBrightness": 1.05,
+                "shimmerWidth": 0.26,
+                "shimmerColorMix": 0.72
             },
             "border": {
                 "shape": "ellipse",
@@ -416,7 +421,12 @@
                 "innerGlowOpacity": 0.97,
                 "transitionSpeed": 0.04,
                 "edgeOnly": true,
-                "edgeWidth": 0.18
+                "edgeWidth": 0.18,
+                "shimmerEnabled": true,
+                "shimmerDuration": 900,
+                "shimmerBrightness": 1.2,
+                "shimmerWidth": 0.22,
+                "shimmerColorMix": 1
             },
             "border": {
                 "shape": "ellipse",

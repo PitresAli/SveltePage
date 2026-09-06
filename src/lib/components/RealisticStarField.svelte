@@ -13,7 +13,8 @@
         hue = 0, saturation = 1,
         opacity = 1,
         zIndex = 0,
-        onupdate = () => {}
+        onupdate = () => {},
+        onready = () => {}
     } = $props();
     
     let canvas = $state();
@@ -21,6 +22,7 @@
     let stars = [];
     let animationFrame;
     let mounted = false;
+    let readySent = false;
 
     // Spectral classes (O, B, A, F, G, K, M) approximated
     const colors = [
@@ -136,6 +138,11 @@
                 }
             }
         });
+
+        if (!readySent) {
+            readySent = true;
+            onready();
+        }
 
         if (active && ((twinkleIntensity > 0 && twinkleSpeed > 0) || Math.abs(speedX) > 0.00001)) {
             animationFrame = requestAnimationFrame(draw);

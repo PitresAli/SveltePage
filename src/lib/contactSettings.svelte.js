@@ -42,9 +42,17 @@ function migrateProfile(settings) {
  planet.scaleRevealTo ??= 200;
  planet.scaleRevealDuration ??= planet.fadeDuration ?? 2200;
  settings.stars.speedX ??= 0.5;
+ delete settings.stars.revealDelay;
+ delete settings.stars.revealDuration;
  settings.layout.lineStepX ??= 0;
  settings.layout.wrapTiltX ??= 0;
  settings.layout.wrapTiltY ??= 0;
+ settings.hover ??= {};
+ settings.hover.shimmerEnabled ??= true;
+ settings.hover.shimmerDuration ??= 900;
+ settings.hover.shimmerBrightness ??= 1.2;
+ settings.hover.shimmerWidth ??= 0.22;
+ settings.hover.shimmerColorMix ??= 1;
  if (settings.planet?.textureLiquidVersion !== 3) {
   Object.assign(settings.planet, {
    textureLiquidVersion: 3,

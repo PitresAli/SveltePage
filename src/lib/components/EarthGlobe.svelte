@@ -76,7 +76,7 @@
     let revealTimer;
     let revealPending = false;
     function scheduleReveal() {
-        if (!texturesLoaded || revealStartedAt > 0 || revealPending || document.documentElement.dataset.navigationCovered === 'true') return;
+        if (!texturesLoaded || revealStartedAt > 0 || revealPending || document.documentElement.dataset.navigationCovered === 'true' || document.querySelector('.navigation-loader')) return;
         clearTimeout(revealTimer);
         revealTimer = setTimeout(() => {
             // Begin on a rendered frame, after shader compilation and the page cover.
@@ -238,6 +238,11 @@
                 uShadowSoftness: { value: text.shadowSoftness ?? 0.55 },
                 uHover: { value: 0 },
                 uHoverIntensity: { value: contactHover?.innerGlowOpacity ?? 0.72 },
+                uShimmerProgress: { value: 1 },
+                uShimmerEnabled: { value: contactHover?.shimmerEnabled === false ? 0 : 1 },
+                uShimmerBrightness: { value: contactHover?.shimmerBrightness ?? 1.2 },
+                uShimmerWidth: { value: contactHover?.shimmerWidth ?? 0.22 },
+                uShimmerColorMix: { value: contactHover?.shimmerColorMix ?? 1 },
                 uStretchScale: { value: new THREE.Vector2(1, 1) },
                 uStretchPivot: { value: new THREE.Vector2(0, 0) },
                 uTime: { value: 0 },
@@ -293,6 +298,11 @@
                 uniform float uShadowSoftness;
                 uniform float uHover;
                 uniform float uHoverIntensity;
+                uniform float uShimmerProgress;
+                uniform float uShimmerEnabled;
+                uniform float uShimmerBrightness;
+                uniform float uShimmerWidth;
+                uniform float uShimmerColorMix;
                 uniform float uTime;
                 uniform float uSunEnabled;
                 uniform float uSunAngle;
@@ -330,10 +340,24 @@
                     float bevelPreference = mix(1.0, smoothstep(0.08, 0.72, fresnel + specular), uEdgeOnly);
                     color += uSunColor * sweepBand * bevelPreference * uSunIntensity * uSunEnabled;
 
+                    float shimmerCenter = mix(-0.24, 1.24, smoothstep(0.0, 1.0, uShimmerProgress));
+                    float shimmerBand = 1.0 - smoothstep(uShimmerWidth * 0.25, uShimmerWidth, abs(vTextCoord.x - shimmerCenter));
+                    float shimmerActive = (1.0 - smoothstep(0.88, 1.0, uShimmerProgress)) * uShimmerEnabled;
+                    float settledHighlight = 1.0 - smoothstep(shimmerCenter - 0.16, shimmerCenter + 0.02, vTextCoord.x);
+                    settledHighlight = mix(settledHighlight, 1.0, smoothstep(0.84, 1.0, uShimmerProgress));
+
+                    float gradientPosition = clamp(vTextCoord.y * 0.82 + shimmerBand * 0.18, 0.0, 1.0);
+                    vec3 shimmerColor = mix(vec3(0.30, 0.86, 1.0), vec3(0.67, 0.34, 1.0), smoothstep(0.0, 0.48, gradientPosition));
+                    shimmerColor = mix(shimmerColor, vec3(1.0, 0.40, 0.72), smoothstep(0.48, 0.78, gradientPosition));
+                    shimmerColor = mix(shimmerColor, vec3(1.0, 0.88, 0.55), smoothstep(0.78, 1.0, gradientPosition));
+                    shimmerColor = mix(uHighlightColor, shimmerColor, clamp(uShimmerColorMix, 0.0, 1.0));
+
                     float hoverPulse = 0.94 + 0.06 * sin(uTime * 2.4);
-                    float hoverLight = uHover * uHoverIntensity * hoverPulse;
+                    float hoverLight = uHover * uHoverIntensity * hoverPulse * settledHighlight;
                     color = mix(color, uHighlightColor, hoverLight * 0.26);
                     color += uHighlightColor * hoverLight * (0.24 + specular * 0.62 + fresnel * 0.42);
+                    float shimmerLight = smoothstep(0.0, 0.08, uHover) * shimmerBand * shimmerActive * uHoverIntensity * uShimmerBrightness;
+                    color += shimmerColor * shimmerLight * (0.24 + specular * 0.62 + fresnel * 0.42);
                     color += uBaseColor * uEmissive * 0.09;
                     gl_FragColor = vec4(color, uOpacity);
                 }
@@ -545,12 +569,26 @@
             const material = lineGroup.userData.textMaterial;
             if (!material?.uniforms) continue;
             const target = lineGroup.userData.lineIndex === contactHoverIndex ? 1 : 0;
+            const previousTarget = lineGroup.userData.hoverTarget ?? 0;
+            if (target === 1 && previousTarget === 0) lineGroup.userData.shimmerStartedAt = time;
+            if (target === 0) lineGroup.userData.shimmerStartedAt = 0;
+            lineGroup.userData.hoverTarget = target;
             const current = lineGroup.userData.hoverValue ?? 0;
             const next = current + (target - current) * hoverStep;
             lineGroup.userData.hoverValue = Math.abs(target - next) < 0.002 ? target : next;
             if (lineGroup.userData.hoverValue !== target) animating = true;
             material.uniforms.uHover.value = lineGroup.userData.hoverValue;
             material.uniforms.uHoverIntensity.value = contactHover?.innerGlowOpacity ?? 0.72;
+            material.uniforms.uShimmerEnabled.value = contactHover?.shimmerEnabled === false ? 0 : 1;
+            material.uniforms.uShimmerBrightness.value = contactHover?.shimmerBrightness ?? 1.2;
+            material.uniforms.uShimmerWidth.value = contactHover?.shimmerWidth ?? 0.22;
+            material.uniforms.uShimmerColorMix.value = contactHover?.shimmerColorMix ?? 1;
+            const shimmerStartedAt = lineGroup.userData.shimmerStartedAt ?? 0;
+            const shimmerProgress = target === 1 && shimmerStartedAt > 0
+                ? Math.min(1, Math.max(0, (time - shimmerStartedAt) / Math.max(150, contactHover?.shimmerDuration ?? 900)))
+                : 1;
+            material.uniforms.uShimmerProgress.value = shimmerProgress;
+            if (shimmerProgress < 1) animating = true;
             const sphericalBounds = lineGroup.userData.sphericalBounds;
             if (sphericalBounds) {
                 const longitudeOrigin = contactHover?.longitudeOrigin ?? 'center';

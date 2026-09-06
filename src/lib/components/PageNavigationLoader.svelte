@@ -1,15 +1,16 @@
 <script>
     // This is deliberately the only full-page navigation loader. Keep route-specific
     // skeletons out of page components so navigation always has one visual language.
-    let { revealing = false, onBack = () => {} } = $props();
+    let { revealing = false, initial = false, onBack = () => {} } = $props();
 </script>
 
 <div class="navigation-loader" aria-live="polite" aria-label="Loading page">
-    <div class:revealing class="navigation-loader__screen"></div>
-    <div class:revealing class="navigation-loader__header"></div>
+    <div class:revealing class:initial class="navigation-loader__screen"></div>
+    <div class:revealing class:initial class="navigation-loader__header"></div>
     <button
         type="button"
         class:revealing
+        class:initial
         class="navigation-loader__position"
         aria-label="Back"
         onclick={onBack}
@@ -33,10 +34,13 @@
         position: absolute;
         background: #000;
         animation: navigation-cover 400ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
-        transition: opacity 400ms cubic-bezier(0.65, 0, 0.35, 1);
+        transition: opacity 900ms cubic-bezier(0.65, 0, 0.35, 1);
     }
 
     .navigation-loader__screen { inset: 0; }
+
+    .navigation-loader__screen.initial,
+    .navigation-loader__header.initial { animation: none; opacity: 1; }
 
     /* Fade the entire navigation chrome together after the shared black hold. */
     .navigation-loader__header {
@@ -61,7 +65,7 @@
         width: 70px;
         height: 48px;
         transform: translateX(-50%);
-        transition: opacity 400ms cubic-bezier(0.65, 0, 0.35, 1);
+        transition: opacity 900ms cubic-bezier(0.65, 0, 0.35, 1);
         padding: 0;
         border: 0;
         background: transparent;
