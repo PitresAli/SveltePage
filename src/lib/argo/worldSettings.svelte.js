@@ -1,10 +1,11 @@
 import defaults from "./world.default.json";
 
-export const WORLD_STORAGE_KEY = "argo-world-v19";
-const LEGACY_STORAGE_KEYS = ["argo-world-v18"];
+export const WORLD_STORAGE_KEY = "argo-world-v24";
+// v24 adds WebGL Organic Voronoi SDF on sea floor.
+const LEGACY_STORAGE_KEYS = ["argo-world-v23", "argo-world-v22", "argo-world-v21", "argo-world-v20", "argo-world-v18"];
 export const WORLD_REPO_PATH = "src/lib/argo/world.default.json";
 
-const BASE_GROUPS = ["colors", "caustics", "fog", "particles", "glass", "vehicle", "camera", "render", "liquidFilter", "text", "navGlass", "heroGlass"];
+const BASE_GROUPS = ["colors", "caustics", "fog", "particles", "glass", "vehicle", "camera", "render", "liquidFilter", "text", "navGlass", "heroGlass", "columnLights", "challenges"];
 
 function deepClone(value) {
     return JSON.parse(JSON.stringify(value));

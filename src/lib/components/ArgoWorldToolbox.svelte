@@ -40,6 +40,25 @@
         resetWorld();
     }
 
+    const lightShapeOptions = [
+        { label: "Sphere (3D)", value: "sphere" },
+        { label: "Ellipsoid (3D)", value: "ellipsoid" },
+        { label: "Ellipse (2D)", value: "ellipse" },
+        { label: "Rectangle", value: "rectangle" }
+    ];
+
+    const qualityOptions = [
+        { label: "Auto", value: "auto" }, { label: "Low", value: "low" },
+        { label: "Medium", value: "medium" }, { label: "High", value: "high" }
+    ];
+    const profileOptions = [
+        { label: "Spherical lens", value: 0 }, { label: "Liquid sheet", value: 1 },
+        { label: "Vertical cylinder", value: 2 }, { label: "Horizontal cylinder", value: 3 },
+        { label: "Soft bulge", value: 4 }, { label: "Saddle fold", value: 5 }
+    ];
+    const blendOptions = ["normal", "screen", "overlay", "soft-light", "plus-lighter"].map((value) => ({ label: value, value }));
+    const shapeOptions = ["rectangle", "rounded", "pill", "ellipse"].map((value) => ({ label: value, value }));
+
     const sliders = [
         { section: "Colors" },
         { label: "Background top", key: "colors/bgTop", color: true },
@@ -176,19 +195,70 @@
         { label: "Position X", key: "text/s2PosX", min: -100, max: 100, step: 1 },
         { label: "Position Y", key: "text/s2PosY", min: -100, max: 100, step: 1 },
 
+        { section: "Slide 3 · Background blur" },
+        { label: "Edge blur (px)", key: "navGlass/blur", min: 0, max: 40, step: 1, hint: "Maximum blur intensity at the left and right screen edges." },
+        { label: "Center blur ratio", key: "navGlass/blurBaseFactor", min: 0, max: 1, step: 0.05, hint: "Ratio of blur across the middle (0 = clear, 1 = same as edges)." },
+        { label: "Edge blur width (%)", key: "navGlass/edgeFade", min: 5, max: 45, step: 1, hint: "Width percentage of the full-blur strip extending from each side." },
+        { label: "Transition duration (ms)", key: "navGlass/blurTransitionMs", min: 0, max: 2000, step: 20, hint: "Fade-in ramp duration when entering Slide 3 (default 720ms)." },
+
+        { section: "Slide 3 · Column lights" },
+        { label: "Enabled", key: "columnLights/enabled", bool: true },
+        { label: "Light shape", key: "columnLights/shape", select: lightShapeOptions },
+        { label: "Object width (X)", key: "columnLights/sizeX", min: 0.02, max: 0.8, step: 0.01, hint: "Horizontal size or radius of the light shape." },
+        { label: "Object height (Y)", key: "columnLights/sizeY", min: 0.02, max: 0.8, step: 0.01, hint: "Vertical size or radius (used for Ellipsoid, Ellipse, Rectangle)." },
+        { label: "Vertical position", key: "columnLights/objectPosY", min: 0.2, max: 0.98, step: 0.01, hint: "Vertical position of the light shape along the column (0.0=bottom, 1.0=top)." },
+        { label: "Light color", key: "columnLights/color", color: true },
+        { label: "Idle glow", key: "columnLights/idleGlow", min: 0, max: 10, step: 0.1 },
+        { label: "Hover brightness", key: "columnLights/hoverBrightness", min: 0, max: 40, step: 0.5 },
+        { label: "Underwater spread", key: "columnLights/spread", min: 0, max: 0.8, step: 0.01, hint: "How much the refracted light diffuses before reaching the seabed." },
+        { label: "Edge softness", key: "columnLights/edgeSoftness", min: 0.01, max: 0.25, step: 0.005, hint: "Feathering on the projected light volume." },
+        { label: "Surface refraction", key: "columnLights/turbulence", min: 0, max: 1.5, step: 0.01, hint: "Animated bending caused by the ocean surface." },
+        { label: "Seafloor pool", key: "columnLights/floorGlow", min: 0, max: 2, step: 0.01, hint: "Soft light footprint where the projection reaches the bottom." },
+        { label: "Projection depth", key: "columnLights/coneLength", min: 0.3, max: 1.2, step: 0.01, hint: "Fraction of the visible water depth." },
+        { label: "Top offset", key: "columnLights/topOffset", min: -1, max: 2, step: 0.05, hint: "World units above the top edge where beams start." },
+        { label: "Penumbra", key: "columnLights/penumbra", min: 0, max: 1, step: 0.01, hint: "Softness of the spotlight pool edge." },
+        { label: "Decay", key: "columnLights/decay", min: 0, max: 2, step: 0.05, hint: "Falloff with distance. 0 reaches forever." },
+        { label: "Distance", key: "columnLights/distance", min: 0, max: 30, step: 0.5, hint: "Cutoff range. 0 means no cutoff." },
+        { label: "Transition speed", key: "columnLights/transitionSpeed", min: 0.01, max: 0.3, step: 0.005, hint: "How fast lights answer hover." },
+        { label: "Light gap", key: "columnLights/gap", min: -2, max: 2, step: 0.05, hint: "Spreads the three projected lights apart horizontally." },
+        { label: "Offset X", key: "columnLights/offsetX", min: -4, max: 4, step: 0.05 },
+        { label: "Offset Y", key: "columnLights/offsetY", min: -2, max: 2, step: 0.05 },
+        { label: "Offset Z", key: "columnLights/offsetZ", min: -4, max: 4, step: 0.05, hint: "Toward or away from camera." },
+        { label: "Rotation X", key: "columnLights/rotationX", min: -60, max: 60, step: 1 },
+        { label: "Rotation Y", key: "columnLights/rotationY", min: -60, max: 60, step: 1 },
+        { label: "Rotation Z", key: "columnLights/rotationZ", min: -60, max: 60, step: 1 },
+        { label: "Show volume", key: "columnLights/showShaft", bool: true, hint: "Off leaves only the light cast into the scene." },
     ];
 
-    const qualityOptions = [
-        { label: "Auto", value: "auto" }, { label: "Low", value: "low" },
-        { label: "Medium", value: "medium" }, { label: "High", value: "high" }
+    const challengeSliders = [
+        { section: "Challenges · Layout & Geometry" },
+        { label: "Display count", key: "challenges/displayCount", min: 6, max: 8, step: 1, hint: "Number of custom precalculated challenge cells (6 to 8)." },
+        { label: "Cell size (radius)", key: "challenges/maxRadius", min: 80, max: 320, step: 2, hint: "Outer radius / scale of the challenge cells." },
+        { label: "Cell spacing", key: "challenges/spacing", min: 0.8, max: 1.5, step: 0.01, hint: "Distance multiplier between cell centers (lower = tighter Voronoi contact)." },
+        { label: "Cell gap", key: "challenges/gap", min: 0, max: 50, step: 1, hint: "Distance between Voronoi cell boundaries." },
+        { label: "Organic smoothness", key: "challenges/smoothness", min: 10, max: 120, step: 1, hint: "Corner roundness at Voronoi cell junctions." },
+        { label: "Vertical offset (Y)", key: "challenges/offsetY", min: -1.0, max: 1.0, step: 0.01, hint: "Vertical placement offset on the sea floor." },
+        { label: "Horizontal offset (X)", key: "challenges/offsetX", min: -1.5, max: 1.5, step: 0.01, hint: "Horizontal placement offset on the sea floor." },
+
+        { section: "Challenges · Illumination & Color" },
+        { label: "Image brightness", key: "challenges/brightness", min: 0.5, max: 4.0, step: 0.05, hint: "Exposure and brightness of the thumbnail images." },
+        { label: "Contrast", key: "challenges/contrast", min: 0.5, max: 2.5, step: 0.02, hint: "Image contrast curve." },
+        { label: "Saturation", key: "challenges/saturation", min: 0.0, max: 3.0, step: 0.05, hint: "Color saturation." },
+        { label: "Ambient glow", key: "challenges/ambient", min: 0.0, max: 1.0, step: 0.01, hint: "Subtle backlight ambient illumination on cells." },
+        { label: "Underwater fog blend", key: "challenges/fogBlend", min: 0.0, max: 1.0, step: 0.01, hint: "How much dark water fog dims the cell (0=clear backlit, 1=fully submerged)." },
+        { label: "Theme tint strength", key: "challenges/tintStrength", min: 0.0, max: 1.0, step: 0.02, hint: "Strength of the challenge class tint color." },
+
+        { section: "Challenges · Caustics" },
+        { label: "Caustic intensity", key: "challenges/causticIntensity", min: 0.0, max: 4.0, step: 0.05, hint: "Brightness of animated water surface caustics rippling on cells." },
+
+        { section: "Challenges · Border Rim & Hover" },
+        { label: "Rim width", key: "challenges/rimWidth", min: 0.02, max: 0.3, step: 0.005, hint: "Thickness of the glowing outer porthole rim." },
+        { label: "Rim intensity", key: "challenges/rimIntensity", min: 0.0, max: 3.0, step: 0.05, hint: "Base brightness of the border rim." },
+        { label: "Hover glow", key: "challenges/hoverGlow", min: 0.0, max: 3.0, step: 0.05, hint: "Additional rim radiance when cell is hovered." },
+        { label: "Hover scale", key: "challenges/hoverScale", min: 1.0, max: 1.25, step: 0.01, hint: "Scale expansion multiplier on mouse hover." },
+        { label: "Edge softness", key: "challenges/edgeSoftness", min: 0.005, max: 0.1, step: 0.005, hint: "Feathering and anti-aliasing of the circular cell edge." },
+        { label: "Disc opacity", key: "challenges/discOpacity", min: 0.1, max: 1.0, step: 0.01, hint: "Overall alpha opacity of the challenge discs." },
     ];
-    const profileOptions = [
-        { label: "Spherical lens", value: 0 }, { label: "Liquid sheet", value: 1 },
-        { label: "Vertical cylinder", value: 2 }, { label: "Horizontal cylinder", value: 3 },
-        { label: "Soft bulge", value: 4 }, { label: "Saddle fold", value: 5 }
-    ];
-    const blendOptions = ["normal", "screen", "overlay", "soft-light", "plus-lighter"].map((value) => ({ label: value, value }));
-    const shapeOptions = ["rectangle", "rounded", "pill", "ellipse"].map((value) => ({ label: value, value }));
 
     const glassControls = [
         { section: "Hero · layout & performance" },
@@ -250,70 +320,6 @@
         { label: "Position", key: "heroGlass/textSunPosition", min: 0, max: 1, step: 0.01 },
         { label: "Width", key: "heroGlass/textSunWidth", min: 0.005, max: 1, step: 0.005 },
         { label: "Speed", key: "heroGlass/textSunSpeed", min: -2, max: 2, step: 0.01 },
-
-        { section: "Slide 3 · layout & performance" },
-        { label: "Idle opacity", key: "navGlass/idleOpacity", min: 0, max: 1, step: 0.01 },
-        { label: "Hover opacity", key: "navGlass/hoverOpacity", min: 0, max: 1, step: 0.01 },
-        { label: "Blend mode", key: "navGlass/blendMode", select: blendOptions },
-        { label: "Idle width scale", key: "navGlass/idleScaleX", min: 0.5, max: 1.5, step: 0.005 },
-        { label: "Hover width scale", key: "navGlass/hoverScaleX", min: 0.5, max: 1.5, step: 0.005 },
-        { label: "Opacity transition (ms)", key: "navGlass/opacityTransitionMs", min: 0, max: 3000, step: 10 },
-        { label: "Scale transition (ms)", key: "navGlass/scaleTransitionMs", min: 0, max: 3000, step: 10 },
-        { label: "Render quality", key: "navGlass/quality", select: qualityOptions },
-        { label: "Pixel budget", key: "navGlass/pixelBudget", min: 100000, max: 1800000, step: 50000 },
-        { section: "Slide 3 · cylinder surface" },
-        { label: "Surface profile", key: "navGlass/surfaceProfile", select: profileOptions, numeric: true },
-        { label: "Surface frequency", key: "navGlass/surfaceFrequency", min: 0.05, max: 6, step: 0.01 },
-        { label: "Surface amplitude", key: "navGlass/surfaceAmplitude", min: 0, max: 12, step: 0.05 },
-        { label: "Surface speed", key: "navGlass/surfaceSpeed", min: 0, max: 2, step: 0.005 },
-        { label: "Edge refraction", key: "navGlass/edgeRefraction", min: 0, max: 2, step: 0.01 },
-        { label: "Border shape", key: "navGlass/borderShape", select: shapeOptions },
-        { label: "Border radius", key: "navGlass/borderRadius", min: 0, max: 160, step: 1 },
-        { label: "Border thickness", key: "navGlass/borderThickness", min: 0, max: 1, step: 0.01 },
-        { label: "Border softness", key: "navGlass/borderSoftness", min: 0.001, max: 1, step: 0.01 },
-        { section: "Slide 3 · refraction & color" },
-        { label: "Refraction thickness", key: "navGlass/refThickness", min: 0, max: 180, step: 1 },
-        { label: "Refraction factor", key: "navGlass/refFactor", min: 1, max: 3, step: 0.01 },
-        { label: "Dispersion red", key: "navGlass/dispersionR", min: -0.15, max: 0.15, step: 0.001 },
-        { label: "Dispersion green", key: "navGlass/dispersionG", min: -0.15, max: 0.15, step: 0.001 },
-        { label: "Dispersion blue", key: "navGlass/dispersionB", min: -0.15, max: 0.15, step: 0.001 },
-        { label: "Base dispersion", key: "navGlass/baseDispersion", min: 0, max: 20, step: 0.05 },
-        { label: "Hover dispersion", key: "navGlass/hoverDispersion", min: 0, max: 20, step: 0.05 },
-        { label: "Blur radius", key: "navGlass/blurRadius", min: 0, max: 60, step: 1 },
-        { label: "Tint color", key: "navGlass/tintColor", vectorColor: true },
-        { label: "Tint opacity", key: "navGlass/tintAlpha", min: 0, max: 1, step: 0.01 },
-        { section: "Slide 3 · reflections & light" },
-        { label: "Fresnel factor", key: "navGlass/fresnelFactor", min: 0, max: 2, step: 0.01 },
-        { label: "Fresnel range", key: "navGlass/fresnelRange", min: 1, max: 180, step: 1 },
-        { label: "Fresnel hardness", key: "navGlass/fresnelHardness", min: 0, max: 1, step: 0.01 },
-        { label: "Glare factor", key: "navGlass/glareFactor", min: 0, max: 2, step: 0.01 },
-        { label: "Glare angle", key: "navGlass/glareAngle", min: -3.142, max: 3.142, step: 0.01 },
-        { label: "Glare convergence", key: "navGlass/glareConvergence", min: 0, max: 1, step: 0.01 },
-        { label: "Glare range", key: "navGlass/glareRange", min: 1, max: 180, step: 1 },
-        { label: "Glare hardness", key: "navGlass/glareHardness", min: 0, max: 1, step: 0.01 },
-        { label: "Shine strength", key: "navGlass/shineStrength", min: 0, max: 2, step: 0.01 },
-        { label: "Lighting intensity", key: "navGlass/lightingIntensity", min: 0, max: 2, step: 0.01 },
-        { section: "Slide 3 · mask & source gradient" },
-        { label: "Mask width", key: "navGlass/maskInnerX", min: 10, max: 160, step: 1 },
-        { label: "Mask height", key: "navGlass/maskInnerY", min: 10, max: 160, step: 1 },
-        { label: "Solid area", key: "navGlass/maskSolid", min: 0, max: 90, step: 1 },
-        { label: "Fade midpoint", key: "navGlass/maskMid", min: 1, max: 99, step: 1 },
-        { label: "Midpoint opacity", key: "navGlass/maskMidAlpha", min: 0, max: 1, step: 0.01 },
-        { label: "Edge color", key: "navGlass/sourceEdgeColor", color: true },
-        { label: "Shade color", key: "navGlass/sourceShadeColor", color: true },
-        { label: "Mid color", key: "navGlass/sourceMidColor", color: true },
-        { label: "Light color", key: "navGlass/sourceLightColor", color: true },
-        { label: "Highlight position", key: "navGlass/sourceHighlightPosition", min: 5, max: 95, step: 0.5 },
-        { label: "Highlight width", key: "navGlass/sourceHighlightWidth", min: 1, max: 45, step: 0.5 },
-        { label: "Vertical shade", key: "navGlass/sourceVerticalShade", min: 0, max: 1, step: 0.01 },
-        { section: "Slide 3 · animated sun" },
-        { label: "Enabled", key: "navGlass/textSunEnabled", bool: true },
-        { label: "Color", key: "navGlass/textSunColor", vectorColor: true },
-        { label: "Intensity", key: "navGlass/textSunIntensity", min: 0, max: 2, step: 0.01 },
-        { label: "Angle", key: "navGlass/textSunAngle", min: -3.142, max: 3.142, step: 0.01 },
-        { label: "Position", key: "navGlass/textSunPosition", min: 0, max: 1, step: 0.01 },
-        { label: "Width", key: "navGlass/textSunWidth", min: 0.005, max: 1, step: 0.005 },
-        { label: "Speed", key: "navGlass/textSunSpeed", min: -2, max: 2, step: 0.01 },
     ];
 
     function rgbArrayToHex(value) {
@@ -341,7 +347,15 @@
         return groups;
     }
 
-    const currentControls = $derived(activeTab === "world" ? sliders : activeTab === "slides" ? textSliders : glassControls);
+    const currentControls = $derived(
+        activeTab === "world"
+            ? sliders
+            : activeTab === "slides"
+              ? textSliders
+              : activeTab === "glass"
+                ? glassControls
+                : challengeSliders
+    );
     const visibleGroups = $derived.by(() => {
         const query = search.trim().toLowerCase();
         return groupControls(currentControls).map((group) => ({
@@ -401,6 +415,9 @@
 
                 <input type="radio" id="tab-glass" name="tab-group" value="glass" bind:group={activeTab} class="sr-only" />
                 <label for="tab-glass" class="tab-btn" class:active={activeTab === 'glass'}>Glass</label>
+
+                <input type="radio" id="tab-challenges" name="tab-group" value="challenges" bind:group={activeTab} class="sr-only" />
+                <label for="tab-challenges" class="tab-btn" class:active={activeTab === 'challenges'}>Challenges</label>
             </div>
             <div class="toolbox-mode">
                 <input type="radio" id="mode-desktop" name="mode-group" value="desktop" checked={uiState.editMode === "desktop"} onchange={() => (uiState.editMode = "desktop")} class="sr-only" aria-label="Edit desktop settings" />
@@ -553,7 +570,7 @@
         top: 76px;
         z-index: 99998;
         pointer-events: auto;
-        width: 360px;
+        width: 390px;
         max-height: calc(100vh - 96px);
         display: flex;
         flex-direction: column;

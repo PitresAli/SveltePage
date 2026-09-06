@@ -1,0 +1,472 @@
+import * as THREE from "three";
+import { argoChallenges } from "$lib/argoContent.svelte.js";
+import { CAUSTIC_GLSL } from "$lib/webgl/argoSceneShaders.js";
+import { getGroup } from "$lib/argo/worldSettings.svelte.js";
+
+function smin(a, b, k) {
+    if (k < 0.0001) return Math.min(a, b);
+    const h = Math.max(k - Math.abs(a - b), 0.0) / k;
+    return Math.min(a, b) - h * h * k * 0.25;
+}
+
+function smax(a, b, k) {
+    if (k < 0.0001) return Math.max(a, b);
+    const h = Math.max(k - Math.abs(a - b), 0.0) / k;
+    return Math.max(a, b) + h * h * k * 0.25;
+}
+
+const CELL_VERTEX = `
+varying vec2 vWorld;
+
+void main() {
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorld = worldPos.xy;
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+}
+`;
+
+const CELL_FRAGMENT = `
+precision highp float;
+varying vec2 vWorld;
+
+uniform sampler2D uTexture;
+uniform float uHovered;
+uniform vec4 uTint;
+uniform vec3 uAccent;
+
+// Voronoi parameters in world units
+uniform vec2 uThisCenter;
+uniform vec2 uAllCenters[8];
+uniform int uCellCount;
+uniform int uThisCellIndex;
+uniform float uGap;
+uniform float uSmoothness;
+uniform float uMaxRadius;
+
+// Customizable parameters from toolbox
+uniform float uBrightness;
+uniform float uContrast;
+uniform float uSaturation;
+uniform float uAmbient;
+uniform float uFogBlend;
+uniform float uTintStrength;
+uniform float uCellCausticIntensity;
+uniform float uRimWidth;
+uniform float uRimIntensity;
+uniform float uHoverGlow;
+uniform float uEdgeSoftness;
+uniform float uDiscOpacity;
+
+// Caustics & underwater uniforms shared with sea floor
+uniform float uTime, uCausticIntensity, uCausticScale, uCausticFlow, uWaveAmplitude, uWavePacket, uWavePeriod;
+uniform float uNormalStrength, uSeabedDepth, uWaterIor, uSunX, uSunY, uSunSize;
+uniform float uFocusThreshold, uFocusRange, uCausticSharpness, uHaloStrength, uAbsorption;
+uniform float uStretchX, uStretchY;
+uniform vec3 uCausticColor, uFogColor;
+uniform float uFogEnabled, uFogDensity, uFogScattering, uFogAnisotropy, uFogDepthFalloff;
+
+// Common caustics definition
+${CAUSTIC_GLSL}
+
+float smin(float a, float b, float k) {
+    if (k < 0.0001) return min(a, b);
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+float smax(float a, float b, float k) {
+    if (k < 0.0001) return max(a, b);
+    float h = max(k - abs(a - b), 0.0) / k;
+    return max(a, b) + h * h * k * 0.25;
+}
+
+float sdOrganicVoronoi(vec2 p) {
+    float distToThis = length(p - uThisCenter);
+
+    float distToOthers = 10000.0;
+    bool foundOther = false;
+
+    for (int i = 0; i < 8; i++) {
+        if (i >= uCellCount) break;
+        if (i == uThisCellIndex) continue;
+
+        vec2 otherCenter = uAllCenters[i];
+        float distToOther = length(p - otherCenter);
+
+        if (!foundOther) {
+            distToOthers = distToOther;
+            foundOther = true;
+        } else {
+            distToOthers = smin(distToOthers, distToOther, uSmoothness);
+        }
+    }
+
+    if (!foundOther) {
+        return distToThis - uMaxRadius;
+    }
+
+    float voronoiSDF = (distToThis - distToOthers) * 0.5 + uGap * 0.5;
+    float outerSDF = distToThis - uMaxRadius;
+    float k = max(uSmoothness * 0.5, 0.008);
+    return smax(voronoiSDF, outerSDF, k);
+}
+
+void main() {
+    float sdf = sdOrganicVoronoi(vWorld);
+
+    // Alpha mask along the organic Voronoi boundary
+    float alpha = smoothstep(0.0, -max(uEdgeSoftness, 0.002), sdf) * uDiscOpacity;
+    if (alpha <= 0.001) discard;
+
+    // Aspect-correct texture sampling centered on uThisCenter
+    vec2 localOffset = vWorld - uThisCenter;
+    vec2 texUv = localOffset / (uMaxRadius * 2.0) + vec2(0.5);
+    texUv = clamp(texUv, 0.0, 1.0);
+
+    vec4 texColor = texture2D(uTexture, texUv);
+    vec3 col = texColor.rgb;
+
+    // Brightness, contrast, saturation
+    col *= uBrightness;
+    col = (col - 0.5) * uContrast + 0.5;
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(luma), col, uSaturation);
+    col = max(col, vec3(0.0));
+
+    // Ambient glow
+    col += uAccent * uAmbient;
+
+    // Theme color tint
+    if (uTint.a > 0.0) {
+        col = mix(col, uTint.rgb, uTint.a * uTintStrength);
+    }
+
+    // Hover brightening
+    if (uHovered > 0.01) {
+        col *= (1.0 + uHovered * 0.28);
+    }
+
+    // Luminous organic rim along the Voronoi boundary
+    float rim = smoothstep(-max(uRimWidth, 0.005), 0.0, sdf);
+    vec3 rimColor = mix(uAccent, vec3(1.0), 0.4);
+    col += rimColor * rim * (uRimIntensity + uHovered * uHoverGlow);
+
+    // ─── PHYSICAL SEA FLOOR CAUSTICS ON CELLS ───
+    float caustic = argoCaustic(vWorld, uSeabedDepth, uTime) * uCausticIntensity;
+    col += uCausticColor * caustic * uCellCausticIntensity;
+
+    // Underwater optical depth / fog transmittance
+    if (uFogBlend > 0.001) {
+        float opticalDepth = uFogEnabled * uFogDensity * uSeabedDepth;
+        float transmittance = exp(-opticalDepth);
+        float g = clamp(uFogAnisotropy, -0.85, 0.85);
+        float phase = (1.0 - g * g) / pow(max(1.0 + g * g - 1.44 * g, 0.05), 1.5);
+        float scatter = (1.0 - transmittance) * uFogScattering * (0.24 + phase * 0.16) * uFogDepthFalloff;
+        vec3 foggedCol = col * transmittance + uFogColor * scatter;
+        col = mix(col, foggedCol, uFogBlend);
+    }
+
+    gl_FragColor = vec4(col, alpha);
+}
+`;
+
+export class SeaBedChallengesLayer {
+    constructor(scene, camera, causticUniforms) {
+        this.scene = scene;
+        this.camera = camera;
+        this.causticUniforms = causticUniforms;
+        this.group = new THREE.Group();
+        this.group.position.z = -2.30; // Resting right on top of seabed floor at z = -2.35
+        this.scene.add(this.group);
+
+        this.cellMeshes = [];
+        this.textures = [];
+        this.materials = [];
+        this.geometry = new THREE.PlaneGeometry(1, 1, 1, 1);
+        this.loader = new THREE.TextureLoader();
+
+        this.hoveredIndex = -1;
+        this.hoverValues = [0, 0, 0, 0, 0, 0, 0, 0];
+
+        // Centers in world space
+        this.allCenters = [];
+        for (let i = 0; i < 8; i++) {
+            this.allCenters.push(new THREE.Vector2(0, 0));
+        }
+
+        // Live Voronoi metric cache for JS SDF evaluation
+        this.clampedCount = 6;
+        this.worldGap = 0.038;
+        this.worldSmoothness = 0.10;
+        this.worldMaxRadius = 0.40;
+
+        // Dedicated challenge uniforms bound to worldSettings
+        this.challengeUniforms = {
+            uBrightness: { value: 1.65 },
+            uContrast: { value: 1.15 },
+            uSaturation: { value: 1.2 },
+            uAmbient: { value: 0.15 },
+            uFogBlend: { value: 0.2 },
+            uTintStrength: { value: 0.25 },
+            uCellCausticIntensity: { value: 1.4 },
+            uRimWidth: { value: 0.03 },
+            uRimIntensity: { value: 0.85 },
+            uHoverGlow: { value: 1.2 },
+            uEdgeSoftness: { value: 0.012 },
+            uDiscOpacity: { value: 1.0 },
+        };
+
+        this.initCells();
+    }
+
+    initCells() {
+        for (let i = 0; i < 8; i++) {
+            const challenge = argoChallenges[i];
+            const src = challenge?.image || `/images/gallery_${i + 5}_thumb.webp`;
+
+            const tex = this.loader.load(src);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.minFilter = THREE.LinearFilter;
+            tex.magFilter = THREE.LinearFilter;
+            this.textures.push(tex);
+
+            const tint = challenge?.theme?.tint || [1, 1, 1, 0];
+            const tintVec = new THREE.Vector4(
+                tint[0] > 1 ? tint[0] / 255 : tint[0],
+                tint[1] > 1 ? tint[1] / 255 : tint[1],
+                tint[2] > 1 ? tint[2] / 255 : tint[2],
+                tint[3] ?? 0.35,
+            );
+            const accentColor = new THREE.Color(challenge?.theme?.accent || "#bcd8ff");
+
+            const mat = new THREE.ShaderMaterial({
+                vertexShader: CELL_VERTEX,
+                fragmentShader: CELL_FRAGMENT,
+                uniforms: {
+                    uTexture: { value: tex },
+                    uHovered: { value: 0 },
+                    uTint: { value: tintVec },
+                    uAccent: { value: accentColor },
+                    uThisCenter: { value: this.allCenters[i] },
+                    uAllCenters: { value: this.allCenters },
+                    uCellCount: { value: 6 },
+                    uThisCellIndex: { value: i },
+                    uGap: { value: 0.038 },
+                    uSmoothness: { value: 0.10 },
+                    uMaxRadius: { value: 0.40 },
+                    ...this.challengeUniforms,
+                    ...this.causticUniforms,
+                },
+                transparent: true,
+                depthWrite: false,
+                depthTest: true,
+            });
+            this.materials.push(mat);
+
+            const mesh = new THREE.Mesh(this.geometry, mat);
+            mesh.userData = { challengeIndex: i };
+            mesh.visible = false;
+            this.cellMeshes.push(mesh);
+            this.group.add(mesh);
+        }
+    }
+
+    evaluateSdf(cellIndex, pt) {
+        const thisCenter = this.allCenters[cellIndex];
+        if (!thisCenter) return 1000.0;
+        const distToThis = pt.distanceTo(thisCenter);
+
+        let distToOthers = 10000.0;
+        let foundOther = false;
+
+        for (let i = 0; i < this.clampedCount; i++) {
+            if (i === cellIndex) continue;
+            const otherCenter = this.allCenters[i];
+            const distToOther = pt.distanceTo(otherCenter);
+
+            if (!foundOther) {
+                distToOthers = distToOther;
+                foundOther = true;
+            } else {
+                distToOthers = smin(distToOthers, distToOther, this.worldSmoothness);
+            }
+        }
+
+        if (!foundOther) {
+            return distToThis - this.worldMaxRadius;
+        }
+
+        const voronoiSDF = (distToThis - distToOthers) * 0.5 + this.worldGap * 0.5;
+        const outerSDF = distToThis - this.worldMaxRadius;
+        const k = Math.max(this.worldSmoothness * 0.5, 0.008);
+        return smax(voronoiSDF, outerSDF, k);
+    }
+
+    update(active, count, aspect, frustumHeight) {
+        this.group.visible = active;
+        if (!active) return;
+
+        const effectiveZoom = this.camera.zoom || 1.0;
+        const worldH = frustumHeight / effectiveZoom;
+        const worldW = (frustumHeight * aspect) / effectiveZoom;
+
+        const isPortrait = aspect < 0.95;
+        const clampedCount = Math.min(8, Math.max(6, Math.round(count || 6)));
+        this.clampedCount = clampedCount;
+
+        const availW = worldW * (isPortrait ? 0.88 : 0.84);
+        const availH = worldH * (isPortrait ? 0.76 : 0.66);
+
+        const ch = getGroup("challenges") || {};
+        const userMaxRadius = ch.maxRadius ?? 175;
+        const userSpacing = ch.spacing ?? 1.02;
+        const userGap = ch.gap ?? 18;
+        const userSmoothness = ch.smoothness ?? 50;
+
+        let coords = [];
+        let baseD = 0.4;
+        const yCenter = (worldH * -0.035) + (ch.offsetY ?? -0.04);
+        const xCenter = ch.offsetX ?? 0;
+
+        if (!isPortrait) {
+            // Landscape 2-axis symmetrical layouts
+            if (clampedCount === 6) {
+                baseD = Math.min(availW / (2 * userSpacing + 1), availH / (userSpacing + 1));
+                const S = userSpacing * baseD;
+                const yRow = S * 0.50;
+                coords = [
+                    [-S, yRow], [0, yRow], [S, yRow],
+                    [-S, -yRow], [0, -yRow], [S, -yRow],
+                ];
+            } else if (clampedCount === 7) {
+                // Symmetrical diamond / hexagonal cluster (2 top, 3 middle, 2 bottom)
+                baseD = Math.min(availW / (2 * userSpacing + 1), availH / (2 * userSpacing * 0.866 + 1));
+                const S = userSpacing * baseD;
+                const dy = S * 0.866;
+                coords = [
+                    [-S * 0.5, dy], [S * 0.5, dy],
+                    [-S, 0], [0, 0], [S, 0],
+                    [-S * 0.5, -dy], [S * 0.5, -dy],
+                ];
+            } else {
+                // 8 cells: 2 rows of 4
+                baseD = Math.min(availW / (3 * userSpacing + 1), availH / (userSpacing + 1));
+                const S = userSpacing * baseD;
+                const yRow = S * 0.50;
+                coords = [
+                    [-1.5 * S, yRow], [-0.5 * S, yRow], [0.5 * S, yRow], [1.5 * S, yRow],
+                    [-1.5 * S, -yRow], [-0.5 * S, -yRow], [0.5 * S, -yRow], [1.5 * S, -yRow],
+                ];
+            }
+        } else {
+            // Portrait 2-axis symmetrical layouts
+            if (clampedCount === 6) {
+                // 3 rows of 2
+                baseD = Math.min(availW / (userSpacing + 1), availH / (2 * userSpacing + 1));
+                const S = userSpacing * baseD;
+                const xCol = S * 0.50;
+                coords = [
+                    [-xCol, S], [xCol, S],
+                    [-xCol, 0], [xCol, 0],
+                    [-xCol, -S], [xCol, -S],
+                ];
+            } else if (clampedCount === 7) {
+                // Symmetrical portrait diamond (2 left, 3 middle, 2 right)
+                baseD = Math.min(availW / (2 * userSpacing * 0.866 + 1), availH / (2 * userSpacing + 1));
+                const S = userSpacing * baseD;
+                const dx = S * 0.866;
+                coords = [
+                    [0, S],
+                    [-dx, S * 0.5], [dx, S * 0.5],
+                    [0, 0],
+                    [-dx, -S * 0.5], [dx, -S * 0.5],
+                    [0, -S],
+                ];
+            } else {
+                // 8 cells: 4 rows of 2
+                baseD = Math.min(availW / (userSpacing + 1), availH / (3 * userSpacing + 1));
+                const S = userSpacing * baseD;
+                const xCol = S * 0.50;
+                coords = [
+                    [-xCol, 1.5 * S], [xCol, 1.5 * S],
+                    [-xCol, 0.5 * S], [xCol, 0.5 * S],
+                    [-xCol, -0.5 * S], [xCol, -0.5 * S],
+                    [-xCol, -1.5 * S], [xCol, -1.5 * S],
+                ];
+            }
+        }
+
+        // Convert Voronoi geometry parameters into world space units
+        const worldMaxRadius = baseD * 0.58 * (userMaxRadius / 175);
+        const worldGap = (userGap / 1000.0) * worldH;
+        const worldSmoothness = (userSmoothness / 1000.0) * worldH;
+
+        this.worldMaxRadius = worldMaxRadius;
+        this.worldGap = worldGap;
+        this.worldSmoothness = worldSmoothness;
+
+        // Update live uniforms from toolbox settings
+        this.challengeUniforms.uBrightness.value = ch.brightness ?? 1.65;
+        this.challengeUniforms.uContrast.value = ch.contrast ?? 1.15;
+        this.challengeUniforms.uSaturation.value = ch.saturation ?? 1.2;
+        this.challengeUniforms.uAmbient.value = ch.ambient ?? 0.15;
+        this.challengeUniforms.uFogBlend.value = ch.fogBlend ?? 0.2;
+        this.challengeUniforms.uTintStrength.value = ch.tintStrength ?? 0.25;
+        this.challengeUniforms.uCellCausticIntensity.value = ch.causticIntensity ?? 1.4;
+        this.challengeUniforms.uRimWidth.value = (ch.rimWidth ?? 0.10) * baseD;
+        this.challengeUniforms.uRimIntensity.value = ch.rimIntensity ?? 0.85;
+        this.challengeUniforms.uHoverGlow.value = ch.hoverGlow ?? 1.2;
+        this.challengeUniforms.uEdgeSoftness.value = (ch.edgeSoftness ?? 0.035) * baseD;
+        this.challengeUniforms.uDiscOpacity.value = ch.discOpacity ?? 1.0;
+
+        // Update centers array
+        for (let i = 0; i < clampedCount; i++) {
+            if (coords[i]) {
+                const [x, y] = coords[i];
+                this.allCenters[i].set(x + xCenter, y + yCenter);
+            }
+        }
+
+        const hoverScaleFactor = ch.hoverScale ?? 1.04;
+        const meshQuadSize = worldMaxRadius * 2.3;
+
+        for (let i = 0; i < 8; i++) {
+            const mesh = this.cellMeshes[i];
+            if (i >= clampedCount || !coords[i]) {
+                mesh.visible = false;
+                continue;
+            }
+
+            mesh.visible = true;
+            const [x, y] = coords[i];
+            mesh.position.set(x + xCenter, y + yCenter, 0);
+
+            // Update Voronoi metrics on material
+            const mat = this.materials[i];
+            mat.uniforms.uCellCount.value = clampedCount;
+            mat.uniforms.uGap.value = worldGap;
+            mat.uniforms.uSmoothness.value = worldSmoothness;
+            mat.uniforms.uMaxRadius.value = worldMaxRadius;
+
+            // Animate hover transition smoothly
+            const isHovered = this.hoveredIndex === i;
+            const targetHover = isHovered ? 1.0 : 0.0;
+            this.hoverValues[i] += (targetHover - this.hoverValues[i]) * 0.2;
+            mat.uniforms.uHovered.value = this.hoverValues[i];
+
+            const currentSize = meshQuadSize * (1.0 + (hoverScaleFactor - 1.0) * this.hoverValues[i]);
+            mesh.scale.set(currentSize, currentSize, 1);
+        }
+    }
+
+    setHoveredIndex(index) {
+        this.hoveredIndex = index;
+    }
+
+    dispose() {
+        this.scene.remove(this.group);
+        this.geometry.dispose();
+        this.textures.forEach((t) => t.dispose());
+        this.materials.forEach((m) => m.dispose());
+    }
+}

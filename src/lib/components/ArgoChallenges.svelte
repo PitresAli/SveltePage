@@ -1,103 +1,53 @@
 <script>
     import { onMount, onDestroy } from "svelte";
     import { fade } from "svelte/transition";
-    import LiquidGlass from "$lib/components/LiquidGlass.svelte";
-    import BackButton from "$lib/components/BackButton.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
     import { argoChallenges } from "$lib/argoContent.svelte.js";
-    import { computeChallengeLayout } from "$lib/argo/challengeLayout.js";
-    import { world, getGroup } from "$lib/argo/worldSettings.svelte.js";
+    import { getGroup } from "$lib/argo/worldSettings.svelte.js";
+    import { argoModalState } from "$lib/argo/argoNavState.svelte.js";
 
-    const glass = $derived(getGroup("glass"));
+    const challengesSettings = $derived(getGroup("challenges") ?? {});
 
     const LIGHTBOX_FADE_DURATION = 340;
     const LIGHTBOX_IMAGE_FADE_DURATION = 1400;
 
-    let stageEl = $state(null);
-    let stagePx = $state(0);
     let hoveredIndex = $state(-1);
-
     let active = $state(null);
     let activeIndex = $state(-1);
     let lightboxImageLoaded = $state(false);
     let openLightboxTimer;
-    let resizeObserver;
 
-    const S = $derived(stagePx);
+    // Range: 6 to 8 challenges (custom precalculated layouts)
+    const targetCount = $derived(
+        Math.min(8, Math.max(6, Math.round(challengesSettings.displayCount ?? 6))),
+    );
 
-    const cells = $derived.by(() => {
-        if (S <= 0 || argoChallenges.length === 0) return [];
-        const { cells: layout } = computeChallengeLayout(argoChallenges.length, {
-            seed: 42,
-            steps: 8,
-            gap: 0.045,
-        });
-        return layout.map((cell) => {
-            const pts = cell.polygon.map(([x, y]) => [
-                (x * 0.5 + 0.5) * S,
-                (y * 0.5 + 0.5) * S,
-            ]);
+    const displayedChallenges = $derived(
+        argoChallenges.slice(0, targetCount),
+    );
 
-            let minX = Infinity;
-            let minY = Infinity;
-            let maxX = -Infinity;
-            let maxY = -Infinity;
-            for (const [x, y] of pts) {
-                minX = Math.min(minX, x);
-                minY = Math.min(minY, y);
-                maxX = Math.max(maxX, x);
-                maxY = Math.max(maxY, y);
-            }
-
-            const cx = (cell.site[0] * 0.5 + 0.5) * S;
-            const cy = (cell.site[1] * 0.5 + 0.5) * S;
-            const pad = 2;
-            const bw = maxX - minX + pad * 2;
-            const bh = maxY - minY + pad * 2;
-            const verts = [];
-            for (const [x, y] of pts) {
-                verts.push(x - minX + pad, y - minY + pad);
-            }
-
-            return {
-                index: cell.index,
-                challenge: argoChallenges[cell.index],
-                pts,
-                cx,
-                cy,
-                minX,
-                minY,
-                bw,
-                bh,
-                localCenter: [cx - minX + pad, cy - minY + pad],
-                verts,
-                maxDepth: Math.max(20, cell.inRadius * S * 0.5),
-            };
-        });
-    });
-
-    function openLightbox(event, cell) {
-        const target = event?.currentTarget;
-        if (target instanceof HTMLElement) {
-            const rect = target.getBoundingClientRect();
-            const ev = new CustomEvent("argo-click-flash", {
-                detail: {
-                    x: rect.left + rect.width / 2,
-                    y: rect.top + rect.height / 2,
-                },
-            });
-            window.dispatchEvent(ev);
+    function openLightbox(event, challenge, index) {
+        if (event) {
+            const clientX = event.clientX ?? window.innerWidth / 2;
+            const clientY = event.clientY ?? window.innerHeight / 2;
+            window.dispatchEvent(
+                new CustomEvent("argo-click-flash", {
+                    detail: { x: clientX, y: clientY },
+                }),
+            );
         }
 
         clearTimeout(openLightboxTimer);
         lightboxImageLoaded = false;
 
         openLightboxTimer = setTimeout(() => {
-            active = cell.challenge;
-            activeIndex = cell.index;
+            active = challenge;
+            activeIndex = index;
+            argoModalState.activeModal = "challenge";
+            argoModalState.closeFn = closeLightbox;
         }, 80);
 
-        preloadImage(cell.challenge.image).then(() => {
+        preloadImage(challenge.image).then(() => {
             lightboxImageLoaded = true;
         });
     }
@@ -106,6 +56,8 @@
         active = null;
         activeIndex = -1;
         lightboxImageLoaded = false;
+        argoModalState.activeModal = null;
+        argoModalState.closeFn = null;
     }
 
     function preloadImage(src) {
@@ -122,115 +74,78 @@
     }
 
     onMount(() => {
-        if (!stageEl) return;
-        resizeObserver = new ResizeObserver((entries) => {
-            const rect = entries[0]?.contentRect;
-            if (rect && rect.width > 0) {
-                stagePx = rect.width;
+        function handleChallengeHover(e) {
+            hoveredIndex = e.detail?.index ?? -1;
+        }
+
+        function handleChallengeClick(e) {
+            const index = e.detail?.index;
+            if (index !== undefined && index >= 0 && displayedChallenges[index]) {
+                openLightbox(
+                    { clientX: e.detail.clientX, clientY: e.detail.clientY },
+                    displayedChallenges[index],
+                    index,
+                );
             }
-        });
-        resizeObserver.observe(stageEl);
+        }
+
+        window.addEventListener("argo-challenge-hover", handleChallengeHover);
+        window.addEventListener("argo-challenge-click", handleChallengeClick);
+
+        return () => {
+            window.removeEventListener("argo-challenge-hover", handleChallengeHover);
+            window.removeEventListener("argo-challenge-click", handleChallengeClick);
+        };
     });
 
     onDestroy(() => {
-        resizeObserver?.disconnect();
         clearTimeout(openLightboxTimer);
+        if (argoModalState.closeFn === closeLightbox) {
+            argoModalState.activeModal = null;
+            argoModalState.closeFn = null;
+        }
     });
 </script>
 
-{#if argoChallenges.length > 0}
-    <div class="challenges">
+{#if displayedChallenges.length > 0}
+    <div class="challenges-page">
+        <!-- Title positioned under the top back button matching projects page structure -->
         <header class="challenges-head">
-            <h1>challenges</h1>
-            <span class="challenges-count">{argoChallenges.length} solved</span>
+            <h1 class="challenges-title">challenges</h1>
         </header>
 
-        <div class="challenges-stage" bind:this={stageEl}>
-            <div class="challenges-map">
-                <svg
-                    class="cells-svg"
-                    viewBox="0 0 {S} {S}"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                >
-                    {#each cells as cell}
-                        <path
-                            class="cell-path"
-                            class:cell-path--hovered={hoveredIndex === cell.index}
-                            d="M {cell.pts.map((p) => `${p[0]},${p[1]}`).join(" L ")} Z"
-                            fill="none"
-                            stroke-linejoin="round"
-                        />
-                    {/each}
-                </svg>
-
-                {#each cells as cell}
-                    {#if cell.challenge}
-                        <div
-                            class="cell-bubble"
-                            style="left: {cell.minX}px; top: {cell.minY}px; width: {cell.bw}px; height: {cell.bh}px;"
-                            role="button"
-                            tabindex="0"
-                            aria-label={cell.challenge.title}
-                            onmouseenter={() => (hoveredIndex = cell.index)}
-                            onmouseleave={() => (hoveredIndex = -1)}
-                            onfocus={() => (hoveredIndex = cell.index)}
-                            onblur={() => (hoveredIndex = -1)}
-                            onclick={(e) => openLightbox(e, cell)}
-                            onkeydown={(e) => {
-                                if (e.key === "Enter") openLightbox(e, cell);
-                            }}
-                        >
-                            <LiquidGlass
-                                imageSrc={cell.challenge.image}
-                                isHovered={hoveredIndex === cell.index}
-                                tintColor={cell.challenge.theme.tint}
-                                highlightBias={0.8}
-                                shapeMode="polygon"
-                                polygonVertices={cell.verts}
-                                cellCenter={cell.localCenter}
-                                maxDepth={cell.maxDepth}
-                                cornerRadius={4}
-                                refThickness={glass.refThickness}
-                                refFactor={glass.refFactor}
-                                dispersionR={glass.dispersionR}
-                                dispersionG={glass.dispersionG}
-                                dispersionB={glass.dispersionB}
-                                baseDispersion={glass.baseDispersion}
-                                hoverDispersion={glass.hoverDispersion}
-                                blurRadius={glass.blurRadius}
-                                fresnelFactor={glass.fresnelFactor}
-                                glareFactor={glass.glareFactor}
-                                shineStrength={glass.shineStrength}
-                            />
-                            {#if hoveredIndex === cell.index}
-                                <span class="sonar" aria-hidden="true"></span>
-                            {/if}
-                        </div>
-                    {/if}
-                {/each}
-            </div>
-        </div>
-
+        <!-- Readout: dynamically updates when cell is hovered on the seabed -->
         <div
             class="readout"
             class:readout--active={hoveredIndex >= 0}
             aria-live="polite"
         >
-            {#if hoveredIndex >= 0 && cells[hoveredIndex]}
+            {#if hoveredIndex >= 0 && displayedChallenges[hoveredIndex]}
                 <span
                     class="readout-class"
-                    style="color: {cells[hoveredIndex].challenge.theme.accent};"
+                    style="color: {displayedChallenges[hoveredIndex].theme.accent};"
                 >
-                    {cells[hoveredIndex].challenge.theme.label}
+                    {displayedChallenges[hoveredIndex].theme.label}
                 </span>
                 <span class="readout-title">
-                    {cells[hoveredIndex].challenge.title}
+                    {displayedChallenges[hoveredIndex].title}
                 </span>
-            {:else}
-                <span class="readout-hint">hover a cell — each is a problem we solved</span>
             {/if}
         </div>
+    </div>
+
+    <!-- Accessibility helper for keyboard screen-reader users -->
+    <div class="sr-only">
+        {#each displayedChallenges as ch, i}
+            <button
+                type="button"
+                onfocus={() => (hoveredIndex = i)}
+                onblur={() => (hoveredIndex = -1)}
+                onclick={(e) => openLightbox(e, ch, i)}
+            >
+                {ch.title} ({ch.theme.label})
+            </button>
+        {/each}
     </div>
 
     {#if active}
@@ -246,16 +161,11 @@
                 }
             }}
         >
-            <div class="lightbox-header">
-                <BackButton href="/projects/argo" onclick={closeLightbox} />
-            </div>
-
             <div class="lightbox-content-wrapper">
                 <div
                     class="lightbox-content"
                     onclick={(e) => e.stopPropagation()}
-                    role="button"
-                    tabindex="0"
+                    role="presentation"
                 >
                     <div class="lightbox-image-wrapper">
                         {#if !lightboxImageLoaded}
@@ -301,125 +211,62 @@
 />
 
 <style>
-    .challenges {
-        width: 100%;
-        max-width: 820px;
-        margin: 0 auto;
+    .challenges-page {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
         display: flex;
         flex-direction: column;
         align-items: center;
+        justify-content: space-between;
+        padding: 4.2rem 1.5rem 2.4rem;
+        z-index: 10;
+        box-sizing: border-box;
     }
 
     .challenges-head {
-        width: 100%;
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        margin-bottom: 1.25rem;
+        text-align: center;
+        pointer-events: none;
+        margin: 0;
+        width: min(100% - 2rem, 90rem);
     }
 
-    .challenges-head h1 {
+    .challenges-title {
+        margin: 0;
         font-family: var(--argo-display, "Syne", sans-serif);
         font-weight: 700;
-        font-size: clamp(1.7rem, 4vw, 2.5rem);
+        font-size: clamp(1.6rem, 3.5vw, 2.3rem);
         text-transform: uppercase;
-        letter-spacing: 0.02em;
-        margin: 0;
+        letter-spacing: 0.08em;
+        line-height: 1.1;
         color: var(--argo-text, #fff);
     }
 
-    .challenges-count {
-        font-size: 0.68rem;
-        letter-spacing: 0.28em;
-        text-transform: uppercase;
-        color: var(--argo-text-dim, rgba(255, 255, 255, 0.45));
-    }
-
-    .challenges-stage {
-        position: relative;
-        width: 100%;
-        aspect-ratio: 1.6 / 1;
-    }
-
-    .challenges-map {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 160%;
-        transform-origin: top center;
-        transform: scaleY(0.625);
-    }
-
-    .cells-svg {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
-        pointer-events: none;
-    }
-
-    .cell-path {
-        stroke: rgba(188, 216, 255, 0.22);
-        stroke-width: 1;
-        transition:
-            stroke 300ms ease,
-            opacity 300ms ease;
-        opacity: 0.65;
-    }
-
-    .cell-path--hovered {
-        stroke: var(--cell-accent, rgba(188, 216, 255, 0.9));
-        opacity: 1;
-    }
-
-    .cell-bubble {
-        position: absolute;
-        cursor: pointer;
-        outline: none;
-    }
-
-    .sonar {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 60%;
-        height: 60%;
-        border-radius: 50%;
-        border: 1px solid rgba(188, 216, 255, 0.5);
-        opacity: 0;
-        transform: translate(-50%, -50%);
-        pointer-events: none;
-    }
-
-    .cell-bubble:hover .sonar,
-    .cell-bubble:focus-visible .sonar {
-        opacity: 1;
-        animation: sonar-ping 1.6s cubic-bezier(0, 0.2, 0.4, 1) infinite;
-    }
-
-    @keyframes sonar-ping {
-        0% {
-            transform: translate(-50%, -50%) scale(0.4);
-            opacity: 0.9;
+    @media (max-width: 680px) {
+        .challenges-page {
+            padding: 3.8rem 1rem 1.8rem;
         }
-        100% {
-            transform: translate(-50%, -50%) scale(1.35);
-            opacity: 0;
+
+        .challenges-title {
+            font-size: clamp(1.4rem, 6.5vw, 2rem);
         }
     }
 
     .readout {
         min-height: 3.2rem;
-        margin-top: 0.75rem;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 0.4rem;
+        gap: 0.35rem;
         text-align: center;
         transition: opacity 240ms ease;
+        pointer-events: none;
+        opacity: 0;
+    }
+
+    .readout--active {
+        opacity: 1;
     }
 
     .readout-class {
@@ -437,27 +284,19 @@
         color: var(--argo-text, #fff);
     }
 
-    .readout-hint {
-        font-size: 0.7rem;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        color: var(--argo-text-dim, rgba(255, 255, 255, 0.4));
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
     }
 
     /* Lightbox */
-    .lightbox-header {
-        position: fixed;
-        top: 3rem;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 95;
-        pointer-events: none;
-    }
-
-    .lightbox-header :global(a) {
-        pointer-events: auto;
-    }
-
     .challenge-lightbox {
         position: fixed;
         inset: 0;
@@ -477,7 +316,7 @@
         justify-content: flex-start;
         width: 100%;
         min-height: 100%;
-        padding: 6rem 1rem;
+        padding: 5.5rem 1rem;
     }
 
     .lightbox-content-wrapper > * {
@@ -623,10 +462,6 @@
 
         .lightbox-copy {
             max-width: 460px;
-            text-align: left;
-        }
-
-        .lightbox-copy ul {
             text-align: left;
         }
     }

@@ -1,18 +1,69 @@
 <script>
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { fade } from "svelte/transition";
+    import { page } from "$app/state";
     import { argoChallenges, argoDesigns } from "$lib/argoContent.svelte.js";
     import { buildLog } from "$lib/changelogEntries.svelte.js";
     import { uiState, getGroup } from "$lib/argo/worldSettings.svelte.js";
     import LiquidGlass from "$lib/components/LiquidGlass.svelte";
 
     const LAST_SLIDE = 3;
-    let slide = $state(0);
-    let hoveredNav = $state(null);
+
+    function getSlideFromUrl(url) {
+        if (!url) return null;
+        const param = url.searchParams?.get("slide");
+        if (param !== null && param !== undefined && !Number.isNaN(Number(param))) {
+            return Math.max(0, Math.min(LAST_SLIDE, parseInt(param, 10)));
+        }
+        if (url.hash === "#slide-3" || url.hash === "#3") return 3;
+        if (url.hash === "#slide-2" || url.hash === "#2") return 2;
+        if (url.hash === "#slide-1" || url.hash === "#1") return 1;
+        if (url.hash === "#slide-0" || url.hash === "#0") return 0;
+        return null;
+    }
+
+    let slide = $state(getSlideFromUrl(page.url) ?? 0);
     let locked = false;
     let wheelDistance = 0;
     let wheelReset;
     let pointerStartY = 0;
+    let tugStartX = 0;
+    let tugStartY = 0;
+    let tugging = false;
+
+    function syncUrl(targetSlide) {
+        if (typeof window === "undefined") return;
+        try {
+            const url = new URL(window.location.href);
+            if (targetSlide === 0) {
+                if (url.searchParams.has("slide")) {
+                    url.searchParams.delete("slide");
+                    window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+                }
+            } else {
+                url.searchParams.set("slide", String(targetSlide));
+                window.history.replaceState({}, "", url.pathname + url.search);
+            }
+        } catch {
+            /* ignore */
+        }
+    }
+
+    $effect(() => {
+        const urlSlide = getSlideFromUrl(page.url);
+        if (urlSlide !== null && urlSlide !== slide) {
+            slide = urlSlide;
+        }
+    });
+
+    function dispatchTug(detail) {
+        if (typeof document === "undefined") return;
+        document.dispatchEvent(new CustomEvent("argo-vehicle-tug", { detail }));
+    }
+    function hoverColumn(index) {
+        if (typeof document === "undefined") return;
+        document.dispatchEvent(new CustomEvent("argo-column-hover", { detail: { index } }));
+    }
     const effectiveIsMobile = $derived(uiState.screenIsMobile || uiState.editMode === "mobile");
 
     const text = $derived(getGroup("text"));
@@ -25,14 +76,6 @@
 
     const heroSource = $derived(svgData(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 996 319" preserveAspectRatio="none"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${safeColor(heroGlass.sourceTopColor, '#f8fcff')}"/><stop offset=".52" stop-color="${safeColor(heroGlass.sourceMiddleColor, '#597d9b')}"/><stop offset="1" stop-color="${safeColor(heroGlass.sourceBottomColor, '#6f94b2')}"/></linearGradient><radialGradient id="l" cx="${clamp(heroGlass.sourceHighlightX, 0, 100)}%" cy="${clamp(heroGlass.sourceHighlightY, 0, 100)}%" r="${clamp(heroGlass.sourceHighlightRadius, 1, 200)}%"><stop offset="0" stop-color="${safeColor(heroGlass.sourceHighlightColor, '#ffffff')}" stop-opacity="${clamp(heroGlass.sourceHighlightOpacity, 0, 1)}"/><stop offset="1" stop-color="#071522" stop-opacity="0"/></radialGradient></defs><rect width="996" height="319" fill="url(#b)"/><rect width="996" height="319" fill="url(#l)"/></svg>`));
 
-    const cylinderSource = $derived.by(() => {
-        const center = clamp(navGlass.sourceHighlightPosition, 5, 95);
-        const halfWidth = clamp(navGlass.sourceHighlightWidth, 1, 45) / 2;
-        const left = clamp(center - halfWidth, 0, 100);
-        const right = clamp(center + halfWidth, 0, 100);
-        return svgData(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" preserveAspectRatio="none"><defs><linearGradient id="c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${safeColor(navGlass.sourceEdgeColor, '#000000')}"/><stop offset=".18" stop-color="${safeColor(navGlass.sourceShadeColor, '#11283c')}"/><stop offset=".38" stop-color="${safeColor(navGlass.sourceMidColor, '#345f7c')}"/><stop offset="${left}%" stop-color="${safeColor(navGlass.sourceLightColor, '#f5fbff')}"/><stop offset="${center}%" stop-color="#ffffff"/><stop offset="${right}%" stop-color="${safeColor(navGlass.sourceLightColor, '#f5fbff')}"/><stop offset=".72" stop-color="${safeColor(navGlass.sourceMidColor, '#345f7c')}"/><stop offset=".88" stop-color="${safeColor(navGlass.sourceShadeColor, '#11283c')}"/><stop offset="1" stop-color="${safeColor(navGlass.sourceEdgeColor, '#000000')}"/></linearGradient><linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="${clamp(navGlass.sourceVerticalShade, 0, 1)}"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${clamp(navGlass.sourceVerticalShade, 0, 1)}"/></linearGradient></defs><rect width="1200" height="1200" fill="url(#c)"/><rect width="1200" height="1200" fill="url(#d)"/></svg>`);
-    });
-
     const entries = [
         { href: "/projects/argo/challenges", title: "Challenges", meta: `${argoChallenges.length}` },
         { href: "/projects/argo/designs", title: "Design", meta: `${argoDesigns.length}` },
@@ -44,6 +87,7 @@
         const next = Math.max(0, Math.min(LAST_SLIDE, slide + direction));
         if (next === slide) return;
         slide = next;
+        syncUrl(next);
         locked = true;
         setTimeout(() => (locked = false), 820);
     }
@@ -66,20 +110,121 @@
         }
     }
 
-    function handlePointerDown(event) { pointerStartY = event.clientY; }
+    function handlePointerDown(event) {
+        pointerStartY = event.clientY;
+        if (slide === LAST_SLIDE) return;
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        tugging = true;
+        tugStartX = event.clientX;
+        tugStartY = event.clientY;
+        try { event.currentTarget?.setPointerCapture?.(event.pointerId); } catch { /* noop */ }
+    }
+    function handlePointerMove(event) {
+        if (!tugging || slide === LAST_SLIDE) return;
+        const dx = (event.clientX - tugStartX) / Math.max(window.innerWidth, 1);
+        const dy = (event.clientY - tugStartY) / Math.max(window.innerHeight, 1);
+        dispatchTug({
+            x: Math.max(-1, Math.min(1, dx * 2.2)),
+            y: Math.max(-1, Math.min(1, dy * 2.2)),
+            active: true
+        });
+    }
     function handlePointerUp(event) {
+        if (tugging) {
+            tugging = false;
+            dispatchTug({ x: 0, y: 0, active: false });
+        }
         const distance = pointerStartY - event.clientY;
         if (Math.abs(distance) > 45) move(distance > 0 ? 1 : -1);
+    }
+    function handlePointerCancel() {
+        if (!tugging) return;
+        tugging = false;
+        dispatchTug({ x: 0, y: 0, active: false });
     }
 
     $effect(() => {
         if (typeof document === "undefined") return;
         document.dispatchEvent(new CustomEvent("argo-vehicle-stage", { detail: { exit: slide === LAST_SLIDE } }));
+        if (slide === LAST_SLIDE) dispatchTug({ reset: true });
+    });
+
+    // Slide 3 columns blur: smoothstep frame-by-frame ramp directly on blur radius.
+    // Kept outside <section class="slide"> so it is never trapped inside an
+    // ancestor with opacity < 1 (which creates an isolated backdrop root in CSS).
+    let columnsBlurLive = $state(0);
+    let blurActive = $state(false);
+    let blurAnimating = false;
+    let blurRaf;
+    let prevSlide = -1;
+
+    function animateBlur(toTarget, durationMs) {
+        if (typeof window === "undefined") {
+            columnsBlurLive = toTarget;
+            blurActive = toTarget > 0;
+            return;
+        }
+        cancelAnimationFrame(blurRaf);
+        const startVal = columnsBlurLive;
+        if (toTarget > 0) blurActive = true;
+        if (durationMs <= 0) {
+            columnsBlurLive = toTarget;
+            blurAnimating = false;
+            if (toTarget === 0) blurActive = false;
+            return;
+        }
+        const startTime = performance.now();
+        blurAnimating = true;
+
+        function tick(now) {
+            const elapsed = now - startTime;
+            const progress = Math.min(1, Math.max(0, elapsed / durationMs));
+            // smoothstep (3p^2 - 2p^3): starts and settles with zero rate-of-change,
+            // giving an ultra-gentle, silky optical ramp with zero harshness.
+            const eased = progress * progress * (3 - 2 * progress);
+            columnsBlurLive = startVal + (toTarget - startVal) * eased;
+
+            if (progress < 1) {
+                blurRaf = requestAnimationFrame(tick);
+            } else {
+                columnsBlurLive = toTarget;
+                blurAnimating = false;
+                if (toTarget === 0) {
+                    blurActive = false;
+                }
+            }
+        }
+        blurRaf = requestAnimationFrame(tick);
+    }
+
+    $effect(() => {
+        const current = slide;
+        if (current === prevSlide) return;
+        const wasSlide = prevSlide;
+        prevSlide = current;
+
+        const target = untrack(() => navGlass.blur ?? 12);
+        const durationMs = untrack(() => navGlass.blurTransitionMs ?? 720);
+
+        if (current === LAST_SLIDE) {
+            animateBlur(target, durationMs);
+        } else if (wasSlide === LAST_SLIDE) {
+            animateBlur(0, 420);
+        }
+    });
+
+    $effect(() => {
+        const target = navGlass.blur ?? 12;
+        if (slide === LAST_SLIDE && !blurAnimating) {
+            columnsBlurLive = target;
+        }
     });
 
     onMount(() => () => {
         clearTimeout(wheelReset);
+        cancelAnimationFrame(blurRaf);
         document.dispatchEvent(new CustomEvent("argo-vehicle-stage", { detail: { exit: false } }));
+        dispatchTug({ reset: true });
     });
 </script>
 
@@ -89,15 +234,39 @@
 <div
     class="presentation"
     class:force-mobile={effectiveIsMobile}
+    class:tuggable={slide !== LAST_SLIDE}
     role="region"
     aria-label="ARGO project presentation"
     onwheel={handleWheel}
     onpointerdown={handlePointerDown}
+    onpointermove={handlePointerMove}
     onpointerup={handlePointerUp}
+    onpointercancel={handlePointerCancel}
 >
+    {#if blurActive}
+        <div
+            class="columns-blur-layer"
+            style:--columns-blur={`${columnsBlurLive}px`}
+            style:--columns-fade={`${navGlass.edgeFade ?? 30}%`}
+            style:--columns-blur-base-factor={navGlass.blurBaseFactor ?? 0.3}
+            aria-hidden="true"
+        >
+            <div class="columns-blur-base"></div>
+            <div class="columns-blur-edge"></div>
+        </div>
+    {/if}
+
     {#if slide === 0}
-        <section class="slide slide--hero" in:fade={{ duration: 700 }} out:fade={{ duration: 420 }} style="transform: translate({text.s0PosX}vw, {text.s0PosY}vh); --title-size: {text.s0TitleSize}; --title-spacing: {text.s0TitleSpacing}em; --subtitle-size: {text.s0SubtitleSize}; --subtitle-spacing: {text.s0SubtitleSpacing}em; --title-gap: {text.s0Gap}rem;">
-            <div class="hero-logo" role="img" aria-label={text.s0Title} style:--hero-opacity={heroGlass.opacity} style:--hero-blend={heroGlass.blendMode} style:--hero-width-factor={heroGlass.logoWidthFactor} style:--hero-max-width={`${heroGlass.logoMaxWidthVw}vw`} style:--hero-shadow-y={`${heroGlass.shadowY}px`} style:--hero-shadow-blur={`${heroGlass.shadowBlur}px`} style:--hero-shadow-opacity={heroGlass.shadowOpacity}>
+        <section class="slide slide--hero" in:fade={{ duration: 700 }} out:fade={{ duration: 420 }} style="transform: translate({text.s0PosX}vw, {text.s0PosY}vh); --title-size: {text.s0TitleSize}; --subtitle-size: {text.s0SubtitleSize}; --subtitle-spacing: {text.s0SubtitleSpacing}em; --title-gap: {text.s0Gap}rem;">
+            <div class="hero-logo" role="img" aria-label={text.s0Title} style:--hero-opacity={heroGlass.opacity} style:--hero-blend={heroGlass.blendMode} style:--hero-width-factor={heroGlass.logoWidthFactor} style:--hero-max-width={`${heroGlass.logoMaxWidthVw}vw`} style:--hero-shadow-y={`${heroGlass.shadowY}px`} style:--hero-shadow-blur={`${heroGlass.shadowBlur}px`} style:--hero-shadow-opacity={heroGlass.shadowOpacity} style:--logo-opacity={heroGlass.logoOpacity ?? 1} style:--logo-brightness={heroGlass.logoBrightness ?? 1} style:--logo-blur={`${heroGlass.logoBlur ?? 0}px`} style:--logo-scale={heroGlass.logoScale ?? 1} style:--logo-offset-x={`${heroGlass.logoOffsetX ?? 0}%`} style:--logo-offset-y={`${heroGlass.logoOffsetY ?? 0}%`} style:--effect-scale={heroGlass.effectScale ?? 1} style:--effect-offset-x={`${heroGlass.effectOffsetX ?? 0}%`} style:--effect-offset-y={`${heroGlass.effectOffsetY ?? 0}%`} style:--effect-blur={`${heroGlass.effectBlur ?? 0}px`}>
+                <img
+                    class="hero-logo-base"
+                    src="/assets/projects/argo/argologo.svg"
+                    alt=""
+                    aria-hidden="true"
+                    draggable="false"
+                />
+                <div class="hero-logo-effect" aria-hidden="true">
                 <LiquidGlass
                     imageSrc={heroSource}
                     shapeMode="rectangle"
@@ -145,6 +314,7 @@
                     textSunSpeed={heroGlass.textSunSpeed}
                     textSunColor={heroGlass.textSunColor}
                 />
+                </div>
             </div>
             <p>{text.s0Subtitle}</p>
         </section>
@@ -158,61 +328,16 @@
         </section>
     {:else}
         <section class="slide" in:fade={{ duration: 720 }} out:fade={{ duration: 380 }}>
-            <nav class="destinations" aria-label="ARGO sections" style:--nav-idle-opacity={navGlass.idleOpacity} style:--nav-hover-opacity={navGlass.hoverOpacity} style:--nav-blend={navGlass.blendMode} style:--nav-idle-scale={navGlass.idleScaleX} style:--nav-hover-scale={navGlass.hoverScaleX} style:--nav-opacity-ms={`${navGlass.opacityTransitionMs}ms`} style:--nav-scale-ms={`${navGlass.scaleTransitionMs}ms`} style:--nav-mask-x={`${navGlass.maskInnerX}%`} style:--nav-mask-y={`${navGlass.maskInnerY}%`} style:--nav-mask-solid={`${navGlass.maskSolid}%`} style:--nav-mask-mid={`${navGlass.maskMid}%`} style:--nav-mask-alpha={navGlass.maskMidAlpha}>
+            <nav class="destinations" aria-label="ARGO sections">
                 {#each entries as entry, i}
                     <a
                         href={entry.href}
-                        class:hovered={hoveredNav === i}
-                        onmouseenter={() => hoveredNav = i}
-                        onmouseleave={() => hoveredNav = null}
-                        onfocus={() => hoveredNav = i}
-                        onblur={() => hoveredNav = null}
+                        onmouseenter={() => hoverColumn(i)}
+                        onmouseleave={() => hoverColumn(-1)}
+                        onfocus={() => hoverColumn(i)}
+                        onblur={() => hoverColumn(-1)}
                     >
-                        <span class="cylinder-glass" aria-hidden="true">
-                            <LiquidGlass
-                                imageSrc={cylinderSource}
-                                shapeMode="rectangle"
-                                cornerRadius={navGlass.borderRadius}
-                                isHovered={hoveredNav === i}
-                                quality={navGlass.quality}
-                                pixelBudget={navGlass.pixelBudget}
-                                refThickness={navGlass.refThickness}
-                                refFactor={navGlass.refFactor}
-                                edgeRefraction={navGlass.edgeRefraction}
-                                borderShape={navGlass.borderShape}
-                                borderThickness={navGlass.borderThickness}
-                                borderSoftness={navGlass.borderSoftness}
-                                surfaceProfile={navGlass.surfaceProfile}
-                                surfaceFrequency={navGlass.surfaceFrequency}
-                                surfaceAmplitude={navGlass.surfaceAmplitude}
-                                surfaceSpeed={navGlass.surfaceSpeed}
-                                dispersionR={navGlass.dispersionR}
-                                dispersionG={navGlass.dispersionG}
-                                dispersionB={navGlass.dispersionB}
-                                baseDispersion={navGlass.baseDispersion}
-                                hoverDispersion={navGlass.hoverDispersion}
-                                blurRadius={navGlass.blurRadius}
-                                fresnelRange={navGlass.fresnelRange}
-                                fresnelHardness={navGlass.fresnelHardness}
-                                fresnelFactor={navGlass.fresnelFactor}
-                                glareAngle={navGlass.glareAngle}
-                                glareFactor={navGlass.glareFactor}
-                                glareConvergence={navGlass.glareConvergence}
-                                glareRange={navGlass.glareRange}
-                                glareHardness={navGlass.glareHardness}
-                                shineStrength={navGlass.shineStrength}
-                                lightingIntensity={navGlass.lightingIntensity}
-                                tintColor={[navGlass.tintColor[0], navGlass.tintColor[1], navGlass.tintColor[2], navGlass.tintAlpha]}
-                                textSunEnabled={navGlass.textSunEnabled}
-                                textSunAngle={navGlass.textSunAngle}
-                                textSunPosition={navGlass.textSunPosition}
-                                textSunWidth={navGlass.textSunWidth}
-                                textSunIntensity={navGlass.textSunIntensity}
-                                textSunSpeed={navGlass.textSunSpeed}
-                                textSunColor={navGlass.textSunColor}
-                            />
-                        </span>
-                        <span>{entry.title}</span>
+                        <span class="column-label" in:fade={{ duration: 650, delay: 250 + i * 130 }} out:fade={{ duration: 250 }}>{entry.title}</span>
                     </a>
                 {/each}
             </nav>
@@ -231,8 +356,13 @@
         box-sizing: border-box;
         padding: clamp(4.5rem, 9vh, 7rem) clamp(1.5rem, 6vw, 6rem);
         outline: none;
-        touch-action: pan-x;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
     }
+
+    .presentation.tuggable { cursor: grab; }
+    .presentation.tuggable:active { cursor: grabbing; }
 
     .slide {
         grid-area: 1 / 1;
@@ -241,18 +371,41 @@
         display: grid;
         place-items: center;
         text-shadow: 0 4px 28px rgba(0, 2, 8, 0.96), 0 1px 4px #000;
+        z-index: 2;
     }
 
     .slide--hero { align-self: end; padding-bottom: clamp(2rem, 7vh, 5.5rem); }
 
-    /* The real WebGL surface is clipped to the SVG's alpha silhouette. */
+    /* SVG logo sits underneath; the liquid refraction glass sits on top. */
     .hero-logo {
         position: relative;
         width: min(calc(var(--title-size) * var(--hero-width-factor, 6.35) * 1rem), var(--hero-max-width, 78vw));
         aspect-ratio: 996 / 319;
+        filter: drop-shadow(0 var(--hero-shadow-y, 8px) var(--hero-shadow-blur, 30px) rgba(134, 187, 235, var(--hero-shadow-opacity, 0.2)));
+    }
+
+    .hero-logo-base {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        pointer-events: none;
+        opacity: var(--logo-opacity, 1);
+        filter: blur(var(--logo-blur, 0px)) brightness(var(--logo-brightness, 1));
+        transform: translate(var(--logo-offset-x, 0%), var(--logo-offset-y, 0%)) scale(var(--logo-scale, 1));
+        transform-origin: center;
+    }
+
+    /* The real WebGL surface is clipped to the SVG's alpha silhouette. */
+    .hero-logo-effect {
+        position: absolute;
+        inset: 0;
         opacity: var(--hero-opacity, 0.82);
         mix-blend-mode: var(--hero-blend, screen);
-        filter: drop-shadow(0 var(--hero-shadow-y, 8px) var(--hero-shadow-blur, 30px) rgba(134, 187, 235, var(--hero-shadow-opacity, 0.2)));
+        filter: blur(var(--effect-blur, 0px));
+        transform: translate(var(--effect-offset-x, 0%), var(--effect-offset-y, 0%)) scale(var(--effect-scale, 1));
+        transform-origin: center;
         -webkit-mask: url('/assets/projects/argo/argologo.svg') center / contain no-repeat;
         mask: url('/assets/projects/argo/argologo.svg') center / contain no-repeat;
     }
@@ -260,7 +413,7 @@
     .slide--hero p {
         margin: var(--title-gap, 1rem) 0 0;
         font-size: calc(var(--subtitle-size) * 1rem);
-        font-weight: 600;
+        font-weight: 400;
         letter-spacing: var(--subtitle-spacing);
         text-transform: uppercase;
         color: var(--argo-text-dim, rgba(255, 255, 255, 0.7));
@@ -277,6 +430,35 @@
         color: rgba(255, 255, 255, 0.94);
     }
 
+    /* ─── Slide 3 Blur Backdrop ─── */
+    .columns-blur-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    /* Stepped glass: a light base blur over everything (so the vehicle
+       blurs too), plus full blur at the left and right edges. */
+    .columns-blur-base,
+    .columns-blur-edge {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+    }
+
+    .columns-blur-base {
+        -webkit-backdrop-filter: blur(calc(var(--columns-blur, 12px) * var(--columns-blur-base-factor, 0.3)));
+        backdrop-filter: blur(calc(var(--columns-blur, 12px) * var(--columns-blur-base-factor, 0.3)));
+    }
+
+    .columns-blur-edge {
+        -webkit-backdrop-filter: blur(var(--columns-blur, 12px));
+        backdrop-filter: blur(var(--columns-blur, 12px));
+        -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent var(--columns-fade, 30%), transparent calc(100% - var(--columns-fade, 30%)), #000 100%);
+        mask-image: linear-gradient(90deg, #000 0%, transparent var(--columns-fade, 30%), transparent calc(100% - var(--columns-fade, 30%)), #000 100%);
+    }
+
     /* ─── Slide 3 Navigation Columns ─── */
     .destinations {
         position: fixed;
@@ -284,6 +466,8 @@
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         padding-top: 0;
+        pointer-events: none;
+        z-index: 2;
     }
 
     .destinations a {
@@ -297,31 +481,13 @@
         color: #fff;
         text-decoration: none;
         text-shadow: 0 3px 24px rgba(0, 2, 8, 0.98);
-    }
-
-    .cylinder-glass {
-        position: absolute;
-        inset: 0;
-        display: block;
-        opacity: var(--nav-idle-opacity, 0.045);
-        mix-blend-mode: var(--nav-blend, screen);
-        transform: scaleX(var(--nav-idle-scale, 0.985));
-        transition: opacity var(--nav-opacity-ms, 520ms) ease, transform var(--nav-scale-ms, 700ms) cubic-bezier(0.22, 1, 0.36, 1);
-        -webkit-mask-image: radial-gradient(ellipse var(--nav-mask-x, 72%) var(--nav-mask-y, 62%) at center, #000 0 var(--nav-mask-solid, 38%), rgba(0,0,0,var(--nav-mask-alpha, 0.72)) var(--nav-mask-mid, 60%), transparent 100%);
-        mask-image: radial-gradient(ellipse var(--nav-mask-x, 72%) var(--nav-mask-y, 62%) at center, #000 0 var(--nav-mask-solid, 38%), rgba(0,0,0,var(--nav-mask-alpha, 0.72)) var(--nav-mask-mid, 60%), transparent 100%);
-        pointer-events: none;
-    }
-
-    .destinations a.hovered .cylinder-glass,
-    .destinations a:focus-visible .cylinder-glass {
-        opacity: var(--nav-hover-opacity, 0.54);
-        transform: scaleX(var(--nav-hover-scale, 1));
+        pointer-events: auto;
     }
 
     .destinations a:last-child { border-right: 0; }
     .destinations a:focus-visible { outline: none; }
 
-    .destinations a > span:not(.cylinder-glass) {
+    .destinations a > .column-label {
         position: relative;
         z-index: 1;
         font-family: var(--argo-display, "Syne", sans-serif);

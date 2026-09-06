@@ -1,5 +1,6 @@
 <script>
     import { onMount } from "svelte";
+    import { page } from "$app/state";
     import * as THREE from "three";
     import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
     import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -16,8 +17,14 @@
         PARTICLE_FRAGMENT,
         LIQUID_POST_SHADER,
     } from "$lib/webgl/argoSceneShaders.js";
+    import { SeaBedChallengesLayer } from "$lib/argo/argoSeaBedChallenges.js";
 
     let canvas;
+
+    const isChallengesPage = $derived(
+        Boolean(page.url?.pathname?.includes("/projects/argo/challenges")) ||
+        page.route?.id === "/projects/argo/challenges"
+    );
 
     onMount(() => {
         if (!canvas) return;
@@ -88,6 +95,8 @@
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 11, 1, 1), floorMaterial);
         floor.position.z = -2.35;
         scene.add(floor);
+
+        const seaBedChallenges = new SeaBedChallengesLayer(scene, camera, causticUniforms);
 
         const sun = new THREE.DirectionalLight(0xffffff, 3.8);
         sun.target.position.set(0, 0, 0);
@@ -202,12 +211,133 @@
         function handleVehicleStage(event) {
             exitTarget = event.detail?.exit ? 1 : 0;
         }
+        let lightHovered = -1;
+        function handleColumnHover(event) {
+            const index = event.detail?.index;
+            lightHovered = index === 0 || index === 1 || index === 2 ? index : -1;
+        }
         function handleShake() {
             const particles = getGroup("particles");
             particleBurst = Math.max(particleBurst, particles.shake);
         }
         document.addEventListener("argo-vehicle-stage", handleVehicleStage);
+        document.addEventListener("argo-column-hover", handleColumnHover);
         document.addEventListener("argo-shake", handleShake);
+
+        // Smooth area-light projections for slide 3. These are camera-facing
+        // shader surfaces, so there are no polygonal cone silhouettes.
+        const columnLightsMeshes = [];
+        const lightLevels = [0, 0, 0];
+        let lightVisible = 0;
+        const lightProjection = new THREE.Vector3();
+        const lightRay = new THREE.Vector3();
+        const LIGHT_VERTEX = `
+            varying vec2 vUv;
+            void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }`;
+        const LIGHT_FRAGMENT = `
+            precision highp float;
+            varying vec2 vUv;
+            uniform vec3 uColor;
+            uniform float uIntensity;
+            uniform float uTime;
+            uniform float uPhase;
+            uniform float uSourceWidth;
+            uniform float uSpread;
+            uniform float uSoftness;
+            uniform float uTurbulence;
+            uniform float uFloorGlow;
+            void main() {
+                float depth = 1.0 - vUv.y;
+                float waves = sin(vUv.x * 19.0 + uTime * 0.72 + uPhase)
+                    + 0.46 * sin(vUv.x * 37.0 - uTime * 0.51 + uPhase * 1.7);
+                float bend = waves * uTurbulence * (0.018 + depth * 0.07);
+                float halfWidth = max(0.008, uSourceWidth * 0.5 + depth * uSpread * 0.5);
+                float edge = halfWidth - abs(vUv.x - 0.5 - bend);
+                float volume = smoothstep(-uSoftness, uSoftness, edge);
+                volume *= smoothstep(0.0, 0.07, depth) * (1.0 - smoothstep(0.62, 0.9, depth));
+                volume *= 0.78 + 0.22 * sin((vUv.x + depth * 0.13) * 29.0 - uTime * 0.62 + uPhase);
+
+                float sourceX = 1.0 - smoothstep(uSourceWidth * 0.42, uSourceWidth * 0.58, abs(vUv.x - 0.5 - bend * 0.16));
+                float sourceY = smoothstep(0.952, 0.978, vUv.y) * (1.0 - smoothstep(0.992, 1.0, vUv.y));
+                float source = sourceX * sourceY;
+
+                vec2 floorUv = vec2((vUv.x - 0.5 - bend) / max(halfWidth * 1.5, 0.01), (vUv.y - 0.12) / 0.075);
+                float floorPool = exp(-dot(floorUv, floorUv) * 2.0) * uFloorGlow;
+                float alpha = (volume * 0.32 + source * 0.95 + floorPool) * uIntensity;
+                if (alpha < 0.002) discard;
+                gl_FragColor = vec4(uColor * (0.9 + source * 0.45), alpha);
+            }`;
+        const lightGeometry = new THREE.PlaneGeometry(1, 1);
+        for (let index = 0; index < 3; index += 1) {
+            const material = new THREE.ShaderMaterial({
+                uniforms: {
+                    uColor: { value: new THREE.Color("#bfe3ff") },
+                    uIntensity: { value: 0 },
+                    uTime: { value: 0 },
+                    uPhase: { value: index * 2.1 },
+                    uSourceWidth: { value: 0.18 },
+                    uSpread: { value: 0.25 },
+                    uSoftness: { value: 0.08 },
+                    uTurbulence: { value: 0.5 },
+                    uFloorGlow: { value: 0.7 },
+                },
+                vertexShader: LIGHT_VERTEX,
+                fragmentShader: LIGHT_FRAGMENT,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                depthTest: false,
+                side: THREE.DoubleSide,
+            });
+            const mesh = new THREE.Mesh(lightGeometry, material);
+            mesh.visible = false;
+            mesh.frustumCulled = false;
+            mesh.renderOrder = 20;
+            scene.add(mesh);
+            columnLightsMeshes.push(mesh);
+        }
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2(-10, -10);
+
+        function handlePointerMove(e) {
+            if (!isChallengesPage) return;
+            if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout")) {
+                mouse.set(-10, -10);
+                return;
+            }
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        }
+
+        function handlePointerLeave() {
+            mouse.set(-10, -10);
+        }
+
+        function handleClick(e) {
+            if (!isChallengesPage) return;
+            if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout")) {
+                return;
+            }
+            if (seaBedChallenges.hoveredIndex >= 0) {
+                window.dispatchEvent(
+                    new CustomEvent("argo-challenge-click", {
+                        detail: {
+                            index: seaBedChallenges.hoveredIndex,
+                            clientX: e.clientX,
+                            clientY: e.clientY,
+                        },
+                    })
+                );
+            }
+        }
+
+        window.addEventListener("pointermove", handlePointerMove);
+        window.addEventListener("pointerleave", handlePointerLeave);
+        window.addEventListener("click", handleClick);
 
         let lastPixelRatio = 0;
         let lastWidth = 0;
@@ -315,7 +445,7 @@
                 Math.sin(elevation) * 8,
             );
             sun.color.set(v.sunColor);
-            sun.intensity = v.sunIntensity * Math.max(0, 1 - exitProgress * 1.2);
+            sun.intensity = v.sunIntensity * (isChallengesPage ? 1.0 : Math.max(0, 1 - exitProgress * 1.2));
 
             exitProgress += (exitTarget - exitProgress) * 0.055;
             const swayTime = elapsed * v.swaySpeed;
@@ -336,7 +466,7 @@
                 rig.position.y += (v.positionY + centerHeight * v.heave - rig.position.y) * ease;
                 rig.position.z = v.positionZ;
                 rig.scale.setScalar(v.scale);
-                model.visible = v.enabled;
+                model.visible = v.enabled && !isChallengesPage;
                 model.material.color.set(v.color);
                 model.material.roughness = v.roughness;
                 model.material.metalness = v.metalness;
@@ -345,6 +475,44 @@
             }
 
             particleBurst *= 0.94;
+            const columnLights = getGroup("columnLights");
+            const lightEase = Math.min(1, 0.025 + (columnLights.transitionSpeed ?? 0.06));
+            lightVisible += ((columnLights.enabled ? exitTarget : 0) - lightVisible) * lightEase;
+            if (exitTarget === 0) lightHovered = -1;
+            const halfHeight = (cameraSettings.frustumHeight * 0.5) / Math.max(cameraSettings.zoom, 0.001);
+            const lightTop = cameraSettings.positionY + halfHeight + (columnLights.topOffset ?? 0.4);
+            const lightBottom = cameraSettings.positionY - halfHeight * 0.95;
+            const lightHeight = Math.max(0.1, (lightTop - lightBottom) * (columnLights.coneLength ?? 0.95));
+            const sourceWidth = THREE.MathUtils.clamp(columnLights.sizeX ?? columnLights.sourceWidth ?? 0.18, 0.03, 0.7);
+            const spread = THREE.MathUtils.clamp(columnLights.spread ?? 0.25, 0, 0.85);
+            // Extra transparent margin keeps shader feathering away from the
+            // quad boundary, avoiding a visible rectangular crop.
+            const lightWidth = lightHeight * (sourceWidth + spread + 0.22);
+            for (let index = 0; index < 3; index += 1) {
+                lightProjection.set((index - 1) * (2 / 3), 0, 0.5).unproject(camera);
+                lightRay.copy(lightProjection).sub(camera.position);
+                const planeT = Math.abs(lightRay.z) > 0.0001 ? (0.6 - camera.position.z) / lightRay.z : 0;
+                const columnX = camera.position.x + lightRay.x * planeT;
+                const target = lightVisible * (lightHovered === index ? columnLights.hoverBrightness : columnLights.idleGlow);
+                lightLevels[index] += (target - lightLevels[index]) * lightEase;
+                const mesh = columnLightsMeshes[index];
+                mesh.position.set(
+                    columnX + (index - 1) * (columnLights.gap ?? 0) + (columnLights.offsetX ?? 0),
+                    lightTop - lightHeight * 0.5 + (columnLights.offsetY ?? 0),
+                    0.65 + (columnLights.offsetZ ?? 0)
+                );
+                mesh.rotation.z = THREE.MathUtils.degToRad(columnLights.rotationZ ?? 0);
+                mesh.scale.set(lightWidth, lightHeight, 1);
+                mesh.material.uniforms.uColor.value.set(columnLights.color);
+                mesh.material.uniforms.uIntensity.value = Math.min(1, Math.max(0, lightLevels[index]) * 0.2);
+                mesh.material.uniforms.uTime.value = elapsed;
+                mesh.material.uniforms.uSourceWidth.value = sourceWidth / Math.max(sourceWidth + spread + 0.22, 0.01);
+                mesh.material.uniforms.uSpread.value = spread / Math.max(sourceWidth + spread + 0.22, 0.01);
+                mesh.material.uniforms.uSoftness.value = columnLights.edgeSoftness ?? 0.075;
+                mesh.material.uniforms.uTurbulence.value = columnLights.turbulence ?? 0.5;
+                mesh.material.uniforms.uFloorGlow.value = columnLights.floorGlow ?? 0.7;
+                mesh.visible = columnLights.showShaft !== false && lightLevels[index] > 0.003 && !isChallengesPage;
+            }
             particleGeometry.setDrawRange(0, particles.enabled ? Math.min(particleCount, Math.floor(particles.count)) : 0);
             particleMaterial.uniforms.uTime.value = elapsed;
             particleMaterial.uniforms.uSpeed.value = particles.speed;
@@ -359,6 +527,42 @@
             liquidPass.uniforms.uSpeed.value = liquidFilter.speed;
             liquidPass.uniforms.uComplexity.value = liquidFilter.complexity;
 
+            if (isChallengesPage) {
+                raycaster.setFromCamera(mouse, camera);
+                const activeMeshes = seaBedChallenges.cellMeshes.filter((m) => m.visible);
+                const intersects = raycaster.intersectObjects(activeMeshes, false);
+                let hit = -1;
+                if (intersects.length > 0) {
+                    for (const isect of intersects) {
+                        const idx = isect.object.userData.challengeIndex;
+                        const pt = new THREE.Vector2(isect.point.x, isect.point.y);
+                        const sdf = seaBedChallenges.evaluateSdf(idx, pt);
+                        if (sdf <= 0.0) {
+                            hit = idx;
+                            break;
+                        }
+                    }
+                }
+                if (hit !== seaBedChallenges.hoveredIndex) {
+                    seaBedChallenges.setHoveredIndex(hit);
+                    window.dispatchEvent(
+                        new CustomEvent("argo-challenge-hover", { detail: { index: hit } })
+                    );
+                }
+                document.body.style.cursor = hit >= 0 ? "pointer" : "";
+            } else {
+                if (seaBedChallenges.hoveredIndex !== -1) {
+                    seaBedChallenges.setHoveredIndex(-1);
+                }
+                if (document.body.style.cursor === "pointer") {
+                    document.body.style.cursor = "";
+                }
+            }
+
+            const aspect = (lastWidth || 1) / (lastHeight || 1);
+            const count = getGroup("challenges")?.displayCount ?? 6;
+            seaBedChallenges.update(isChallengesPage, count, aspect, cameraSettings.frustumHeight);
+
             resize();
             composer.render();
             raf = requestAnimationFrame(frame);
@@ -368,8 +572,16 @@
         return () => {
             cancelAnimationFrame(raf);
             document.removeEventListener("argo-vehicle-stage", handleVehicleStage);
+            document.removeEventListener("argo-column-hover", handleColumnHover);
             document.removeEventListener("argo-shake", handleShake);
+            window.removeEventListener("pointermove", handlePointerMove);
+            window.removeEventListener("pointerleave", handlePointerLeave);
+            window.removeEventListener("click", handleClick);
+            if (document.body.style.cursor === "pointer") {
+                document.body.style.cursor = "";
+            }
             observer.disconnect();
+            seaBedChallenges.dispose();
             scene.traverse((object) => {
                 object.geometry?.dispose?.();
                 if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
