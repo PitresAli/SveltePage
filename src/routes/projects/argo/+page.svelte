@@ -2,12 +2,14 @@
     import { onMount, untrack } from "svelte";
     import { fade } from "svelte/transition";
     import { page } from "$app/state";
+    import { goto, replaceState } from "$app/navigation";
     import { argoChallenges, argoDesigns } from "$lib/argoContent.svelte.js";
     import { buildLog } from "$lib/changelogEntries.svelte.js";
     import { uiState, getGroup } from "$lib/argo/worldSettings.svelte.js";
     import LiquidGlass from "$lib/components/LiquidGlass.svelte";
 
     const LAST_SLIDE = 3;
+    const COLUMN_EXIT_DURATION = 420;
 
     function getSlideFromUrl(url) {
         if (!url) return null;
@@ -30,6 +32,7 @@
     let tugStartX = 0;
     let tugStartY = 0;
     let tugging = false;
+    let navigatingToColumn = $state(false);
 
     function syncUrl(targetSlide) {
         if (typeof window === "undefined") return;
@@ -38,23 +41,16 @@
             if (targetSlide === 0) {
                 if (url.searchParams.has("slide")) {
                     url.searchParams.delete("slide");
-                    window.history.replaceState({}, "", url.pathname + (url.search ? url.search : ""));
+                    replaceState(url, page.state);
                 }
             } else {
                 url.searchParams.set("slide", String(targetSlide));
-                window.history.replaceState({}, "", url.pathname + url.search);
+                replaceState(url, page.state);
             }
         } catch {
             /* ignore */
         }
     }
-
-    $effect(() => {
-        const urlSlide = getSlideFromUrl(page.url);
-        if (urlSlide !== null && urlSlide !== slide) {
-            slide = urlSlide;
-        }
-    });
 
     function dispatchTug(detail) {
         if (typeof document === "undefined") return;
@@ -63,6 +59,18 @@
     function hoverColumn(index) {
         if (typeof document === "undefined") return;
         document.dispatchEvent(new CustomEvent("argo-column-hover", { detail: { index } }));
+    }
+    async function navigateColumn(event, href) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (navigatingToColumn) return;
+        navigatingToColumn = true;
+        hoverColumn(-1);
+        document.dispatchEvent(new CustomEvent("argo-column-navigate"));
+        // Navigation begins only after the current slide has finished leaving,
+        // so outgoing and incoming content never occupy the scene together.
+        await new Promise((resolve) => setTimeout(resolve, COLUMN_EXIT_DURATION));
+        await goto(href);
     }
     const effectiveIsMobile = $derived(uiState.screenIsMobile || uiState.editMode === "mobile");
 
@@ -235,6 +243,7 @@
     class="presentation"
     class:force-mobile={effectiveIsMobile}
     class:tuggable={slide !== LAST_SLIDE}
+    class:navigating-to-column={navigatingToColumn}
     role="region"
     aria-label="ARGO project presentation"
     onwheel={handleWheel}
@@ -332,6 +341,7 @@
                 {#each entries as entry, i}
                     <a
                         href={entry.href}
+                        onclick={(event) => navigateColumn(event, entry.href)}
                         onmouseenter={() => hoverColumn(i)}
                         onmouseleave={() => hoverColumn(-1)}
                         onfocus={() => hoverColumn(i)}
@@ -372,7 +382,10 @@
         place-items: center;
         text-shadow: 0 4px 28px rgba(0, 2, 8, 0.96), 0 1px 4px #000;
         z-index: 2;
+        transition: opacity 320ms cubic-bezier(0.4, 0, 0.2, 1);
     }
+
+    .presentation.navigating-to-column .slide { opacity: 0; }
 
     .slide--hero { align-self: end; padding-bottom: clamp(2rem, 7vh, 5.5rem); }
 

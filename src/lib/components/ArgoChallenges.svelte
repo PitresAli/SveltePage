@@ -110,7 +110,7 @@
 {#if displayedChallenges.length > 0}
     <div class="challenges-page">
         <!-- Title positioned under the top back button matching projects page structure -->
-        <header class="challenges-head">
+        <header class="challenges-head" transition:fade={{ duration: 520 }}>
             <h1 class="challenges-title">challenges</h1>
         </header>
 

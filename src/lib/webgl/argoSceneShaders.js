@@ -1,3 +1,5 @@
+import * as THREE from "three";
+
 export const CAUSTIC_GLSL = `
 void argoWaveTerm(vec2 q, vec2 direction, float frequency, float amplitude, float speed, float phaseOffset, float time, float packetGain, inout float height, inout vec2 gradient) {
     direction = normalize(direction);
@@ -184,6 +186,27 @@ export const LIQUID_POST_SHADER = {
             float safeEdge=smoothstep(0.0,0.055,min(edge.x,edge.y));
             vec2 uv=vUv+warp*uStrength*0.075*safeEdge;
             gl_FragColor=texture2D(tDiffuse,uv);
+        }
+    `,
+};
+
+export const CAMERA_LENS_SHADER = {
+    uniforms: {
+        tDiffuse: { value: null }, uEnabled: { value: 0 }, uStrength: { value: 0.18 },
+        uCubicStrength: { value: 0.04 }, uZoom: { value: 1.12 }, uAspect: { value: 1 },
+        uCenter: { value: new THREE.Vector2(0, 0) },
+    },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader: `
+        precision highp float; varying vec2 vUv; uniform sampler2D tDiffuse;
+        uniform float uEnabled, uStrength, uCubicStrength, uZoom, uAspect; uniform vec2 uCenter;
+        void main(){
+            if(uEnabled < 0.5){ gl_FragColor=texture2D(tDiffuse,vUv); return; }
+            vec2 p=vUv*2.0-1.0-uCenter; p.x*=uAspect; float r2=dot(p,p);
+            p*=1.0+uStrength*r2+uCubicStrength*r2*r2; p/=max(uZoom,0.01); p.x/=uAspect;
+            vec2 uv=(p+uCenter+1.0)*0.5;
+            float inside=step(0.0,uv.x)*step(0.0,uv.y)*step(uv.x,1.0)*step(uv.y,1.0);
+            gl_FragColor=texture2D(tDiffuse,clamp(uv,0.0,1.0))*inside;
         }
     `,
 };

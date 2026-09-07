@@ -17,10 +17,14 @@ function smax(a, b, k) {
 
 const CELL_VERTEX = `
 varying vec2 vWorld;
+varying vec2 vLayer;
+uniform vec2 uThisCenter;
+uniform float uQuadSize;
 
 void main() {
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vWorld = worldPos.xy;
+    vLayer = uThisCenter + position.xy * uQuadSize;
     gl_Position = projectionMatrix * viewMatrix * worldPos;
 }
 `;
@@ -28,6 +32,7 @@ void main() {
 const CELL_FRAGMENT = `
 precision highp float;
 varying vec2 vWorld;
+varying vec2 vLayer;
 
 uniform sampler2D uTexture;
 uniform float uHovered;
@@ -56,6 +61,7 @@ uniform float uRimIntensity;
 uniform float uHoverGlow;
 uniform float uEdgeSoftness;
 uniform float uDiscOpacity;
+uniform float uLayerOpacity;
 
 // Caustics & underwater uniforms shared with sea floor
 uniform float uTime, uCausticIntensity, uCausticScale, uCausticFlow, uWaveAmplitude, uWavePacket, uWavePeriod;
@@ -112,14 +118,14 @@ float sdOrganicVoronoi(vec2 p) {
 }
 
 void main() {
-    float sdf = sdOrganicVoronoi(vWorld);
+    float sdf = sdOrganicVoronoi(vLayer);
 
     // Alpha mask along the organic Voronoi boundary
-    float alpha = smoothstep(0.0, -max(uEdgeSoftness, 0.002), sdf) * uDiscOpacity;
+    float alpha = smoothstep(0.0, -max(uEdgeSoftness, 0.002), sdf) * uDiscOpacity * uLayerOpacity;
     if (alpha <= 0.001) discard;
 
     // Aspect-correct texture sampling centered on uThisCenter
-    vec2 localOffset = vWorld - uThisCenter;
+    vec2 localOffset = vLayer - uThisCenter;
     vec2 texUv = localOffset / (uMaxRadius * 2.0) + vec2(0.5);
     texUv = clamp(texUv, 0.0, 1.0);
 
@@ -152,7 +158,7 @@ void main() {
     col += rimColor * rim * (uRimIntensity + uHovered * uHoverGlow);
 
     // ─── PHYSICAL SEA FLOOR CAUSTICS ON CELLS ───
-    float caustic = argoCaustic(vWorld, uSeabedDepth, uTime) * uCausticIntensity;
+    float caustic = argoCaustic(vLayer, uSeabedDepth, uTime) * uCausticIntensity;
     col += uCausticColor * caustic * uCellCausticIntensity;
 
     // Underwater optical depth / fog transmittance
@@ -176,7 +182,7 @@ export class SeaBedChallengesLayer {
         this.camera = camera;
         this.causticUniforms = causticUniforms;
         this.group = new THREE.Group();
-        this.group.position.z = -2.30; // Resting right on top of seabed floor at z = -2.35
+        this.group.position.z = -2.30;
         this.scene.add(this.group);
 
         this.cellMeshes = [];
@@ -187,6 +193,7 @@ export class SeaBedChallengesLayer {
 
         this.hoveredIndex = -1;
         this.hoverValues = [0, 0, 0, 0, 0, 0, 0, 0];
+        this.visibility = 0;
 
         // Centers in world space
         this.allCenters = [];
@@ -215,6 +222,15 @@ export class SeaBedChallengesLayer {
             uEdgeSoftness: { value: 0.012 },
             uDiscOpacity: { value: 1.0 },
         };
+
+        // The cells need an independent optical profile: sharing these objects
+        // with the floor made every challenge adjustment alter the whole scene.
+        this.cellCausticUniforms = {};
+        for (const [name, uniform] of Object.entries(causticUniforms)) {
+            this.cellCausticUniforms[name] = {
+                value: uniform.value?.clone ? uniform.value.clone() : uniform.value,
+            };
+        }
 
         this.initCells();
     }
@@ -248,6 +264,7 @@ export class SeaBedChallengesLayer {
                     uTint: { value: tintVec },
                     uAccent: { value: accentColor },
                     uThisCenter: { value: this.allCenters[i] },
+                    uQuadSize: { value: 1 },
                     uAllCenters: { value: this.allCenters },
                     uCellCount: { value: 6 },
                     uThisCellIndex: { value: i },
@@ -255,7 +272,8 @@ export class SeaBedChallengesLayer {
                     uSmoothness: { value: 0.10 },
                     uMaxRadius: { value: 0.40 },
                     ...this.challengeUniforms,
-                    ...this.causticUniforms,
+                    uLayerOpacity: { value: 0 },
+                    ...this.cellCausticUniforms,
                 },
                 transparent: true,
                 depthWrite: false,
@@ -302,9 +320,14 @@ export class SeaBedChallengesLayer {
         return smax(voronoiSDF, outerSDF, k);
     }
 
-    update(active, count, aspect, frustumHeight) {
-        this.group.visible = active;
-        if (!active) return;
+    update(active, count, aspect, frustumHeight, elapsed = 0) {
+        this.visibility += ((active ? 1 : 0) - this.visibility) * (active ? 0.045 : 0.14);
+        if (!active && this.visibility < 0.002) {
+            this.visibility = 0;
+            this.group.visible = false;
+            return;
+        }
+        this.group.visible = true;
 
         const effectiveZoom = this.camera.zoom || 1.0;
         const worldH = frustumHeight / effectiveZoom;
@@ -318,6 +341,9 @@ export class SeaBedChallengesLayer {
         const availH = worldH * (isPortrait ? 0.76 : 0.66);
 
         const ch = getGroup("challenges") || {};
+        const globalCaustics = getGroup("caustics") || {};
+        const colors = getGroup("colors") || {};
+        const fog = getGroup("fog") || {};
         const userMaxRadius = ch.maxRadius ?? 175;
         const userSpacing = ch.spacing ?? 1.02;
         const userGap = ch.gap ?? 18;
@@ -327,6 +353,15 @@ export class SeaBedChallengesLayer {
         let baseD = 0.4;
         const yCenter = (worldH * -0.035) + (ch.offsetY ?? -0.04);
         const xCenter = ch.offsetX ?? 0;
+
+        this.group.position.set(ch.layerPositionX ?? 0, ch.layerPositionY ?? 0, ch.layerPositionZ ?? -2.30);
+        this.group.rotation.set(
+            THREE.MathUtils.degToRad(ch.layerRotationX ?? -58),
+            THREE.MathUtils.degToRad(ch.layerRotationY ?? 0),
+            THREE.MathUtils.degToRad(ch.layerRotationZ ?? 0),
+            "ZYX",
+        );
+        this.group.scale.set(ch.layerScaleX ?? 1, ch.layerScaleY ?? 1, ch.layerScaleZ ?? 1);
 
         if (!isPortrait) {
             // Landscape 2-axis symmetrical layouts
@@ -412,12 +447,36 @@ export class SeaBedChallengesLayer {
         this.challengeUniforms.uAmbient.value = ch.ambient ?? 0.15;
         this.challengeUniforms.uFogBlend.value = ch.fogBlend ?? 0.2;
         this.challengeUniforms.uTintStrength.value = ch.tintStrength ?? 0.25;
-        this.challengeUniforms.uCellCausticIntensity.value = ch.causticIntensity ?? 1.4;
+        this.challengeUniforms.uCellCausticIntensity.value = 1.0;
         this.challengeUniforms.uRimWidth.value = (ch.rimWidth ?? 0.10) * baseD;
         this.challengeUniforms.uRimIntensity.value = ch.rimIntensity ?? 0.85;
         this.challengeUniforms.uHoverGlow.value = ch.hoverGlow ?? 1.2;
         this.challengeUniforms.uEdgeSoftness.value = (ch.edgeSoftness ?? 0.035) * baseD;
         this.challengeUniforms.uDiscOpacity.value = ch.discOpacity ?? 1.0;
+
+        const cu = this.cellCausticUniforms;
+        cu.uTime.value = elapsed * (ch.causticSpeed ?? globalCaustics.speed ?? 0.52);
+        cu.uCausticColor.value.set(ch.causticColor ?? colors.causticColor ?? "#bcd8ff");
+        cu.uStretchX.value = ch.causticStretchX ?? globalCaustics.stretchX ?? 1;
+        cu.uStretchY.value = ch.causticStretchY ?? globalCaustics.stretchY ?? 1;
+        cu.uCausticIntensity.value = ch.causticEnabled === false ? 0 : (ch.causticIntensity ?? 1.4);
+        cu.uCausticScale.value = ch.causticScale ?? globalCaustics.scale ?? 1.35;
+        cu.uCausticFlow.value = ch.causticFlow ?? globalCaustics.flow ?? 1.15;
+        cu.uWaveAmplitude.value = ch.causticSurfaceAmplitude ?? globalCaustics.surfaceAmplitude ?? 1.15;
+        cu.uWavePacket.value = ch.causticPulseAmount ?? globalCaustics.pulseAmount ?? 0.46;
+        cu.uWavePeriod.value = ch.causticPulsePeriod ?? globalCaustics.pulsePeriod ?? 10;
+        cu.uNormalStrength.value = ch.causticNormalStrength ?? globalCaustics.normalStrength ?? 2.1;
+        cu.uSeabedDepth.value = ch.causticDepth ?? globalCaustics.seabedDepth ?? 2.8;
+        cu.uWaterIor.value = ch.causticWaterIor ?? globalCaustics.waterIor ?? 1.333;
+        cu.uSunX.value = ch.causticSunX ?? globalCaustics.sunX ?? -0.16;
+        cu.uSunY.value = ch.causticSunY ?? globalCaustics.sunY ?? 0.11;
+        cu.uSunSize.value = ch.causticSunSize ?? globalCaustics.sunSize ?? 0.53;
+        cu.uFocusThreshold.value = ch.causticFocusThreshold ?? globalCaustics.focusThreshold ?? 1.08;
+        cu.uFocusRange.value = ch.causticFocusRange ?? globalCaustics.focusRange ?? 1.5;
+        cu.uCausticSharpness.value = ch.causticSharpness ?? globalCaustics.sharpness ?? 2.35;
+        cu.uHaloStrength.value = ch.causticHaloStrength ?? globalCaustics.haloStrength ?? 0.08;
+        cu.uAbsorption.value = ch.causticAbsorption ?? globalCaustics.absorption ?? 0.22;
+        cu.uFogEnabled.value = fog.enabled ? 1 : 0;
 
         // Update centers array
         for (let i = 0; i < clampedCount; i++) {
@@ -443,6 +502,7 @@ export class SeaBedChallengesLayer {
 
             // Update Voronoi metrics on material
             const mat = this.materials[i];
+            mat.uniforms.uLayerOpacity.value = THREE.MathUtils.clamp(this.visibility * 1.55 - i * 0.09, 0, 1);
             mat.uniforms.uCellCount.value = clampedCount;
             mat.uniforms.uGap.value = worldGap;
             mat.uniforms.uSmoothness.value = worldSmoothness;
@@ -455,6 +515,7 @@ export class SeaBedChallengesLayer {
             mat.uniforms.uHovered.value = this.hoverValues[i];
 
             const currentSize = meshQuadSize * (1.0 + (hoverScaleFactor - 1.0) * this.hoverValues[i]);
+            mat.uniforms.uQuadSize.value = currentSize;
             mesh.scale.set(currentSize, currentSize, 1);
         }
     }

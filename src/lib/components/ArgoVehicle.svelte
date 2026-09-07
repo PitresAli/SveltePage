@@ -16,6 +16,7 @@
         PARTICLE_VERTEX,
         PARTICLE_FRAGMENT,
         LIQUID_POST_SHADER,
+        CAMERA_LENS_SHADER,
     } from "$lib/webgl/argoSceneShaders.js";
     import { SeaBedChallengesLayer } from "$lib/argo/argoSeaBedChallenges.js";
 
@@ -24,6 +25,10 @@
     const isChallengesPage = $derived(
         Boolean(page.url?.pathname?.includes("/projects/argo/challenges")) ||
         page.route?.id === "/projects/argo/challenges"
+    );
+    const isColumnPage = $derived(
+        Boolean(page.route?.id && page.route.id !== "/projects/argo") ||
+        (page.url.pathname !== "/projects/argo" && page.url.pathname !== "/projects/argo/")
     );
 
     onMount(() => {
@@ -48,6 +53,8 @@
         composer.addPass(new RenderPass(scene, camera));
         const liquidPass = new ShaderPass(LIQUID_POST_SHADER);
         composer.addPass(liquidPass);
+        const lensPass = new ShaderPass(CAMERA_LENS_SHADER);
+        composer.addPass(lensPass);
         composer.addPass(new OutputPass());
 
         const causticUniforms = {
@@ -140,6 +147,9 @@
         let vehicleShader = null;
         let exitTarget = 0;
         let exitProgress = 0;
+        let routeExitProgress = isColumnPage ? 1 : 0;
+        let pendingColumnNavigation = false;
+        let leavingColumnPage = false;
         let particleBurst = 0;
 
         const loader = new STLLoader();
@@ -222,7 +232,16 @@
         }
         document.addEventListener("argo-vehicle-stage", handleVehicleStage);
         document.addEventListener("argo-column-hover", handleColumnHover);
+        function handleColumnNavigate() {
+            pendingColumnNavigation = true;
+        }
+        function handleColumnLeave() {
+            leavingColumnPage = true;
+            seaBedChallenges.setHoveredIndex(-1);
+        }
         document.addEventListener("argo-shake", handleShake);
+        document.addEventListener("argo-column-navigate", handleColumnNavigate);
+        document.addEventListener("argo-column-leave", handleColumnLeave);
 
         // Smooth area-light projections for slide 3. These are camera-facing
         // shader surfaces, so there are no polygonal cone silhouettes.
@@ -302,24 +321,76 @@
 
         const raycaster = new THREE.Raycaster();
         const mouse = new THREE.Vector2(-10, -10);
+        const rawPointer = new THREE.Vector2(-10, -10);
+
+        const fract = (value) => value - Math.floor(value);
+        function hash21(x, y) {
+            let px = fract(x * 123.34), py = fract(y * 456.21);
+            const d = px * (px + 45.32) + py * (py + 45.32);
+            return fract((px + d) * (py + d));
+        }
+        function noise2(x, y) {
+            const ix = Math.floor(x), iy = Math.floor(y);
+            let fx = fract(x), fy = fract(y);
+            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+            const a = THREE.MathUtils.lerp(hash21(ix, iy), hash21(ix + 1, iy), fx);
+            const b = THREE.MathUtils.lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), fx);
+            return THREE.MathUtils.lerp(a, b, fy);
+        }
+        function fbm(x, y, complexity) {
+            let value = 0, amplitude = 0.5;
+            for (let i = 0; i < 5; i += 1) {
+                if (i >= complexity + 1) break;
+                value += noise2(x, y) * amplitude;
+                const nextX = (0.8 * x - 0.6 * y) * 2.03 + 17.1;
+                y = (0.6 * x + 0.8 * y) * 2.03 + 17.1; x = nextX; amplitude *= 0.5;
+            }
+            return value;
+        }
+        function updatePickingPointer(elapsed, aspect, lens, liquid) {
+            if (rawPointer.x < -2) { mouse.copy(rawPointer); return; }
+            let x = rawPointer.x, y = rawPointer.y;
+            if (lens.enabled) {
+                let px = x - lens.centerX, py = y - lens.centerY;
+                px *= aspect;
+                const r2 = px * px + py * py;
+                const factor = 1 + lens.strength * r2 + lens.cubicStrength * r2 * r2;
+                px = px * factor / Math.max(lens.zoom, 0.01);
+                py = py * factor / Math.max(lens.zoom, 0.01);
+                x = px / aspect + lens.centerX; y = py + lens.centerY;
+            }
+            if (liquid.enabled) {
+                const ux = x * 0.5 + 0.5, uy = y * 0.5 + 0.5;
+                const t = elapsed * liquid.speed * 0.12, scale = liquid.scale;
+                const wx = fbm(ux * scale + t, uy * scale - t * 0.7, liquid.complexity) - 0.5;
+                const wy = fbm(ux * scale + 19.4 - t * 0.6, uy * scale - 7.2 + t, liquid.complexity) - 0.5;
+                const edge = Math.min(0.5 - Math.abs(ux - 0.5), 0.5 - Math.abs(uy - 0.5));
+                const safeEdge = THREE.MathUtils.smoothstep(edge, 0, 0.055);
+                x = (ux + wx * liquid.strength * 0.075 * safeEdge) * 2 - 1;
+                y = (uy + wy * liquid.strength * 0.075 * safeEdge) * 2 - 1;
+            }
+            mouse.set(x, y);
+        }
 
         function handlePointerMove(e) {
             if (!isChallengesPage) return;
-            if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout")) {
+            if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout, .toolbox, .toolbox-trigger")) {
+                rawPointer.set(-10, -10);
                 mouse.set(-10, -10);
                 return;
             }
-            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            rawPointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            rawPointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
         }
 
         function handlePointerLeave() {
+            rawPointer.set(-10, -10);
             mouse.set(-10, -10);
         }
 
         function handleClick(e) {
             if (!isChallengesPage) return;
-            if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout")) {
+            if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout, .toolbox, .toolbox-trigger")) {
                 return;
             }
             if (seaBedChallenges.hoveredIndex >= 0) {
@@ -386,6 +457,7 @@
             const colors = getGroup("colors");
             const particles = getGroup("particles");
             const liquidFilter = getGroup("liquidFilter");
+            const lens = getGroup("cameraLens");
             const render = getGroup("render");
 
             causticUniforms.uTime.value = elapsed * c.speed;
@@ -445,9 +517,13 @@
                 Math.sin(elevation) * 8,
             );
             sun.color.set(v.sunColor);
-            sun.intensity = v.sunIntensity * (isChallengesPage ? 1.0 : Math.max(0, 1 - exitProgress * 1.2));
+            sun.intensity = v.sunIntensity * Math.max(0, 1 - Math.max(exitProgress, routeExitProgress) * 1.2);
 
             exitProgress += (exitTarget - exitProgress) * 0.055;
+            if (isColumnPage) pendingColumnNavigation = false;
+            else leavingColumnPage = false;
+            const routeExitTarget = isColumnPage || pendingColumnNavigation ? 1 : 0;
+            routeExitProgress += (routeExitTarget - routeExitProgress) * 0.15;
             const swayTime = elapsed * v.swaySpeed;
             if (model) {
                 const spread = v.anchorSpread;
@@ -466,12 +542,12 @@
                 rig.position.y += (v.positionY + centerHeight * v.heave - rig.position.y) * ease;
                 rig.position.z = v.positionZ;
                 rig.scale.setScalar(v.scale);
-                model.visible = v.enabled && !isChallengesPage;
+                model.visible = v.enabled && routeExitProgress < 0.995;
                 model.material.color.set(v.color);
                 model.material.roughness = v.roughness;
                 model.material.metalness = v.metalness;
                 model.material.clearcoat = v.clearcoat;
-                model.material.opacity = 1;
+                model.material.opacity = Math.max(0, 1 - routeExitProgress);
             }
 
             particleBurst *= 0.94;
@@ -527,7 +603,16 @@
             liquidPass.uniforms.uSpeed.value = liquidFilter.speed;
             liquidPass.uniforms.uComplexity.value = liquidFilter.complexity;
 
-            if (isChallengesPage) {
+            const aspect = (lastWidth || 1) / (lastHeight || 1);
+            lensPass.uniforms.uEnabled.value = lens.enabled ? 1 : 0;
+            lensPass.uniforms.uStrength.value = lens.strength;
+            lensPass.uniforms.uCubicStrength.value = lens.cubicStrength;
+            lensPass.uniforms.uZoom.value = lens.zoom;
+            lensPass.uniforms.uAspect.value = aspect;
+            lensPass.uniforms.uCenter.value.set(lens.centerX, lens.centerY);
+
+            if (isChallengesPage && !leavingColumnPage) {
+                updatePickingPointer(elapsed, aspect, lens, liquidFilter);
                 raycaster.setFromCamera(mouse, camera);
                 const activeMeshes = seaBedChallenges.cellMeshes.filter((m) => m.visible);
                 const intersects = raycaster.intersectObjects(activeMeshes, false);
@@ -535,7 +620,8 @@
                 if (intersects.length > 0) {
                     for (const isect of intersects) {
                         const idx = isect.object.userData.challengeIndex;
-                        const pt = new THREE.Vector2(isect.point.x, isect.point.y);
+                        const localPoint = seaBedChallenges.group.worldToLocal(isect.point.clone());
+                        const pt = new THREE.Vector2(localPoint.x, localPoint.y);
                         const sdf = seaBedChallenges.evaluateSdf(idx, pt);
                         if (sdf <= 0.0) {
                             hit = idx;
@@ -559,9 +645,8 @@
                 }
             }
 
-            const aspect = (lastWidth || 1) / (lastHeight || 1);
             const count = getGroup("challenges")?.displayCount ?? 6;
-            seaBedChallenges.update(isChallengesPage, count, aspect, cameraSettings.frustumHeight);
+            seaBedChallenges.update(isChallengesPage && !leavingColumnPage, count, aspect, cameraSettings.frustumHeight, elapsed);
 
             resize();
             composer.render();
@@ -574,6 +659,8 @@
             document.removeEventListener("argo-vehicle-stage", handleVehicleStage);
             document.removeEventListener("argo-column-hover", handleColumnHover);
             document.removeEventListener("argo-shake", handleShake);
+            document.removeEventListener("argo-column-navigate", handleColumnNavigate);
+            document.removeEventListener("argo-column-leave", handleColumnLeave);
             window.removeEventListener("pointermove", handlePointerMove);
             window.removeEventListener("pointerleave", handlePointerLeave);
             window.removeEventListener("click", handleClick);
