@@ -1,4 +1,5 @@
 <script>
+ import ToolboxNavigation from "./ToolboxNavigation.svelte";
     /**
      * Compact inspector for the /about skybox.
      *
@@ -76,6 +77,7 @@
         <button class="reset" onclick={onReset}>reset</button>
     </header>
 
+    <ToolboxNavigation/>
     <div class="scroll">
         {#each GROUPS as group}
             <section>

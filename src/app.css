@@ -82,3 +82,26 @@
   direction: ltr;
   -webkit-font-smoothing: antialiased;
 }
+
+/* Contact scene post-processing stays outside the toolbox so its controls
+   remain visually neutral while the full scene is graded. */
+.contact-page .grade-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.contact-page .graded-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.contact-page .grade-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: 2500;
+  pointer-events: none;
+}

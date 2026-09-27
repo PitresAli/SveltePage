@@ -1,4 +1,5 @@
 <script>
+ import ToolboxNavigation from "./ToolboxNavigation.svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
     import { fade, slide } from "svelte/transition";
 
@@ -194,6 +195,7 @@
             >
         </div>
 
+    <ToolboxNavigation/>
         <div class="panel-content">
             {#each controls as control}
                 {#if control.section}

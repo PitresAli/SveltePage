@@ -224,7 +224,7 @@ void main() {
     float sdf = sdCircle(toCenter, radius);
 
     // Anti-aliased edge (smooth instead of discard)
-    float aa = smoothstep(0.002, -0.002, sdf);
+    float aa = 1.0 - smoothstep(-0.002, 0.002, sdf);
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
@@ -387,6 +387,7 @@ out vec4 fragColor;
 uniform sampler2D u_texture;
 uniform sampler2D u_textureOld;
 uniform sampler2D u_blurred;
+uniform sampler2D u_textMask;
 
 // Resolution & time
 uniform vec2 u_resolution;
@@ -452,6 +453,10 @@ uniform float u_textHoverIndex;
 uniform float u_textHoverEdgeOnly;
 uniform float u_textHoverEdgeWidth;
 uniform float u_textHoverIntensity;
+uniform vec4 u_textHoverBounds0;
+uniform vec4 u_textHoverBounds1;
+uniform vec4 u_textHoverBounds2;
+uniform vec4 u_textHoverBounds3;
 uniform float u_textContentTop;
 uniform float u_textLineGap;
 uniform vec4 u_textStretch;
@@ -596,6 +601,14 @@ float vec2ToAngle(vec2 v) {
     return angle;
 }
 
+float textBoundsMask(vec4 bounds, vec2 point, float feather) {
+    if (bounds.z <= bounds.x || bounds.w <= bounds.y) return 0.0;
+    return smoothstep(bounds.x - feather, bounds.x + feather, point.x)
+        * (1.0 - smoothstep(bounds.z - feather, bounds.z + feather, point.x))
+        * smoothstep(bounds.y - feather, bounds.y + feather, point.y)
+        * (1.0 - smoothstep(bounds.w - feather, bounds.w + feather, point.y));
+}
+
 // ──────── Chromatic dispersion sampling ────────
 vec4 getTextureDispersionPoly(
     sampler2D texSharp,
@@ -641,8 +654,8 @@ void main() {
     // The band is wider than a single pixel because these shapes taper to very
     // acute points, and a 1px ramp leaves those tips crawling with aliasing as
     // the shape animates. Still comfortably inside the rasterisation margin.
-    float maskAa = smoothstep(1.75, -1.75, rawSdf);
-    float aa = smoothstep(1.75, -1.75, sdf) * maskAa;
+    float maskAa = 1.0 - smoothstep(-1.75, 1.75, rawSdf);
+    float aa = (1.0 - smoothstep(-1.75, 1.75, sdf)) * maskAa;
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;
@@ -679,8 +692,9 @@ void main() {
         : rowIndex < 2.5 ? u_textStretch.z : u_textStretch.w;
     float alignmentAnchor = u_textAlignment < 0.5 ? 0.025
         : u_textAlignment < 1.5 ? 0.5 : 0.975;
-    boxUV.x = alignmentAnchor + (boxUV.x - u_textOffset.x - alignmentAnchor) / max(rowStretch, 1.0);
-    boxUV.y = clamp(boxUV.y + u_textOffset.y, 0.0, 1.0);
+    // Text layout now happens while building the source texture. Transforming
+    // boxUV here also moved the stars and planet, which made a text offset act
+    // like a full-page camera control.
 
     // Texture UVs with aspect correction
     vec2 texUVNew = applyTransform(getTexUV(boxUV, u_textureSize, u_cellBox.zw), u_imageTransform, u_imageRotation);
@@ -776,6 +790,7 @@ void main() {
 
     vec4 refractedNew;
     vec4 refractedOld;
+    vec2 textMaskUV;
 
     if (combinedEdgeFactor > 0.0) {
         // Edge zone: Snell refraction dominates
@@ -789,6 +804,9 @@ void main() {
                 texUVOld + lensOffset, combinedNormal, combinedEdgeFactor, dispersionAmount * 2.0
             )
             : refractedNew;
+        textMaskUV = texUVNew + lensOffset
+            - combinedNormal * combinedEdgeFactor * 0.25
+                * (1.0 - u_dispersionG * dispersionAmount * 2.0);
     } else {
         // Interior: spherical lens displacement + blur frosting
         vec2 disp = lensOffset * 3.0;
@@ -812,6 +830,7 @@ void main() {
         } else {
             refractedOld = refractedNew;
         }
+        textMaskUV = texUVNew + disp;
     }
 
     vec4 refractedColor = mix(refractedOld, refractedNew, u_imageMix);
@@ -883,34 +902,55 @@ void main() {
     // stays inside the refracted glyphs and never requires replacing the source
     // texture on hover or on each animation tick.
     if (u_textSunEnabled > 0.5 && u_textSunIntensity > 0.001) {
-        float textLuminance = dot(refractedNew.rgb, vec3(0.2126, 0.7152, 0.0722));
-        float textAA = max(fwidth(textLuminance) * 1.75, 0.008);
-        float textMask = smoothstep(0.18 - textAA, 0.48 + textAA, textLuminance);
-        float textEdgeHalfWidth = max(u_textSunEdgeWidth * 0.22, 0.035);
-        float textEdge = smoothstep(0.34 - textEdgeHalfWidth - textAA, 0.34 - textEdgeHalfWidth + textAA, textLuminance)
-            * (1.0 - smoothstep(0.34 + textEdgeHalfWidth - textAA, 0.34 + textEdgeHalfWidth + textAA, textLuminance));
+        float textCoverage = texture(u_textMask, textMaskUV).r;
+        float textAA = max(fwidth(textCoverage) * 1.5, 0.01);
+        float textGradient = length(vec2(dFdx(textCoverage), dFdy(textCoverage)));
+        float gradientThreshold = mix(0.22, 0.018, clamp(u_textSunEdgeWidth, 0.0, 1.0));
+        float textEdge = smoothstep(gradientThreshold, gradientThreshold * 2.2 + 0.01, textGradient);
+        float textFill = smoothstep(0.08 - textAA, 0.55 + textAA, textCoverage);
+        vec2 textPoint = vec2(outputBoxUV.x, outputScreenY);
+        float boundsFeather = 0.006;
+        float line0 = textBoundsMask(u_textHoverBounds0, textPoint, boundsFeather);
+        float line1 = textBoundsMask(u_textHoverBounds1, textPoint, boundsFeather);
+        float line2 = textBoundsMask(u_textHoverBounds2, textPoint, boundsFeather);
+        float line3 = textBoundsMask(u_textHoverBounds3, textPoint, boundsFeather);
+        float textBounds = max(max(line0, line1), max(line2, line3));
+        vec2 local0 = (textPoint - u_textHoverBounds0.xy) / max(u_textHoverBounds0.zw - u_textHoverBounds0.xy, vec2(0.001));
+        vec2 local1 = (textPoint - u_textHoverBounds1.xy) / max(u_textHoverBounds1.zw - u_textHoverBounds1.xy, vec2(0.001));
+        vec2 local2 = (textPoint - u_textHoverBounds2.xy) / max(u_textHoverBounds2.zw - u_textHoverBounds2.xy, vec2(0.001));
+        vec2 local3 = (textPoint - u_textHoverBounds3.xy) / max(u_textHoverBounds3.zw - u_textHoverBounds3.xy, vec2(0.001));
+        float lineWeight = max(line0 + line1 + line2 + line3, 0.001);
+        vec2 localTextUV = (local0 * line0 + local1 * line1 + local2 * line2 + local3 * line3) / lineWeight;
         float animatedAngle = u_textSunAngle + u_time * u_textSunSpeed;
         vec2 sunDir = vec2(cos(animatedAngle), sin(animatedAngle));
-        float sunCoordinate = dot(outputBoxUV - 0.5, sunDir) + 0.5;
+        float sunCoordinate = dot(localTextUV - 0.5, sunDir) + 0.5;
         float sunWidth = max(u_textSunWidth, 0.005);
         float sunBand = 1.0 - smoothstep(0.0, sunWidth, abs(sunCoordinate - u_textSunPosition));
-        float sunGlyphMask = mix(textMask, textEdge, clamp(u_textSunEdgeOnly, 0.0, 1.0));
-        float sunAlpha = sunGlyphMask * sunBand * u_textSunIntensity * effectStrength;
-        finalColor.rgb += u_textSunColor * sunAlpha;
+        float sunGlyphMask = mix(textFill, textEdge, clamp(u_textSunEdgeOnly, 0.0, 1.0));
+        float sunAlpha = sunGlyphMask * textBounds * sunBand * u_textSunIntensity * effectStrength;
+        float visibleSun = clamp(sunAlpha * 1.8, 0.0, 1.0);
+        finalColor.rgb = mix(finalColor.rgb, u_textSunColor * 1.15, visibleSun * 0.55);
+        finalColor.rgb += u_textSunColor * visibleSun * 0.35;
     }
 
     // Hover is evaluated from the already-refracted glyph pixels, so the
     // light follows the bent letter edge rather than the original canvas text.
-    float hoverLineCenter = 0.5 + (u_textHoverIndex - 1.5) * 0.25 * u_textLineGap;
-    float hoverLineDistance = abs(textRowY - hoverLineCenter);
-    float hoverLineMask = 1.0 - smoothstep(0.105, 0.14, hoverLineDistance);
+    vec4 hoverBounds = u_textHoverIndex < 0.5 ? u_textHoverBounds0
+        : u_textHoverIndex < 1.5 ? u_textHoverBounds1
+        : u_textHoverIndex < 2.5 ? u_textHoverBounds2 : u_textHoverBounds3;
+    vec2 hoverPoint = vec2(outputBoxUV.x, outputScreenY);
+    float hoverFeather = 0.008;
+    float hoverLineMask = smoothstep(hoverBounds.x - hoverFeather, hoverBounds.x + hoverFeather, hoverPoint.x)
+        * (1.0 - smoothstep(hoverBounds.z - hoverFeather, hoverBounds.z + hoverFeather, hoverPoint.x))
+        * smoothstep(hoverBounds.y - hoverFeather, hoverBounds.y + hoverFeather, hoverPoint.y)
+        * (1.0 - smoothstep(hoverBounds.w - hoverFeather, hoverBounds.w + hoverFeather, hoverPoint.y));
     if (u_textHoverIndex >= 0.0 && hoverLineMask > 0.001 && u_hovered > 0.001) {
-        float hoverLuminance = dot(refractedNew.rgb, vec3(0.2126, 0.7152, 0.0722));
-        float hoverAA = max(fwidth(hoverLuminance) * 1.75, 0.008);
-        float hoverText = smoothstep(0.18 - hoverAA, 0.48 + hoverAA, hoverLuminance);
-        float hoverEdgeHalfWidth = max(u_textHoverEdgeWidth * 0.22, 0.035);
-        float hoverEdge = smoothstep(0.34 - hoverEdgeHalfWidth - hoverAA, 0.34 - hoverEdgeHalfWidth + hoverAA, hoverLuminance)
-            * (1.0 - smoothstep(0.34 + hoverEdgeHalfWidth - hoverAA, 0.34 + hoverEdgeHalfWidth + hoverAA, hoverLuminance));
+        float hoverCoverage = texture(u_textMask, textMaskUV).r;
+        float hoverAA = max(fwidth(hoverCoverage) * 1.5, 0.01);
+        float hoverText = smoothstep(0.08 - hoverAA, 0.55 + hoverAA, hoverCoverage);
+        float hoverGradient = length(vec2(dFdx(hoverCoverage), dFdy(hoverCoverage)));
+        float hoverThreshold = mix(0.22, 0.018, clamp(u_textHoverEdgeWidth, 0.0, 1.0));
+        float hoverEdge = smoothstep(hoverThreshold, hoverThreshold * 2.2 + 0.01, hoverGradient);
         float hoverMask = mix(hoverText, hoverEdge, clamp(u_textHoverEdgeOnly, 0.0, 1.0));
         finalColor.rgb += vec3(1.0, 0.82, 0.9) * hoverMask * hoverLineMask * u_textHoverIntensity * u_hovered;
     }
@@ -1141,7 +1181,7 @@ void main() {
     // Compute organic SDF
     float sdf = sdOrganicVoronoi(globalPixel);
 
-    float aa = smoothstep(2.0, -2.0, sdf);
+    float aa = 1.0 - smoothstep(-2.0, 2.0, sdf);
     if (aa < 0.001) {
         fragColor = vec4(0.0);
         return;

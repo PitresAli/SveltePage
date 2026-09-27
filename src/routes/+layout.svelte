@@ -29,14 +29,36 @@
   let { children } = $props();
 
   // One navigation rhythm everywhere: 400ms cover, route load, 300ms black hold,
-  // then a matching 400ms reveal. Keep these values in sync with the loader CSS.
-  const FADE_DURATION = 400;
+  // then a soft 900ms reveal. Keep these values in sync with the loader CSS.
+  const COVER_DURATION = 400;
+  const REVEAL_DURATION = 900;
   const MINIMUM_BLACK_SCREEN = 300;
   let revealNavigation = $state(false);
-  let showNavigationLoader = $state(false);
+  let showNavigationLoader = $state(true);
+  let initialNavigation = $state(true);
+  let concealDestination = $state(true);
+  let revealDestination = $state(false);
   let navigationBackHref = $state("/");
 
   const wait = (duration) => new Promise((resolve) => setTimeout(resolve, duration));
+
+  // GPU/image-heavy routes can opt into the same transition without revealing
+  // a half-built first frame. Put data-navigation-ready on the route root and
+  // dispatch `sveltepage:ready` after its first complete renderable frame.
+  async function waitForDestinationFrame() {
+    const routeRoot = document.querySelector("[data-navigation-ready]");
+    if (!routeRoot || routeRoot.getAttribute("data-navigation-ready") === "true") return;
+    await new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timeout);
+        document.removeEventListener("sveltepage:ready", finish);
+        resolve();
+      };
+      const timeout = setTimeout(finish, 5000);
+      document.addEventListener("sveltepage:ready", finish, { once: true });
+      if (routeRoot.getAttribute("data-navigation-ready") === "true") finish();
+    });
+  }
 
   // Navigation is intentionally coordinated here, not in individual routes. The
   // fade-out finishes before SvelteKit swaps pages; the loader remains until the
@@ -45,10 +67,14 @@
     if (!navigation.to) return;
 
     revealNavigation = false;
+    revealDestination = false;
+    if (!initialNavigation) concealDestination = false;
     showNavigationLoader = true;
+    document.documentElement.dataset.navigationCovered = 'true';
     navigationBackHref = navigation.from?.url?.pathname || "/";
     await tick();
-    await wait(FADE_DURATION);
+    await wait(COVER_DURATION);
+    concealDestination = true;
 
     const isBackToHome =
       navigation.to?.route.id === "/" && navigation.from?.route.id !== "/";
@@ -63,10 +89,18 @@
   afterNavigate(async () => {
     if (!showNavigationLoader) return;
     await tick();
+    await waitForDestinationFrame();
     await wait(MINIMUM_BLACK_SCREEN);
     revealNavigation = true;
-    await wait(700); // 300ms header hold + 400ms matching reveal
+    concealDestination = false;
+    revealDestination = true;
+    await wait(REVEAL_DURATION);
     showNavigationLoader = false;
+    initialNavigation = false;
+    revealDestination = false;
+    await tick();
+    delete document.documentElement.dataset.navigationCovered;
+    document.dispatchEvent(new CustomEvent('sveltepage:uncovered'));
   });
 
   function handleLoaderBack() {
@@ -129,7 +163,7 @@
 <div
   style="--heading-font: {currentFontState.family}; --heading-scale: {currentFontState.scale}; --heading-tracking: {currentFontState.tracking}; --heading-weight: {currentFontState.weight}; display: contents;"
 >
-  <main class="min-h-screen bg-black w-full page-main">
+  <main class="min-h-screen bg-black w-full page-main" class:destination-concealed={concealDestination} class:destination-revealing={revealDestination}>
     <div class="scroll-progress-container">
       <div class="scroll-progress-line" style="width: {scrollPercent}%;"></div>
     </div>
@@ -140,6 +174,7 @@
 {#if showNavigationLoader}
   <PageNavigationLoader
     revealing={revealNavigation}
+    initial={initialNavigation}
     onBack={handleLoaderBack}
   />
 {/if}
@@ -152,6 +187,16 @@
   /* Same reasoning as body: clip horizontally without becoming a scrollport. */
   .page-main {
     overflow-x: clip;
+  }
+
+  .page-main.destination-concealed {
+    opacity: 0;
+    transition: none;
+  }
+
+  .page-main.destination-revealing {
+    opacity: 1;
+    transition: opacity 900ms cubic-bezier(0.65, 0, 0.35, 1);
   }
 
   :global(body) {
