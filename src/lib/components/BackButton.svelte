@@ -1,6 +1,6 @@
 <script>
     import { eclipseState } from "$lib/state.svelte.js";
-    let { href = "/", onclick = null, rippleOpacityFactor = 1.0 } = $props();
+    let { href = "/", onclick = null, rippleOpacityFactor = 1.0, viewTransitionName = "back-button" } = $props();
 
     // Derived theme color matching the shine ring
     let themeColor = $derived(
@@ -43,7 +43,7 @@
     <!-- Container with aspect ratio of the SVG (221/152 ≈ 1.45) -->
     <div
         class="relative w-[70px] h-[48px] flex items-center justify-center p-2"
-        style="view-transition-name: back-button;"
+        style={viewTransitionName ? `view-transition-name: ${viewTransitionName};` : undefined}
     >
         <!-- The original back image (Now fully opaque) -->
         <img

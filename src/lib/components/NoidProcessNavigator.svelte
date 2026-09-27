@@ -1,6 +1,6 @@
 <script>
     import CylinderGlassStack from "./CylinderGlassStack.svelte";
-    import { glassSettings } from "$lib/glassSettings.svelte.js";
+    import { noidSettings } from "$lib/noidSettings.svelte.js";
     import { fade } from "svelte/transition";
     import { Spring } from "svelte/motion";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
@@ -24,14 +24,9 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "initial gestures",
-                    description: "The first marks on paper — loose, exploratory, searching for the humanoid's essential gesture. These sketches prioritize feeling over precision, capturing emotional intent before rational structure is imposed.",
-                    images: ["/images/gallery_2.png", "/images/gallery_3.png"]
-                },
-                {
-                    title: "form studies",
-                    description: "Secondary studies pushing proportions further, testing where the inhuman meets the elegant. Each line argues for a particular relationship between mass and movement — a conversation between constraint and freedom.",
-                    images: ["/images/gallery_4.png"]
+                    title: "first pose",
+                    description: "Early NOID sketch and pose exploration.",
+                    images: ["/images/projects/projects/noid/1/step1.webp", "/images/projects/projects/noid/1/RobotPoseFirst.webp"]
                 }
             ]
         },
@@ -45,14 +40,9 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8" stroke-linecap="round" stroke-linejoin="round"/><path d="m21 21-4.3-4.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "reference mapping",
-                    description: "A systematic survey of existing humanoid platforms — Atlas, Phoenix, Tesla Optimus — deconstructed into constituent design decisions. Understanding what exists is prerequisite to understanding what is possible.",
-                    images: ["/images/gallery_5.png", "/images/gallery_6.png"]
-                },
-                {
-                    title: "precedent analysis",
-                    description: "Beyond robotics, this research pulled from automotive design philosophy, prosthetics, and high-performance equipment. Form following function, but function redefined by aesthetic ambition and material truth.",
-                    images: ["/images/gallery_7.png"]
+                    title: "research board",
+                    description: "Visual references gathered for the humanoid design.",
+                    images: ["/images/projects/projects/noid/2/step2.webp"]
                 }
             ]
         },
@@ -66,14 +56,9 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 12h6M9 16h6M9 8h6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "technical constraints",
-                    description: "Translating ambition into specification — load-bearing limits, joint actuation ranges, sensor placement windows. The creative brief becomes an engineering boundary condition to design within, not around.",
-                    images: ["/images/gallery_8.png", "/images/gallery_9.png"]
-                },
-                {
-                    title: "performance targets",
-                    description: "Defined by the gap between current humanoid benchmarks and the aspirational use-cases that make NOID relevant. Each metric chosen for its downstream design implications and material consequences.",
-                    images: ["/images/gallery_10.png"]
+                    title: "design brief",
+                    description: "The requirements and constraints that shaped the project.",
+                    images: ["/images/projects/projects/noid/3/step3.webp"]
                 }
             ]
         },
@@ -87,14 +72,14 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275Z" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "convergent sketches",
-                    description: "Decisions crystallize. The loose exploration of stage one becomes a disciplined refinement — every line now accountable to both aesthetic intent and mechanical logic simultaneously, with no compromise between them.",
-                    images: ["/images/gallery_11.png", "/images/gallery_12.png"]
+                    title: "body studies",
+                    description: "Chest and body sketches from the refinement process.",
+                    images: ["/images/projects/projects/noid/4/PrvniNactryHrudniku.webp", "/images/projects/projects/noid/4/NacrtyHrudniku.webp", "/images/projects/projects/noid/4/ChestinterationBeforeLast.webp"]
                 },
                 {
-                    title: "presentation views",
-                    description: "Three-quarter, profile, and frontal studies that lock the silhouette. The character of NOID — synthetic nature made tangible — begins to resolve fully across every viewing angle and distance.",
-                    images: ["/images/gallery_13.png"]
+                    title: "final direction",
+                    description: "Head variants and the resolved NOID pose.",
+                    images: ["/images/projects/projects/noid/4/VariantyHlavRobota.webp", "/images/projects/projects/noid/4/RobotPoseFinal.webp"]
                 }
             ]
         },
@@ -108,14 +93,9 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "digital clay",
-                    description: "Moving from flat sketches into volumetric form — ZBrush iterations where the surface logic of each body segment is worked out in three dimensions before any mechanical constraint is applied.",
-                    images: ["/images/gallery_14.png", "/images/gallery_15.png"]
-                },
-                {
-                    title: "surface articulation",
-                    description: "The boundary between panels, the depth of recesses, the character of edges — each decision carries an aesthetic argument about what premium robotics should feel like to perceive and interact with.",
-                    images: ["/images/gallery_2.png"]
+                    title: "digital form",
+                    description: "NOID's shape developed and reviewed in three dimensions.",
+                    images: ["/images/projects/projects/noid/5/step5.webp", "/images/projects/projects/noid/5/Screenshot 2025-01-26 160544.webp"]
                 }
             ]
         },
@@ -129,14 +109,14 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 16.5c-1.5 1.26-2.5 3.19-2.5 5.5h20c0-2.31-1-4.24-2.5-5.5M12 2v12M12 14l4-4M12 14l-4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "material selection",
-                    description: "Carbon fibre composite shells over aluminium subframes — the choice that enables NOID's signature slenderness without compromising the structural requirements demanded of a fully functional humanoid platform.",
-                    images: ["/images/gallery_6.png", "/images/gallery_7.png"]
+                    title: "surface details",
+                    description: "Close views of the head cover, hands, and feet.",
+                    images: ["/images/projects/projects/noid/6/Insideglassheadcover.webp", "/images/projects/projects/noid/8/HandPictureHD3.webp", "/images/projects/projects/noid/8/Feet31.webp"]
                 },
                 {
-                    title: "assembly logic",
-                    description: "How physical components fit together — snap-fit panels, recessed fasteners, accessible maintenance points. The product must be serviceable as well as beautiful; durability is a core design value, not a footnote.",
-                    images: ["/images/gallery_8.png"]
+                    title: "presentation",
+                    description: "The assembled NOID design in its final presentation.",
+                    images: ["/images/projects/projects/noid/7/step7.webp", "/images/projects/projects/noid/7/PlakatRobotaNoid_optimized.webp"]
                 }
             ]
         },
@@ -154,21 +134,32 @@
             icon: `<svg class="step-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.364 5.636l-.707.707M6.343 17.657l-.707.707M5.636 5.636l.707.707M17.657 17.657l.707-.707" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
             imageGroups: [
                 {
-                    title: "lighting & environment",
-                    description: "Studio lighting carefully tuned to reveal surface quality — the subtle curvatures, micro-texture of matte surfaces, and chrome accents that only become fully legible under calibrated, intentional illumination.",
-                    images: ["/images/gallery_9.png", "/images/gallery_10.png"]
-                },
-                {
-                    title: "final composition",
-                    description: "The rendered frames that represent NOID to the world — each camera angle selected for its ability to communicate the project's central argument: that utility and beauty are not in opposition but in dialogue.",
-                    images: ["/images/gallery_11.png"]
+                    title: "final views",
+                    description: "Rendered views of the completed humanoid.",
+                    images: ["/images/projects/projects/noid/8/step8.webp", "/images/projects/projects/noid/8/Obrázek1.webp", "/images/projects/projects/noid/8/Obrázek2.webp"]
                 }
             ]
         },
     ];
 
-    const processSteps = [...baseSteps];
-    const N = processSteps.length;
+    const cs = $derived(noidSettings.values);
+    const processSteps = $derived(baseSteps.map((step, i) => {
+        const customImage = cs.cells?.[i]?.image;
+        const images = customImage ? [customImage, ...step.images.slice(1)] : step.images;
+        return {
+            ...step,
+            title: cs.content.steps[i]?.title ?? step.title,
+            description: cs.content.steps[i]?.description ?? step.description,
+            images,
+            imageGroups: step.imageGroups.map((group, j) => ({
+                ...group,
+                title: cs.content.steps[i]?.groups[j]?.title ?? group.title,
+                description: cs.content.steps[i]?.groups[j]?.description ?? group.description,
+                images: (j === 0 && customImage) ? [customImage, ...group.images.slice(1)] : group.images
+            }))
+        };
+    }));
+    const N = baseSteps.length;
 
     // ── Interaction state ───────────────────────────────────────────────
     let itemRefs = $state(Array(N).fill(null));
@@ -176,12 +167,12 @@
     let hoveredIdx = $state(-1);
     let innerWidth = $state(0);
     let isMobile = $state(false);
-    let showBottomGradient = $state(true);
+    let showBottomGradient = $state(false);
     let pendingOpenIdx = $state(-1);
     let parallaxY = $state(0);
     let cellScaleYArr = $state(Array(N).fill(1));
     let scaleAnimRef = null;
-    const SCROLL_MULTIPLIER = 1.6;
+    const SCROLL_MULTIPLIER = $derived(cs.navigator.scrollMultiplier);
 
     $effect(() => {
         if (typeof window !== "undefined") {
@@ -225,7 +216,13 @@
                         const simulatedTop = centerY - targetVirtualY * scale;
                         parallaxY = simulatedTop - (windowH / 2) + (containerH / 2);
 
-                        showBottomGradient = wrapRect.top < windowH && wrapRect.bottom > 0;
+                        // The panel is fixed to the viewport, so retire it
+                        // before the closing copy enters below the navigator.
+                        // Offset appearance so it aligns with when the first cell appears
+                        // (the top part of the first cell is masked by -simulatedTop above wrapRect.top).
+                        const maskedOffset = Math.max(0, -simulatedTop);
+                        const appearanceOffset = maskedOffset + (cs.navigator.panelAppearanceOffset ?? 0);
+                        showBottomGradient = wrapRect.top < (windowH - appearanceOffset) && wrapRect.bottom > windowH + 120;
 
                         let floatIdx = 0;
                         if (targetVirtualY <= scrollTargets[0]) {
@@ -256,12 +253,15 @@
                 }
             };
 
-            window.addEventListener("scroll", handleScroll, { passive: true });
+            // The Noid page scrolls an inner .page-container. Scroll events do
+            // not bubble, so listen in the capture phase or the navigator never
+            // receives them and its focus/parallax state appears frozen.
+            window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
             setTimeout(handleScroll, 100);
 
             return () => {
                 window.removeEventListener("resize", update);
-                window.removeEventListener("scroll", handleScroll);
+                window.removeEventListener("scroll", handleScroll, { capture: true });
             };
         }
     });
@@ -307,19 +307,18 @@
     }
 
     // ── Physics & Organic Shape Generator ────────────────────────────────
-    let floatIdxSpring = new Spring(0, { stiffness: 0.12, damping: 1.0, precision: 0.005 });
+    let floatIdxSpring = new Spring(0, { stiffness: 0.28, damping: 1.0, precision: 0.01 });
 
     $effect(() => {
-        if (mobilePerformance.isMobile) {
-            floatIdxSpring.stiffness = 0.4;
-            floatIdxSpring.damping = 1.0;
-            floatIdxSpring.precision = 0.02;
-        }
+        floatIdxSpring.stiffness = cs.navigator.springStiffness;
+        floatIdxSpring.damping = cs.navigator.springDamping;
+        floatIdxSpring.precision = mobilePerformance.isMobile ? 0.02 : 0.01;
+        hoverSpring.stiffness = cs.navigator.hoverStiffness;
     });
 
     // Single hover activation Spring (only for the hovered cell)
     const hoverSpring = new Spring(0, { stiffness: 0.15, damping: 1.0, precision: 0.01 });
-    const decay = 0.55;
+    const decay = $derived(cs.navigator.decay);
     let hoverSpringIdx = $state(-1);
 
     $effect(() => {
@@ -389,23 +388,23 @@
     $effect(() => {
         const target = expandedCellIdx;
         if (target !== -1 && target >= 0 && target < N) {
-            animateCellScale(target, 1, EXPAND, 440);
+            animateCellScale(target, 1, EXPAND, cs.navigator.expandMs);
         } else {
             // Animate any expanded cell back to 1
             for (let i = 0; i < N; i++) {
                 if (Math.abs(cellScaleYArr[i] - 1) > 0.02) {
-                    animateCellScale(i, cellScaleYArr[i], 1, 380);
+                    animateCellScale(i, cellScaleYArr[i], 1, cs.navigator.collapseMs);
                     break;
                 }
             }
         }
     });
 
-    const SLANT = 1600;
-    const minHeight = $derived(mobilePerformance.isMobile ? 125 : 50); // 2.5x on mobile
-    const maxHeight = $derived(mobilePerformance.isMobile ? 1500 : 600); // 2.5x on mobile
+    const SLANT = $derived(cs.navigator.slant);
+    const minHeight = $derived(cs.navigator.minHeight);
+    const maxHeight = $derived(cs.navigator.maxHeight);
     // How far a cell opens up when its lightbox is entered.
-    const EXPAND = 2;
+    const EXPAND = $derived(cs.navigator.expand);
 
     // The box a cell's image is framed within: tall enough for the slant plus a
     // fully opened cell.
@@ -549,48 +548,43 @@
         return cached;
     }
 
-    // ── Visibility / Quality Tiering ───────────────────────────────────
-    // Determine which cells are near the viewport to control WebGL mounting
-    // and quality. Active cell gets full quality, ±1 cells get low, others unmount.
-    function getCellQuality(i, activeI) {
-        const dist = Math.abs(i - activeI);
-        if (dist === 0) return 'auto'; // Full quality for active
-        if (dist <= 2) return 'low';   // Low quality for nearby (skips blur passes)
-        return 'low';                   // Also low for far cells (7 cells max, all usually visible)
-    }
-
     // ── Shared-canvas geometry ──────────────────────────────────────────
     // Every cell draws into one canvas, so their boxes are expressed in a
     // single stack-wide coordinate space instead of each cell having its own.
     // Padding top and bottom leaves room for a cell that has opened up.
     const STACK_PAD = $derived(maxHeight * (EXPAND - 1));
     const stackH = $derived(maxVirtualH + STACK_PAD * 2);
-
+    const moderateHardware =
+        typeof navigator !== 'undefined' &&
+        ((navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 8) ||
+            (navigator.deviceMemory > 0 && navigator.deviceMemory <= 8));
     // One canvas means one pixel budget for the whole navigator rather than one
     // per cell, and the overlapping shear costs nothing extra.
-    const stackPixelBudget = $derived(mobilePerformance.maxGlassPixels);
+    const stackPixelBudget = $derived(
+        Math.min(mobilePerformance.maxGlassPixels, cs.navigator.pixelBudget, moderateHardware ? 1_500_000 : Infinity)
+    );
 
     const glassParams = $derived({
-        quality: 'auto',
-        blurRadius: glassSettings.values.blurRadius * 2.8,
-        baseDispersion: glassSettings.values.baseDispersion * 2.8,
-        hoverDispersion: glassSettings.values.hoverDispersion * 2.8,
-        refThickness: glassSettings.values.refThickness * 5.25,
-        refFactor: glassSettings.values.refFactor,
-        dispersionR: glassSettings.values.dispersionR,
-        dispersionG: glassSettings.values.dispersionG,
-        dispersionB: glassSettings.values.dispersionB,
-        fresnelRange: glassSettings.values.fresnelRange,
-        fresnelHardness: glassSettings.values.fresnelHardness,
-        fresnelFactor: glassSettings.values.fresnelFactor,
-        glareAngle: glassSettings.values.glareAngle,
-        glareFactor: glassSettings.values.glareFactor,
-        glareConvergence: glassSettings.values.glareConvergence,
-        glareRange: glassSettings.values.glareRange,
-        glareHardness: glassSettings.values.glareHardness,
-        shineStrength: glassSettings.values.shineStrength,
-        lightingIntensity: 0,
-        highlightBias: 1
+        quality: cs.glass.quality,
+        blurRadius: cs.glass.blurRadius,
+        baseDispersion: cs.glass.baseDispersion,
+        hoverDispersion: cs.glass.hoverDispersion,
+        refThickness: cs.glass.refThickness,
+        refFactor: cs.glass.refFactor,
+        dispersionR: cs.glass.dispersionR,
+        dispersionG: cs.glass.dispersionG,
+        dispersionB: cs.glass.dispersionB,
+        fresnelRange: cs.glass.fresnelRange,
+        fresnelHardness: cs.glass.fresnelHardness,
+        fresnelFactor: cs.glass.fresnelFactor,
+        glareAngle: cs.glass.glareAngle,
+        glareFactor: cs.glass.glareFactor,
+        glareConvergence: cs.glass.glareConvergence,
+        glareRange: cs.glass.glareRange,
+        glareHardness: cs.glass.glareHardness,
+        shineStrength: cs.glass.shineStrength,
+        lightingIntensity: cs.glass.lightingIntensity,
+        highlightBias: cs.glass.highlightBias
     });
 
     /** Geometry for one cell, in stack space, with the focus scale baked in. */
@@ -602,7 +596,7 @@
         const clampedAct = Math.max(0, act);
         // Previously a CSS transform on the cell element; now baked into the
         // geometry because all the cells share one element.
-        const s = 0.95 + clampedAct * 0.05;
+        const s = 1;
 
         const cx = 800;
         const cy = (SLANT + cellH) / 2;
@@ -628,12 +622,18 @@
             ],
             center: [cx, yTop + cy],
             maxDepth: (cellH / 2) * s,
-            tint: [1, 1, 1, (1 - clampedAct) * 0.55],
+            tint: [cs.glass.tintR, cs.glass.tintG, cs.glass.tintB, Math.min(0.92, (1 - clampedAct) * cs.navigator.tintStrength)],
             hovered: activeIdx === i,
-            quality:
-                getCellQuality(i, selectedIdx) === 'auto'
-                    ? mobilePerformance.recommendedQuality
-                    : 'low'
+            // Keep the crisp refraction without the heavy frosted rim.
+            quality: cs.glass.quality,
+            scale: cs.cells?.[i]?.scale ?? 1.0,
+            offsetX: cs.cells?.[i]?.offsetX ?? 0.0,
+            offsetY: cs.cells?.[i]?.offsetY ?? 0.0,
+            rotation: (cs.cells?.[i]?.rotation ?? 0.0) * (Math.PI / 180),
+            brightness: cs.cells?.[i]?.brightness ?? 1.0,
+            contrast: cs.cells?.[i]?.contrast ?? 1.0,
+            vibrance: cs.cells?.[i]?.vibrance ?? 0.0,
+            saturation: cs.cells?.[i]?.saturation ?? 1.0
         };
     }
 
@@ -698,7 +698,7 @@
         onclick={() => handleInteraction(i)}
         style:top="{(Y[i] / maxVirtualH) * 100}%"
         style:height="{(sceneH / maxVirtualH) * 100}%"
-        style:transform="scale({0.95 + clampedAct * 0.05})"
+        style:transform="scale(1)"
         style:transform-origin="center {((cellH + SLANT) / 2 / sceneH) * 100}%"
         style:z-index={isActive ? 10 : 1}
     >
@@ -711,6 +711,8 @@
                     class="mobile-fallback-img"
                     style:clip-path="path('{pathD}')"
                     style:opacity={0.3 + clampedAct * 0.7}
+                    style:transform="translate({(cs.cells?.[i]?.offsetX ?? 0) * 100}%, {(cs.cells?.[i]?.offsetY ?? 0) * 100}%) rotate({cs.cells?.[i]?.rotation ?? 0}deg) scale({cs.cells?.[i]?.scale ?? 1})"
+                    style:filter="brightness({cs.cells?.[i]?.brightness ?? 1}) contrast({cs.cells?.[i]?.contrast ?? 1}) saturate({cs.cells?.[i]?.saturation ?? 1})"
                 />
             {/if}
         </div>
@@ -727,7 +729,8 @@
     {/if}
 </svelte:head>
 
-<div class="rect-nav-wrap" class:is-mobile={mobilePerformance.isMobile} style="height: calc({maxVirtualH * SCROLL_MULTIPLIER}px + 100vh);">
+<div class="rect-nav-wrap" class:is-mobile={mobilePerformance.isMobile}
+    style={`height: calc(${maxVirtualH * SCROLL_MULTIPLIER}px + 100vh); --noid-border-opacity: ${cs.navigator.borderOpacity}; --noid-active-border-opacity: ${cs.navigator.activeBorderOpacity}; --noid-panel-width: ${cs.navigator.panelWidth}vw; --noid-panel-opacity: ${cs.navigator.panelOpacity}; --noid-panel-fade-start: ${cs.navigator.panelFadeStart}%; --noid-panel-fade-end: ${cs.navigator.panelFadeEnd}%; --noid-panel-title-size: ${cs.navigator.panelTitleSize}rem; --noid-panel-description-size: ${cs.navigator.panelDescriptionSize}rem;`}>
     {#if mobilePerformance.isMobile}
         <div class="scroll-snap-targets" style="position: absolute; top: 0; left: 0; width: 10px; height: 100%; pointer-events: none; z-index: 0;">
             {#each scrollTargets as target, idx}
@@ -778,25 +781,21 @@
         </div>
     </div>
     
-    <!-- Left and Right Edge Fade/Blur Overlays -->
-    <div class="edge-fade edge-fade-left"></div>
-    <div class="edge-fade edge-fade-right"></div>
 
     <!-- Triangular Info Box -->
     {#if selectedIdx !== -1 && pendingOpenIdx === -1 && showBottomGradient && !isCellEntered}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="triangle-info-wrapper" class:is-mobile={mobilePerformance.isMobile} transition:fade={{ duration: 400 }}>
+        <div class="triangle-info-wrapper" class:is-mobile={mobilePerformance.isMobile} transition:fade={{ duration: cs.navigator.panelFadeMs }}>
             <!-- Background remains persistent -->
             <div class="triangle-bg"></div>
 
             <!-- Content fades on step change -->
             {#key selectedIdx}
                 {@const activeStep = processSteps[selectedIdx]}
-                <div class="triangle-content" in:fade={{ duration: 300, delay: 300 }} out:fade={{ duration: 300 }}>
+                <div class="triangle-content" in:fade={{ duration: 120 }} out:fade={{ duration: 80 }}>
                     <div class="triangle-shape-float"></div>
                     <div class="info-header">
-                        <span class="inline-icon info-logo">{@html activeStep.icon}</span>
                         <h3 class="info-title" style="view-transition-name: noid-cell-title;">
                             {activeStep.title}
                         </h3>
@@ -831,7 +830,7 @@
     .stack-container {
         position: relative;
         width: 100%;
-        max-width: 1600px;
+        max-width: none;
         margin: 0 auto;
     }
 
@@ -968,12 +967,12 @@
 
     .border-path {
         vector-effect: non-scaling-stroke;
-        opacity: 0.15;
+        opacity: var(--noid-border-opacity, 0.15);
         transition: opacity 0.3s ease;
     }
 
     .border-path.active {
-        opacity: 0.6;
+        opacity: var(--noid-active-border-opacity, 0.6);
     }
     
     .mobile-fallback-img {
@@ -982,35 +981,6 @@
         object-fit: cover;
         /* clip-path set via inline style */
         transition: opacity 0.4s ease;
-    }
-
-    /* ── Edge Fade/Blur Overlays ── */
-    .edge-fade {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 30%;
-        pointer-events: none;
-        z-index: 20;
-    }
-    .rect-nav-wrap.is-mobile .edge-fade {
-        opacity: 0.5;
-    }
-    .edge-fade-left {
-        left: 0;
-        background: linear-gradient(to right, rgba(255, 255, 255, 1.0) 0%, rgba(255, 255, 255, 0) 100%);
-    }
-    .edge-fade-right {
-        right: 0;
-        background: linear-gradient(to left, rgba(255, 255, 255, 1.0) 0%, rgba(255, 255, 255, 0) 100%);
-    }
-
-    /* Adjust for dark mode compatibility if needed */
-    :global(.dark-mode) .edge-fade-left {
-        background: linear-gradient(to right, rgba(15, 15, 15, 1) 0%, rgba(15, 15, 15, 0.8) 50%, transparent 100%);
-    }
-    :global(.dark-mode) .edge-fade-right {
-        background: linear-gradient(to left, rgba(15, 15, 15, 1) 0%, rgba(15, 15, 15, 0.8) 50%, transparent 100%);
     }
 
     /* ── Triangular Info Box ── */
@@ -1022,7 +992,7 @@
            sits inboard of the viewport edge. Shift left by that same gap so
            this panel's edge lines up with the artwork's edge instead of
            floating past it. */
-        right: max(0px, calc((100vw - 1600px) / 2));
+        right: 0;
         /* Sized off the actual remaining viewport height below the header
            (not vw) so the box's bottom edge reaches the bottom of the
            viewport on (nearly) any window size — previously it was sized off
@@ -1030,7 +1000,7 @@
            before the last parallelogram cell did. Still scales down on
            viewports narrower than the 1600px artwork cap so it doesn't
            swallow the whole width. */
-        width: clamp(420px, 66vw, 900px);
+        width: clamp(420px, var(--noid-panel-width, 66vw), 1200px);
         height: clamp(420px, calc(100vh - var(--header-height, 80px)), 1100px);
         z-index: 2000;
         pointer-events: none;
@@ -1047,38 +1017,30 @@
 
     .triangle-bg {
         position: absolute;
-        inset: 0;
-        /* Fade band runs 38%-58%. The curve is a smooth zero-derivative
-           blend-in (38%-50%, half a smoothstep so it leaves the opaque zone
-           with no kink) that hands off — at matching slope, so no kink at the
-           join either — to a dead-straight linear ramp (50%-58%) that commits
-           to fully transparent instead of tapering off with a long, soft,
-           "rounded" tail. The band sits 13 points further along the diagonal
-           than it used to, which pushes the solid part of the triangle further
-           left and further down so the title has real backing behind it. */
-        mask-image: linear-gradient(225deg,
-            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 38%,
-            rgba(0,0,0,0.98) 40%, rgba(0,0,0,0.926) 42%,
-            rgba(0,0,0,0.844) 44%, rgba(0,0,0,0.741) 46%,
-            rgba(0,0,0,0.624) 48%, rgba(0,0,0,0.5) 50%,
-            rgba(0,0,0,0.375) 52%, rgba(0,0,0,0.25) 54%,
-            rgba(0,0,0,0.125) 56%, rgba(0,0,0,0) 58%);
-        -webkit-mask-image: linear-gradient(225deg,
-            rgba(0,0,0,1) 0%, rgba(0,0,0,1) 38%,
-            rgba(0,0,0,0.98) 40%, rgba(0,0,0,0.926) 42%,
-            rgba(0,0,0,0.844) 44%, rgba(0,0,0,0.741) 46%,
-            rgba(0,0,0,0.624) 48%, rgba(0,0,0,0.5) 50%,
-            rgba(0,0,0,0.375) 52%, rgba(0,0,0,0.25) 54%,
-            rgba(0,0,0,0.125) 56%, rgba(0,0,0,0) 58%);
-        background: linear-gradient(to top, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.72) 100%);
-        backdrop-filter: blur(9px);
-        -webkit-backdrop-filter: blur(9px);
+        top: 0;
+        right: 0;
+        bottom: 0;
+        /* Extend the field beyond the text panel so its left boundary cannot
+           cut through the artwork. The second mask eases that extension out. */
+        left: -40vw;
+        mask-image:
+            linear-gradient(225deg, #000 0%, #000 var(--noid-panel-fade-start, 20%), transparent var(--noid-panel-fade-end, 76%)),
+            linear-gradient(to right, transparent 0%, #000 38%, #000 100%);
+        mask-composite: intersect;
+        -webkit-mask-image:
+            linear-gradient(225deg, #000 0%, #000 var(--noid-panel-fade-start, 20%), transparent var(--noid-panel-fade-end, 76%)),
+            linear-gradient(to right, transparent 0%, #000 38%, #000 100%);
+        -webkit-mask-composite: source-in;
+        background: rgb(255 255 255 / var(--noid-panel-opacity, .96));
     }
 
     .triangle-info-wrapper.is-mobile .triangle-bg {
+        left: 0;
         /* Remove the diagonal triangle cut-out on mobile */
         mask-image: none;
         -webkit-mask-image: none;
+        mask-composite: add;
+        -webkit-mask-composite: source-over;
         /* 50% more opaque background */
         background: linear-gradient(to top, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%);
     }
@@ -1125,39 +1087,35 @@
     }
 
     .info-header {
+        position: absolute;
+        top: 60px;
+        right: 40px;
         display: inline-flex;
+        flex-wrap: wrap;
+        max-width: calc(100% - 40px);
+        min-width: 0;
         align-items: center;
         justify-content: flex-end;
         gap: 16px;
         margin-bottom: 12px;
+        z-index: 1;
     }
 
     .triangle-info-wrapper.is-mobile .info-header {
+        position: relative;
+        top: auto;
+        right: auto;
+        max-width: 100%;
         justify-content: flex-start;
     }
 
-    .info-logo {
-        display: inline-flex;
-        align-items: center;
-        color: rgba(0,0,0,0.8);
-        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
-    }
-
-    .info-logo :global(svg) {
-        width: 48px;
-        height: 48px;
-        stroke: currentColor;
-    }
-
-    :global(.dark-mode) .info-logo {
-        color: #eee;
-    }
-
     .info-title {
-        font-family: "Italiana", serif;
-        font-size: 2.7rem;
+        font-family: var(--noid-display-font, "Italiana"), serif;
+        font-size: var(--noid-panel-title-size, 2.7rem);
         font-weight: 600;
         color: #111;
+        min-width: 0;
+        max-width: 100%;
         margin: 0;
         text-transform: lowercase;
     }
@@ -1167,11 +1125,22 @@
     }
 
     .info-description {
-        font-family: "Inter", system-ui, sans-serif;
-        font-size: 1.35rem;
+        position: absolute;
+        top: calc(60px + 2 * var(--noid-panel-title-size, 2.7rem));
+        right: 40px;
+        width: min(480px, calc(100% - 40px));
+        font-family: var(--noid-body-font, "Inter"), system-ui, sans-serif;
+        font-size: var(--noid-panel-description-size, 1.35rem);
         line-height: 1.4;
         color: #444;
         margin: 0;
+        text-align: right;
+    }
+
+    .triangle-info-wrapper.is-mobile .info-description {
+        position: static;
+        width: auto;
+        text-align: left;
     }
 
     :global(.dark-mode) .info-description {

@@ -4,7 +4,11 @@
     import { fade, fly, scale } from "svelte/transition";
     import { cubicOut, quintOut } from "svelte/easing";
     import BackButton from "$lib/components/BackButton.svelte";
-    import CylinderNavigator from "$lib/components/CylinderNavigator.svelte";
+    import NoidProcessNavigator from "$lib/components/NoidProcessNavigator.svelte";
+    import NoidSettingsPanel from "$lib/components/NoidSettingsPanel.svelte";
+    import { noidSettings } from "$lib/noidSettings.svelte.js";
+
+    const cs = $derived(noidSettings.values);
 
     // ============ STATE ============
     let mounted = $state(false);
@@ -36,6 +40,15 @@
     let activeCarouselIdx = $state(0);
     let expandedCellIdxState = $state(-1);
 
+    // Lightbox image zoom & pan state
+    let lbZoom = $state(1);
+    let lbPanX = $state(0);
+    let lbPanY = $state(0);
+    let isLbPanning = $state(false);
+    let lbPanStart = { x: 0, y: 0 };
+    let lbPinchDist = 0;
+    let lbStageEl = $state(null);
+
     // Derived: flat list of images across all groups in active cell
     let flatImages = $derived(
         activeCellStep
@@ -61,9 +74,6 @@
     let scrollY = $state(0);
     let scrollContainer = $state(null);
     let showBackToTop = $state(false);
-    let isSnapping = $state(false);
-    let snapTimeout = $state(null);
-    let snapSafetyTimeout = $state(null); // Safety timeout to prevent stuck state
 
     // Hero image cycling
     let heroImages = [
@@ -100,26 +110,48 @@
         return luminance < 0.45;
     }
 
-    let isDarkBg = $derived(isColorDark(imageBgColor));
+    let isDarkBg = $derived(isColorDark(cs.page.background));
+    const pageStyle = $derived(`
+        --header-height: ${headerHeight}px;
+        --noid-bg: ${cs.page.background};
+        --noid-text: ${cs.page.textColor};
+        --noid-muted: ${cs.page.mutedColor};
+        --noid-display-font: ${cs.page.displayFont};
+        --noid-body-font: ${cs.page.bodyFont};
+        --noid-header-opacity: ${cs.page.headerOpacity};
+        --noid-header-fade: ${cs.page.headerFade}px;
+        --noid-intro-width: ${cs.page.introMaxWidth}px;
+        --noid-tagline-size: ${cs.page.taglineSize}rem;
+        --noid-hero-overlap: ${cs.page.heroOverlap}px;
+        --noid-hero-width: ${cs.page.heroMaxWidth}px;
+        --noid-hero-fade: ${cs.page.heroFadeMs}ms;
+        --noid-insight-width: ${cs.page.insightMaxWidth}px;
+        --noid-insight-size: ${cs.page.insightSize}rem;
+        --noid-insight-gap: ${cs.page.insightGap}px;
+        --noid-closing-gap: ${cs.page.closingGap ?? cs.page.insightGap}px;
+        --noid-gap-fade-start: ${cs.page.gapFadeStart ?? 75}%;
+        --noid-closing-fade-end: ${cs.page.closingGap ?? cs.page.insightGap}px;
+        --noid-gap-fade-bleed: ${cs.page.gapFadeBleed ?? 80}px;
+        --noid-lightbox-bg: ${cs.lightbox.background};
+        --noid-lightbox-stage: ${cs.lightbox.stageBackground};
+        --noid-lightbox-panel-width: ${cs.lightbox.panelWidth}vw;
+        --noid-lightbox-padding: ${cs.lightbox.stagePadding}vw;
+        --noid-lightbox-title-size: ${cs.lightbox.titleSize}rem;
+        --noid-lightbox-body-size: ${cs.lightbox.bodySize}rem;
+        --noid-lightbox-mobile-height: ${cs.lightbox.mobileStageHeight}vh;
+    `);
 
     // ============ DATA ============
-    const projectData = {
+    const projectData = $derived({
         title: "noid",
         subtitle: "robotic humanoid design",
         year: "2024",
         videoSrc: "/videos/projects/noid/FinalRender.webm",
         logoSrc: "/assets/projects/noid/Logo.svg",
-        intro: "Thesis Project — S4C Class",
-        tagline: "Intent, finally liberated from effort.",
-        designValues: [
-            "Products as artwork",
-            "Futuristic form",
-            "Simplicity over complexity",
-        ],
-        inspirations: ["atlas", "tesla bot", "phoenix", "noid"],
-        description:
-            "NOID is a masterclass in 'Synthetic Nature' — an exploration of humanoid form that rejects biological imitation in favor of deliberate, high-fidelity abstraction. Drawing inspiration from the fluid curves of Porsche's automotive heritage and the minimalist materiality of modern high-tech ecosystems, NOID is designed to bridge the gap between industrial utility and premium product design.",
-    };
+        intro: cs.content.intro,
+        tagline: cs.content.tagline,
+        description: cs.content.description,
+    });
 
     // ============ VIDEO CONTROLS ============
     function handleVideoTimeUpdate() {
@@ -243,17 +275,27 @@
         lightboxLoading = false;
     }
 
+    function resetLbZoom() {
+        lbZoom = 1;
+        lbPanX = 0;
+        lbPanY = 0;
+        isLbPanning = false;
+        lbPinchDist = 0;
+    }
+
     function openCellLightbox(step, idx) {
         activeCellStep = step;
         activeCellIdx = idx;
         activeCarouselIdx = 0;
         expandedCellIdxState = idx;
+        resetLbZoom();
         lightboxOpen = true;
     }
 
     function closeCellLightbox() {
         lightboxOpen = false;
         expandedCellIdxState = -1;
+        resetLbZoom();
         setTimeout(() => {
             activeCellStep = null;
             activeCellIdx = -1;
@@ -262,48 +304,134 @@
     }
 
     function nextCarouselImage() {
-        if (activeCarouselIdx < flatImages.length - 1) activeCarouselIdx++;
-    }
-
-    function prevCarouselImage() {
-        if (activeCarouselIdx > 0) activeCarouselIdx--;
-    }
-
-    // Computes 3D coverflow transform per image based on its offset from active
-    function getCarouselTransform(offset) {
-        const abs = Math.abs(offset);
-        const sign = offset > 0 ? 1 : offset < 0 ? -1 : 0;
-        
-        // Clean Flat Stack Style
-        if (abs === 0) {
-            return `translate(-50%, -50%)`;
-        } else {
-            // Slide horizontally, perfectly aligned to Y-axis center
-            const shiftX = 85 + (abs - 1) * 30;
-            return `translate(calc(-50% + ${sign * shiftX}%), -50%)`;
+        if (activeCarouselIdx < flatImages.length - 1) {
+            activeCarouselIdx++;
+            resetLbZoom();
         }
     }
 
-    let carouselScrollTimeout = null;
+    function prevCarouselImage() {
+        if (activeCarouselIdx > 0) {
+            activeCarouselIdx--;
+            resetLbZoom();
+        }
+    }
+
     function handleCarouselWheel(e) {
-        if (!carouselScrollTimeout) {
-            if (e.deltaY > 20 || e.deltaX > 20) {
-                nextCarouselImage();
-                carouselScrollTimeout = setTimeout(() => carouselScrollTimeout = null, 400);
-            } else if (e.deltaY < -20 || e.deltaX < -20) {
-                prevCarouselImage();
-                carouselScrollTimeout = setTimeout(() => carouselScrollTimeout = null, 400);
-            }
+        e.preventDefault();
+        const stage = e.currentTarget;
+        const rect = stage.getBoundingClientRect();
+        const cursorX = e.clientX - rect.left - rect.width / 2;
+        const cursorY = e.clientY - rect.top - rect.height / 2;
+
+        // Smooth exponential zoom scaling based on wheel delta
+        const delta = Math.max(-100, Math.min(100, e.deltaY));
+        const zoomFactor = Math.exp(-delta * 0.0035);
+        const prevZoom = lbZoom;
+        const newZoom = Math.min(8, Math.max(1, prevZoom * zoomFactor));
+
+        if (newZoom <= 1.01) {
+            lbZoom = 1;
+            lbPanX = 0;
+            lbPanY = 0;
+            return;
+        }
+
+        const scaleChange = newZoom / prevZoom;
+        lbPanX = cursorX - (cursorX - lbPanX) * scaleChange;
+        lbPanY = cursorY - (cursorY - lbPanY) * scaleChange;
+        lbZoom = newZoom;
+    }
+
+    function handleLbMouseDown(e) {
+        if (lbZoom > 1) {
+            isLbPanning = true;
+            lbPanStart = { x: e.clientX - lbPanX, y: e.clientY - lbPanY };
+            e.preventDefault();
+        }
+    }
+
+    function handleLbMouseMove(e) {
+        if (isLbPanning && lbZoom > 1) {
+            lbPanX = e.clientX - lbPanStart.x;
+            lbPanY = e.clientY - lbPanStart.y;
+        }
+    }
+
+    function handleLbMouseUp() {
+        isLbPanning = false;
+    }
+
+    function handleLbDoubleClick(e) {
+        if (lbZoom > 1.05) {
+            resetLbZoom();
+        } else {
+            const stage = e.currentTarget;
+            const rect = stage.getBoundingClientRect();
+            const cursorX = e.clientX - rect.left - rect.width / 2;
+            const cursorY = e.clientY - rect.top - rect.height / 2;
+            lbZoom = 2.5;
+            lbPanX = -cursorX * 1.5;
+            lbPanY = -cursorY * 1.5;
         }
     }
 
     let touchStartX = 0;
-    function handleTouchStart(e) { touchStartX = e.touches[0].clientX; }
+    let touchStartY = 0;
+    let touchPanStartX = 0;
+    let touchPanStartY = 0;
+
+    function handleTouchStart(e) {
+        if (e.touches.length === 2) {
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            lbPinchDist = Math.hypot(dx, dy);
+        } else if (e.touches.length === 1) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            touchPanStartX = lbPanX;
+            touchPanStartY = lbPanY;
+        }
+    }
+
+    function handleTouchMove(e) {
+        if (e.touches.length === 2) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const newDist = Math.hypot(dx, dy);
+            if (lbPinchDist > 0) {
+                const factor = newDist / lbPinchDist;
+                const newZoom = Math.min(8, Math.max(1, lbZoom * factor));
+                lbZoom = newZoom;
+                if (newZoom <= 1.01) {
+                    lbPanX = 0;
+                    lbPanY = 0;
+                }
+            }
+            lbPinchDist = newDist;
+        } else if (e.touches.length === 1 && lbZoom > 1) {
+            e.preventDefault();
+            const currentX = e.touches[0].clientX;
+            const currentY = e.touches[0].clientY;
+            lbPanX = touchPanStartX + (currentX - touchStartX);
+            lbPanY = touchPanStartY + (currentY - touchStartY);
+        }
+    }
+
     function handleTouchEnd(e) {
-        const touchEndX = e.changedTouches[0].clientX;
-        const diff = touchStartX - touchEndX;
-        if (diff > 50) nextCarouselImage();
-        else if (diff < -50) prevCarouselImage();
+        if (e.touches.length < 2) {
+            lbPinchDist = 0;
+        }
+        if (e.touches.length === 0) {
+            if (lbZoom <= 1.05) {
+                resetLbZoom();
+                const touchEndX = e.changedTouches[0].clientX;
+                const diff = touchStartX - touchEndX;
+                if (diff > 50) nextCarouselImage();
+                else if (diff < -50) prevCarouselImage();
+            }
+        }
     }
 
     function openFullImage(src) {
@@ -313,18 +441,6 @@
         img.src = src;
         img.onload = () => { lightboxLoading = false; };
         img.onerror = () => { lightboxLoading = false; };
-    }
-
-    function getCarouselOpacity(offset) {
-        const abs = Math.abs(offset);
-        if (abs === 0) return 1;
-        if (abs === 1) return 0.68;
-        if (abs === 2) return 0.38;
-        return 0.15;
-    }
-
-    function getCarouselZIndex(offset) {
-        return 20 - Math.abs(offset) * 5;
     }
 
     function handleLightboxKeydown(e) {
@@ -341,15 +457,6 @@
 
     // ============ SCROLL HANDLING ============
     function handleScroll(e) {
-        // Safety: if isSnapping is stuck for too long, reset it
-        if (isSnapping) {
-            if (snapSafetyTimeout) clearTimeout(snapSafetyTimeout);
-            snapSafetyTimeout = setTimeout(() => {
-                isSnapping = false;
-            }, 1500);
-            return;
-        }
-
         scrollY = e.target.scrollTop;
         const scrollHeight = e.target.scrollHeight;
         const clientHeight = e.target.clientHeight;
@@ -379,7 +486,6 @@
             isVideoFullscreen = false;
         }
 
-        handleMouseActivity();
     }
 
     function cycleHeroImage() {
@@ -392,7 +498,7 @@
 
         setTimeout(() => {
             heroTransitioning = false;
-        }, 150);
+        }, cs.page.heroFadeMs);
     }
 
     function scrollToTop() {
@@ -414,7 +520,7 @@
         };
     }
 
-    // Handle process step change from CylinderNavigator
+    // Handle process step change from NoidProcessNavigator
     function handleProcessStepChange(stepIndex, step) {
         currentProcessStep = step;
         // Background color change feature removed as requested
@@ -424,10 +530,19 @@
     function handleCylinderClick(stepIndex, step) {
         if (step && step.imageGroups && step.imageGroups.length > 0) {
             if (typeof document !== "undefined" && document.startViewTransition) {
-                document.startViewTransition(async () => {
+                try {
+                    const transition = document.startViewTransition(async () => {
+                        openCellLightbox(step, stepIndex);
+                        await tick();
+                    });
+                    // Browsers can abort a view transition during rapid scroll
+                    // or another in-flight transition. The lightbox state is
+                    // already correct, so suppress those cosmetic rejections.
+                    transition.ready.catch(() => {});
+                    transition.finished.catch(() => {});
+                } catch {
                     openCellLightbox(step, stepIndex);
-                    await tick();
-                });
+                }
             } else {
                 openCellLightbox(step, stepIndex);
             }
@@ -480,8 +595,6 @@
             window.removeEventListener("mousemove", handleGlobalMouse);
             window.removeEventListener("keydown", handleLightboxKeydown);
             if (controlsTimeout) clearTimeout(controlsTimeout);
-            if (snapTimeout) clearTimeout(snapTimeout);
-            if (snapSafetyTimeout) clearTimeout(snapSafetyTimeout);
             if (wheelObserver && processWheelRef) {
                 wheelObserver.unobserve(processWheelRef);
             }
@@ -504,10 +617,10 @@
     class="page-container"
     bind:this={scrollContainer}
     onscroll={handleScroll}
-    style:background-color={imageBgColor || "#ffffff"}
-    style:--header-height="{headerHeight}px"
+    style={pageStyle}
     class:dark-mode={isDarkBg}
 >
+    <NoidSettingsPanel />
     <!-- Fullscreen Video Overlay -->
     {#if isVideoFullscreen && pageReady}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -660,7 +773,9 @@
     <main class="main-content">
         <!-- Intro Section -->
         <section class="intro-section">
-            <span class="intro-label">{projectData.intro}</span>
+            {#if projectData.intro}
+                <span class="intro-label">{projectData.intro}</span>
+            {/if}
             <p class="intro-tagline">{projectData.tagline}</p>
         </section>
 
@@ -674,7 +789,7 @@
                         src={heroSrc}
                         alt="NOID Hero"
                         class="hero-image"
-                        class:absolute={index > 0}
+                        class:hero-image--lower-framing={index === 1}
                         class:active={index === currentHeroIndex}
                         class:transitioning={heroTransitioning &&
                             index === currentHeroIndex}
@@ -685,30 +800,18 @@
             </div>
         </section>
 
-        <!-- Inspirations Marquee -->
-        <div class="marquee-container">
-            <div class="marquee-content">
-                {#each [...projectData.inspirations, ...projectData.inspirations, ...projectData.inspirations] as name, i}
-                    <span class="marquee-item" class:outlined={i % 2 === 0}
-                        >{name}</span
-                    >
-                {/each}
-            </div>
+        <!-- Gap between Hero Image and Navigator -->
+        <div class="hero-navigator-gap">
+            <div class="hero-gap-gradient" aria-hidden="true"></div>
+            <!-- Key Insight -->
+            <section class="insight-section">
+                <p class="insight-text">{projectData.description}</p>
+            </section>
         </div>
-
-        <!-- Key Insight -->
-        <section class="insight-section">
-            <p class="insight-text">{projectData.description}</p>
-            <div class="design-values">
-                {#each projectData.designValues as value}
-                    <span class="value-tag">{value}</span>
-                {/each}
-            </div>
-        </section>
 
         <!-- Cylinder Navigator - Main Discovery Element -->
         <section class="process-wheel-section" bind:this={processWheelRef}>
-            <CylinderNavigator
+            <NoidProcessNavigator
                 onStepChange={handleProcessStepChange}
                 onCylinderClick={handleCylinderClick}
                 isCellEntered={lightboxOpen}
@@ -716,28 +819,37 @@
             />
         </section>
 
-        <!-- Footer Note -->
-        <footer class="project-footer">
-            <p>Graduation Thesis 2023/2024 — SPŠ a VOŠ Brno, Sokolská</p>
-        </footer>
+        <!-- Gap between Navigator and Closing / Footer with Mirrored Gradient -->
+        <div class="navigator-closing-gap">
+            <div class="closing-gap-gradient" aria-hidden="true"></div>
+            <section class="closing-section">
+                <p class="closing-text">{cs.content.closingDescription}</p>
+            </section>
 
-        <!-- Back to Top Button -->
-        <button
-            class="back-to-top"
-            onclick={scrollToTop}
-            aria-label="Back to top"
-        >
-            <svg
-                viewBox="0 0 100 30"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+            <!-- Footer Note -->
+            {#if cs.content.footer}
+                <footer class="project-footer">
+                    <p>{cs.content.footer}</p>
+                </footer>
+            {/if}
+            <!-- Back to Top Button -->
+            <button
+                class="back-to-top"
+                onclick={scrollToTop}
+                aria-label="Back to top"
             >
-                <polyline points="10,25 50,5 90,25" />
-            </svg>
-        </button>
+                <svg
+                    viewBox="0 0 100 30"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <polyline points="10,25 50,5 90,25" />
+                </svg>
+            </button>
+        </div>
     </main>
 
     <!-- Hero Lightbox -->
@@ -768,103 +880,96 @@
         </div>
     {/if}
 
-    <!-- Cell Lightbox — Multi-image 3D carousel with image groups -->
+    <!-- Cell lightbox — dark/black themed -->
     {#if lightboxOpen && activeCellStep}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
             class="cell-lightbox-overlay"
-            in:fade={{ duration: 280 }}
-            out:fade={{ duration: 220 }}
+            in:fade={{ duration: cs.lightbox.fadeInMs }}
+            out:fade={{ duration: cs.lightbox.fadeOutMs }}
         >
-            <!-- 3D Coverflow carousel side -->
-            <div class="lb-carousel-area"
+            <!-- Top middle Back Button (white) -->
+            <div class="lb-top-back">
+                <BackButton onclick={closeCellLightbox} viewTransitionName="" />
+            </div>
+
+            <!-- Image stage -->
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+                class="lb-carousel-area"
+                class:is-zoomed={lbZoom > 1}
+                class:is-panning={isLbPanning}
                 onwheel={handleCarouselWheel}
+                onmousedown={handleLbMouseDown}
+                onmousemove={handleLbMouseMove}
+                onmouseup={handleLbMouseUp}
+                onmouseleave={handleLbMouseUp}
+                ondblclick={handleLbDoubleClick}
                 ontouchstart={handleTouchStart}
+                ontouchmove={handleTouchMove}
                 ontouchend={handleTouchEnd}
             >
                 <div class="lb-carousel-stage">
-                    {#each flatImages as img, i}
-                        {@const offset = i - activeCarouselIdx}
-                        {#if Math.abs(offset) <= 2}
-                            <!-- svelte-ignore a11y_no_static_element_interactions -->
-                            <div
-                                class="lb-carousel-item"
-                                class:lb-item-active={offset === 0}
-                                style:transform={getCarouselTransform(offset)}
-                                style:opacity={getCarouselOpacity(offset)}
-                                style:z-index={getCarouselZIndex(offset)}
-                                style:filter={offset === 0 ? 'blur(0px)' : 'blur(4px)'}
-                                onclick={() => { 
-                                    if (offset !== 0) activeCarouselIdx = i; 
-                                    else openFullImage(img.src);
-                                }}
-                                onkeydown={(e) => e.key === 'Enter' && offset !== 0 && (activeCarouselIdx = i)}
-                                role="button"
-                                tabindex={offset === 0 ? -1 : 0}
-                            >
-                                <div class="lb-image-frame">
-                                    <img
-                                        src={img.src}
-                                        alt="Process detail"
-                                        class="lb-image"
-                                        loading="lazy"
-                                    />
-                                    <div 
-                                        class="lb-image-fade" 
-                                        style="background: linear-gradient(to right, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset < 0 ? 1 : 0};"
-                                    ></div>
-                                    <div 
-                                        class="lb-image-fade" 
-                                        style="background: linear-gradient(to left, #fcfaf8 0%, rgba(252, 250, 248, 0.8) 25%, rgba(252, 250, 248, 0) 100%); opacity: {offset > 0 ? 1 : 0};"
-                                    ></div>
-                                </div>
-                            </div>
-                        {/if}
-                    {/each}
+                    {#if flatImages[activeCarouselIdx]}
+                        <div class="lb-image-frame">
+                            <img
+                                src={flatImages[activeCarouselIdx].src}
+                                alt="{activeCellStep.title} process detail {activeCarouselIdx + 1}"
+                                class="lb-image"
+                                draggable="false"
+                                style="transform: translate({lbPanX}px, {lbPanY}px) scale({lbZoom}); transform-origin: center center;"
+                            />
+                        </div>
+                    {/if}
                 </div>
-
             </div>
 
-            <!-- Right gradient text panel (1/3 window width) -->
+            <!-- Information panel (Right) -->
             <div class="lb-text-panel">
                 <div class="lb-panel-content">
-                    <!-- Back button (pictures-lightbox style) -->
-                    <div class="lb-back-wrap">
-                        <BackButton onclick={closeCellLightbox} rippleOpacityFactor={0.35} />
-                    </div>
-
-                    <!-- Cell title with view-transition from navigator -->
+                    <!-- Title -->
                     <h2 class="lb-cell-title" style="view-transition-name: noid-cell-title;">
-                        {activeCellStep.title}
+                        {cs.content.steps[activeCellIdx]?.title ?? activeCellStep.title}
                     </h2>
 
-                    <!-- Group content fades when image group changes -->
+                    <!-- Detailed explanation (scrollable with pill-based scrollbar) -->
                     {#key activeGroupIdx}
                         <div
-                            class="lb-group-content"
-                            in:fade={{ duration: 380, delay: 100 }}
-                            out:fade={{ duration: 200 }}
+                            class="lb-desc-scroll"
+                            in:fade={{ duration: 250, delay: 40 }}
+                            out:fade={{ duration: 120 }}
                         >
-                            {#if activeGroup}
-                                <h3 class="lb-group-title">{activeGroup.title}</h3>
-                                <p class="lb-group-desc">{activeGroup.description}</p>
+                            {#if (cs.content.steps[activeCellIdx]?.groups[activeGroupIdx]?.description ?? activeGroup?.description)}
+                                <p class="lb-desc-text">
+                                    {cs.content.steps[activeCellIdx]?.groups[activeGroupIdx]?.description ?? activeGroup.description}
+                                </p>
+                            {/if}
+                            {#if (cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description) && (cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description) !== (cs.content.steps[activeCellIdx]?.groups[activeGroupIdx]?.description ?? activeGroup?.description)}
+                                <p class="lb-desc-text lb-desc-secondary">
+                                    {cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description}
+                                </p>
                             {/if}
                         </div>
                     {/key}
-                    
-                    <!-- Navigation row: dots only -->
-                    <div class="lb-nav-row">
-                        <div class="lb-dots">
-                            {#each flatImages as _, i}
-                                <button
-                                    class="lb-dot"
-                                    class:lb-dot-active={i === activeCarouselIdx}
-                                    onclick={() => (activeCarouselIdx = i)}
-                                    aria-label="Image {i + 1}"
-                                ></button>
-                            {/each}
-                        </div>
+
+                    <!-- Thumbnails noting current image in sequence -->
+                    <div class="lb-thumbnails">
+                        {#each flatImages as item, i}
+                            <button
+                                class="lb-thumb-btn"
+                                class:lb-thumb-active={i === activeCarouselIdx}
+                                onclick={() => { activeCarouselIdx = i; resetLbZoom(); }}
+                                aria-label="Image {i + 1}"
+                            >
+                                <img
+                                    src={item.src}
+                                    alt="Thumbnail {i + 1}"
+                                    class="lb-thumb-img"
+                                    loading="lazy"
+                                />
+                            </button>
+                        {/each}
                     </div>
                 </div>
             </div>
@@ -872,57 +977,19 @@
     {/if}
 </div>
 
-<!-- Holds the page black on arrival, then fades away to reveal it. Home fades
-     out to black on exit, so this picks the handover up. Kept outside
-     .page-container, which is a fixed-position stacking context and would trap
-     the cover below the layout's scroll progress line. -->
-<div class="page-fade-cover"></div>
-
 <style>
     /* ============ BASE STYLES ============ */
     .page-container {
         position: fixed;
         inset: 0;
-        background: #ffffff;
+        background: var(--noid-bg, #ffffff);
+        color: var(--noid-text, #111);
         overflow-y: auto;
         overflow-x: hidden;
         width: 100vw;
         height: 100vh;
         transition: background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
         box-sizing: border-box;
-        /* No scrollbar on this page — it sat on top of the navigator's
-           triangular info panel, which runs to the right edge of the viewport. */
-        scrollbar-width: none;
-        -ms-overflow-style: none;
-    }
-
-    .page-container::-webkit-scrollbar {
-        display: none;
-    }
-
-    /* ============ ARRIVAL FADE ============ */
-    .page-fade-cover {
-        position: fixed;
-        inset: 0;
-        z-index: 10000;
-        background: #000;
-        pointer-events: none;
-        /* 400ms fully black, then a half-second fade off. Written as a keyframe
-           rather than a transition because a transition from a state that was
-           never painted is skipped outright. */
-        animation: noid-fade-from-black 900ms ease-out forwards;
-    }
-
-    @keyframes noid-fade-from-black {
-        0% {
-            opacity: 1;
-        }
-        44% {
-            opacity: 1;
-        }
-        100% {
-            opacity: 0;
-        }
     }
 
     :global(::selection) {
@@ -1039,7 +1106,7 @@
     .time-display-pill {
         color: #333;
         font-size: 12px;
-        font-family: "Inter", system-ui, sans-serif;
+        font-family: var(--noid-body-font, "Inter"), system-ui, sans-serif;
         font-variant-numeric: tabular-nums;
         min-width: 40px;
     }
@@ -1049,14 +1116,9 @@
         position: sticky;
         top: 0;
         z-index: 3000;
-        background: linear-gradient(
-            to top,
-            rgba(255, 255, 255, 0.8) 0%,
-            rgba(255, 255, 255, 0.4) 100%
-        );
-        border-bottom: 2px solid rgba(255, 255, 255, 0.5);
-        box-shadow: 0 4px 20px rgba(255, 255, 255, 0.15);
-        backdrop-filter: blur(7px);
+        background: var(--noid-bg, #fff);
+        border: 0;
+        box-shadow: none;
         padding: clamp(12px, 2vw, 16px) clamp(16px, 3vw, 26px);
         transition:
             transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
@@ -1069,14 +1131,23 @@
         box-sizing: border-box;
     }
 
+    .page-header::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: var(--noid-header-fade, 36px);
+        background: linear-gradient(to bottom, var(--noid-bg, #fff), transparent);
+        opacity: var(--noid-header-opacity, 1);
+        pointer-events: none;
+    }
+
     .page-container.dark-mode .page-header {
-        background: linear-gradient(
-            to top,
-            rgba(0, 0, 0, 0.7) 0%,
-            rgba(0, 0, 0, 0.3) 100%
-        );
-        border-bottom: 2px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        background: rgba(0, 0, 0, .94);
+    }
+    .page-container.dark-mode .page-header::after {
+        background: linear-gradient(to bottom, rgba(0, 0, 0, .94), transparent);
     }
 
     .page-header.header-hidden {
@@ -1185,7 +1256,7 @@
 
     .header-step-title {
         display: flex;
-        font-family: "Italiana", serif;
+        font-family: var(--noid-display-font, "Italiana"), serif;
         font-size: 1.44rem; /* 1.2x of 1.2rem */
         font-weight: 600;
         color: #222;
@@ -1205,7 +1276,7 @@
     }
 
     .header-step-desc {
-        font-family: "Inter", system-ui, sans-serif;
+        font-family: var(--noid-body-font, "Inter"), system-ui, sans-serif;
         font-size: 1.0rem; /* ~1.2x of 0.84rem */
         color: #333; /* Darker secondary text */
         line-height: 1.25;
@@ -1304,7 +1375,7 @@
     /* ============ MAIN CONTENT ============ */
     .main-content {
         padding-top: 30px;
-        padding-bottom: 100px;
+        padding-bottom: 0;
         width: 100%;
         max-width: 100vw;
         box-sizing: border-box;
@@ -1312,7 +1383,9 @@
 
     /* ============ INTRO SECTION ============ */
     .intro-section {
-        max-width: 800px;
+        position: relative;
+        z-index: 50;
+        max-width: var(--noid-intro-width, 800px);
         width: 100%;
         margin: 0 auto 60px;
         padding: 0 clamp(16px, 4vw, 32px);
@@ -1326,7 +1399,7 @@
         font-size: 0.75rem;
         text-transform: lowercase;
         letter-spacing: 0.2em;
-        color: #888;
+        color: var(--noid-muted, #888);
         margin-bottom: 12px;
         border-left: 2px solid #111;
         padding-left: 12px;
@@ -1338,10 +1411,10 @@
     }
 
     .intro-tagline {
-        font-family: "Italiana", serif;
-        font-size: clamp(3.15rem, 8.19vw, 5.115rem);
+        font-family: var(--noid-display-font, "Italiana"), serif;
+        font-size: var(--noid-tagline-size, 5.115rem);
         font-weight: 460;
-        color: #111;
+        color: var(--noid-text, #111);
         line-height: 1.1;
         margin: 15px 0 -80px;
         position: relative;
@@ -1359,9 +1432,11 @@
 
     /* ============ HERO SECTION WITH CROSSFADE ============ */
     .hero-section {
+        position: relative;
+        z-index: 40;
         width: 100%;
-        margin-bottom: 40px;
-        margin-top: -180px;
+        margin-bottom: 0;
+        margin-top: var(--noid-hero-overlap, -180px);
         display: flex;
         justify-content: center;
         align-items: center;
@@ -1370,32 +1445,31 @@
     .hero-image-wrapper {
         position: relative;
         width: 100%;
-        max-width: 2000px;
+        max-width: var(--noid-hero-width, 2000px);
         cursor: pointer;
         overflow: hidden;
-        display: flex;
-        justify-content: center;
-        align-items: center;
+        display: grid;
+        place-items: center;
     }
 
     .hero-image {
+        grid-area: 1 / 1;
         width: 100%;
         max-width: 100%;
+        height: auto;
         display: block;
         opacity: 0;
-        transition: opacity 0.15s ease-out;
+        transition: opacity var(--noid-hero-fade, 150ms) ease-out;
+        pointer-events: none;
     }
 
-    .hero-image.absolute {
-        position: absolute;
-        top: 0;
-        left: 0;
-        height: 100%;
-        object-fit: cover;
+    /* hero2 is framed closer to the top than its neighboring hero images.
+       Lower its artwork so its head clears the fixed tagline during crossfade. */
+    .hero-image--lower-framing {
+        transform: translateY(clamp(0px, 4.75vw, 68px));
     }
 
     .hero-image.active {
-        position: relative;
         opacity: 1;
         pointer-events: auto;
     }
@@ -1412,6 +1486,10 @@
     }
 
     @media (max-width: 550px) {
+        .hero-image--lower-framing {
+            transform: translateY(0);
+        }
+
         .hero-image {
             clip-path: inset(0 20% 0 20%);
             width: 166.66%;
@@ -1419,71 +1497,56 @@
         }
     }
 
-    /* ============ MARQUEE ============ */
-    .marquee-container {
+    /* ============ GAP BETWEEN HERO AND NAVIGATOR ============ */
+    .hero-navigator-gap {
+        position: relative;
+        z-index: 40;
         width: 100%;
-        overflow: hidden;
-        white-space: nowrap;
-        padding: clamp(20px, 4vw, 40px) 0;
-        border-top: 1px solid rgba(0, 0, 0, 0.06);
-        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-        margin-bottom: clamp(30px, 6vw, 60px);
-        box-sizing: border-box;
-        transition: border-color 0.6s ease;
+        padding-top: 60px;
+        padding-bottom: var(--noid-insight-gap, 280px);
     }
 
-    .page-container.dark-mode .marquee-container {
-        border-color: rgba(255, 255, 255, 0.1);
+    .hero-gap-gradient {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: calc(-1 * var(--noid-gap-fade-bleed, 80px));
+        pointer-events: none;
+        z-index: 20;
+        background: linear-gradient(
+            180deg,
+            #ffffff 0%,
+            #ffffff var(--noid-gap-fade-start, 75%),
+            rgba(255, 255, 255, 0) 100%
+        );
     }
 
-    .marquee-content {
-        display: inline-block;
-        animation: marquee 25s linear infinite;
-    }
-
-    .marquee-item {
-        font-family: "Italiana", serif;
-        font-size: clamp(2rem, 6vw, 4rem);
-        font-weight: 400;
-        margin: 0 2rem;
-        color: #111;
-        transition: color 0.6s ease;
-    }
-
-    .page-container.dark-mode .marquee-item {
-        color: #fff;
-    }
-
-    .marquee-item.outlined {
-        color: transparent;
-        -webkit-text-stroke: 1px #111;
-    }
-
-    .page-container.dark-mode .marquee-item.outlined {
-        -webkit-text-stroke-color: #fff;
-    }
-
-    @keyframes marquee {
-        0% {
-            transform: translateX(0);
-        }
-        100% {
-            transform: translateX(-33.333%);
-        }
+    .page-container.dark-mode .hero-gap-gradient {
+        background: linear-gradient(
+            180deg,
+            #111111 0%,
+            #111111 var(--noid-gap-fade-start, 75%),
+            rgba(17, 17, 17, 0) 100%
+        );
     }
 
     /* ============ INSIGHT SECTION ============ */
     .insight-section {
-        max-width: 900px;
+        position: relative;
+        z-index: 100;
+        max-width: var(--noid-insight-width, 900px);
         width: 100%;
-        margin: 0 auto clamp(250px, 20vw, 300px);
+        margin: 0 auto;
         padding: 0 clamp(16px, 4vw, 32px);
         box-sizing: border-box;
     }
 
     .insight-text {
-        font-size: clamp(1.1rem, 2.5vw, 1.5rem);
-        color: #333;
+        position: relative;
+        z-index: 100;
+        font-size: var(--noid-insight-size, 1.5rem);
+        color: var(--noid-muted, #333);
         line-height: 1.8;
         margin: 0 0 32px;
         text-indent: 3rem;
@@ -1494,48 +1557,88 @@
         color: #ddd;
     }
 
-    .design-values {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        justify-content: flex-start;
-    }
-
-    .value-tag {
-        font-family: monospace;
-        font-size: 0.75rem;
-        text-transform: lowercase;
-        letter-spacing: 0.1em;
-        color: #555;
-        padding: 8px 16px;
-        border: 1px solid rgba(0, 0, 0, 0.1);
-        border-radius: 100px;
-        transition:
-            color 0.6s ease,
-            border-color 0.6s ease;
-    }
-
-    .page-container.dark-mode .value-tag {
-        color: #aaa;
-        border-color: rgba(255, 255, 255, 0.2);
-    }
-
     /* ============ PROCESS WHEEL SECTION ============ */
     .process-wheel-section {
+        position: relative;
+        z-index: 10;
         width: 100%;
         display: block;
         /* No vertical padding — the inner container manages its own height */
     }
+
     @media (max-width: 600px) {
         .process-wheel-section {
             padding: 0;
         }
     }
 
+    /* ============ GAP BETWEEN NAVIGATOR AND CLOSING ============ */
+    .navigator-closing-gap {
+        position: relative;
+        z-index: 40;
+        width: 100%;
+        min-height: 80vh;
+        padding-top: var(--noid-closing-gap, var(--noid-insight-gap, 280px));
+        padding-bottom: 60px;
+        box-sizing: border-box;
+    }
+
+    .closing-gap-gradient {
+        position: absolute;
+        top: calc(-1 * var(--noid-gap-fade-bleed, 80px));
+        left: 0;
+        right: 0;
+        bottom: 0;
+        pointer-events: none;
+        z-index: 20;
+        background: linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0) 0%,
+            #ffffff var(--noid-closing-fade-end, 280px),
+            #ffffff 100%
+        );
+    }
+
+    .page-container.dark-mode .closing-gap-gradient {
+        background: linear-gradient(
+            180deg,
+            rgba(17, 17, 17, 0) 0%,
+            #111111 var(--noid-closing-fade-end, 280px),
+            #111111 100%
+        );
+    }
+
+    .closing-section {
+        position: relative;
+        z-index: 100;
+        max-width: var(--noid-insight-width, 900px);
+        margin: 0 auto;
+        padding: 0 clamp(16px, 4vw, 32px);
+        box-sizing: border-box;
+    }
+
+    .closing-section p,
+    .closing-text {
+        position: relative;
+        z-index: 100;
+        margin: 0;
+        color: var(--noid-muted, #333);
+        font: 400 var(--noid-insight-size, 1.5rem)/1.8 var(--noid-body-font, "Inter"), system-ui, sans-serif;
+        text-indent: 3rem;
+        transition: color 0.6s ease;
+    }
+
+    .page-container.dark-mode .closing-section p,
+    .page-container.dark-mode .closing-text {
+        color: #ddd;
+    }
+
     /* ============ FOOTER ============ */
     .project-footer {
+        position: relative;
+        z-index: 100;
         max-width: 1400px;
-        margin: 100px auto 40px;
+        margin: 60px auto 20px;
         padding: 40px 32px 0;
         border-top: 1px solid rgba(0, 0, 0, 0.06);
         text-align: center;
@@ -1562,7 +1665,8 @@
 
     /* ============ BACK TO TOP ============ */
     .back-to-top {
-        position: static;
+        position: relative;
+        z-index: 100;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1662,221 +1766,322 @@
     .cell-lightbox-overlay {
         position: fixed;
         inset: 0;
-        z-index: 4500;
-        /* Fully opaque base to prevent background gradients from bleeding through */
-        background: #fcfaf8;
-        display: flex;
-        justify-content: flex-end; /* Keep text panel on the right */
-        align-items: stretch;
+        z-index: 9999;
+        display: block;
+        background: #000000;
+        color: #ffffff;
         overflow: hidden;
     }
 
-    /* ─ Carousel side ───────────────────────────────────────────── */
+    /* Top middle back button (white) */
+    .lb-top-back {
+        position: fixed;
+        top: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        filter: brightness(1.6) contrast(1.1);
+        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), filter 0.3s ease;
+    }
+
+    .lb-top-back:hover {
+        transform: translateX(-50%) scale(1.1);
+        filter: brightness(2) contrast(1.2) drop-shadow(0 0 12px rgba(255, 255, 255, 0.6));
+    }
+
+    .lb-top-back :global(*) {
+        view-transition-name: none !important;
+    }
+
+    /* Left/center: image carousel stage - extends across whole overlay and starts below back button */
     .lb-carousel-area {
-        flex: 1;
-        min-width: 0;
+        position: absolute;
+        inset: 0;
+        top: 86px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        position: relative;
-        padding: 0;
+        min-width: 0;
+        min-height: 0;
+        padding: 24px clamp(24px, 4vw, 60px) clamp(24px, 3vh, 48px);
+        padding-right: calc(clamp(340px, var(--noid-lightbox-panel-width, 34vw), 540px) + clamp(16px, 2vw, 32px));
+        box-sizing: border-box;
+        background: var(--noid-lightbox-stage, #000000);
+        border-radius: 20px;
+        corner-smoothing: 60%;
+        overflow: hidden;
+        margin: 0 clamp(16px, 2.5vw, 32px) clamp(16px, 2.5vh, 32px);
+        touch-action: none;
+        user-select: none;
     }
 
     .lb-carousel-stage {
-        position: relative;
-        width: 100%;
         flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    /* Each carousel item sits absolutely, enabling 3D coverflow stacking */
-    .lb-carousel-item {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transition:
-            transform 0.85s cubic-bezier(0.16, 1, 0.3, 1),
-            opacity   0.85s cubic-bezier(0.16, 1, 0.3, 1),
-            filter    1.2s  cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
-        cursor: pointer;
-        /* Enable GPU-accelerated 3D transforms */
-        will-change: transform, filter;
-        transform-style: preserve-3d;
         width: 100%;
-        height: 100%;
+        min-height: 0;
+        display: grid;
+        place-items: center;
     }
-    .lb-carousel-item.lb-item-active { cursor: default; }
 
-    /* Conical / chamfered corners — normal radius now */
     .lb-image-frame {
+        display: block;
         position: relative;
         width: 100%;
         height: 100%;
-        border-radius: 0;
-        overflow: hidden;
-        line-height: 0;
-        /* Subtle shadow only on the active image — applied via parent opacity */
-        filter: drop-shadow(0 18px 48px rgba(0, 0, 0, 0.12));
+        max-width: 100%;
+        max-height: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: zoom-in;
     }
 
     .lb-image {
         display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
-
-    .lb-image-fade {
         position: absolute;
         inset: 0;
-        pointer-events: none;
-        z-index: 2;
-        transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.15s;
-    }
-
-
-
-    /* ─ Navigation row ─────────────────────────────────────────── */
-    .lb-nav-row {
-        margin-top: auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
         width: 100%;
-        padding-top: 24px;
-        flex-shrink: 0;
+        height: 100%;
+        object-fit: contain;
+        transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+        will-change: transform;
     }
 
-    .lb-dots {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        position: relative;
-    }
-    .lb-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 20px;
-        background: rgba(0, 0, 0, 0.12);
-        border: none;
-        cursor: pointer;
-        padding: 0;
-        z-index: 1;
-        transition: 
-            background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-            width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .lb-dot:hover {
-        background: rgba(0, 0, 0, 0.25);
-    }
-    .lb-dot.lb-dot-active {
-        width: 28px;
-        background: #000;
-        z-index: 2;
+    /* Disable transition during active panning for 1:1 instant responsiveness */
+    :global(.lb-carousel-area.is-panning) .lb-image {
+        transition: none !important;
     }
 
-    /* ─ Right text panel ───────────────────────────────────────── */
+    /* Right: text information panel - floats on the right over the image with true frosted glass */
     .lb-text-panel {
-        width: 33vw;
-        flex-shrink: 0;
-        background: #fcfaf8;
+        position: absolute;
+        top: 86px;
+        right: clamp(16px, 2.5vw, 32px);
+        bottom: clamp(16px, 2.5vh, 32px);
+        width: clamp(340px, var(--noid-lightbox-panel-width, 34vw), 540px);
+        max-width: calc(100vw - 32px);
+        border-radius: 0 20px 20px 0;
+        corner-smoothing: 60%;
+        background: rgba(12, 12, 16, 0.45);
+        backdrop-filter: blur(32px) saturate(180%);
+        -webkit-backdrop-filter: blur(32px) saturate(180%);
+        border: none;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
         display: flex;
         flex-direction: column;
-        position: relative;
-        z-index: 100;
-    }
-
-    /* Gradient that bleeds over the image to the left for a seamless edge */
-    .lb-text-panel::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        right: 100%;
-        width: 15vw;
-        background: linear-gradient(
-            to right, 
-            rgba(252, 250, 248, 0) 0%, 
-            rgba(252, 250, 248, 0.015) 15%, 
-            rgba(252, 250, 248, 0.06) 30%, 
-            rgba(252, 250, 248, 0.18) 45%, 
-            rgba(252, 250, 248, 0.35) 60%, 
-            rgba(252, 250, 248, 0.6) 75%, 
-            rgba(252, 250, 248, 0.85) 90%, 
-            #fcfaf8 100%
-        );
-        pointer-events: none;
-        z-index: 2;
+        overflow: hidden;
+        z-index: 10;
+        pointer-events: auto;
     }
 
     .lb-panel-content {
         display: flex;
         flex-direction: column;
-        gap: 20px;
-        padding: 52px 0;
         height: 100%;
-        width: 78%;
-        max-width: 440px;
-        margin: 0 auto;
+        min-height: 0;
         box-sizing: border-box;
+        padding: clamp(52px, 8vh, 88px) clamp(28px, 3.5vw, 60px) clamp(28px, 4vh, 48px);
     }
 
-    /* Make BackButton dark on the light panel background */
-    .lb-back-wrap {
-        filter: brightness(0) contrast(5.5);
-        display: inline-block;
-        transition: opacity 0.2s;
-    }
-    .lb-back-wrap:hover { opacity: 0.7; }
-
-    /* Cell title — view-transitioned from navigator on open */
+    /* Title */
     .lb-cell-title {
-        font-family: "Italiana", serif;
-        font-size: clamp(2.2rem, 3.2vw, 3.6rem);
-        /* Matches the navigator's info-title, so the shared view transition
-           morphs between two glyphs of the same weight instead of thinning out. */
-        font-weight: 600;
-        color: #111;
-        margin: 0;
+        font-family: var(--noid-display-font, "Italiana"), serif;
+        font-size: clamp(2.4rem, 3.6vw, 4.2rem);
+        font-weight: 400;
         line-height: 1.0;
+        letter-spacing: -0.025em;
         text-transform: lowercase;
-        letter-spacing: -0.01em;
+        color: #ffffff;
+        margin: 0 0 16px 0;
+        word-break: break-word;
     }
 
-    .lb-group-content {
+    /* Subtitle */
+    .lb-subtitle-wrap {
+        margin-bottom: 20px;
+    }
+
+    .lb-group-title {
+        font-family: var(--noid-display-font, "Italiana"), serif;
+        font-size: clamp(1.2rem, 1.8vw, 1.6rem);
+        font-weight: 400;
+        color: rgba(255, 255, 255, 0.72);
+        margin: 0;
+        text-transform: lowercase;
+        letter-spacing: 0.02em;
+    }
+
+    /* Detailed explanation with pill-based scrollbar */
+    .lb-desc-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-right: 16px;
+        margin: 0 0 28px 0;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 16px;
     }
 
-    /* Image group sub-title */
-    .lb-group-title {
-        font-family: "Italiana", serif;
-        font-size: 1.35rem;
-        font-weight: 400;
-        color: #4a4a4a;
+    :global(.lb-desc-scroll::-webkit-scrollbar) {
+        width: 6px !important;
+        display: block !important;
+    }
+
+    :global(.lb-desc-scroll::-webkit-scrollbar-track) {
+        background: rgba(255, 255, 255, 0.08) !important;
+        border-radius: 9999px !important;
+    }
+
+    :global(.lb-desc-scroll::-webkit-scrollbar-thumb) {
+        background: rgba(255, 255, 255, 0.5) !important;
+        border-radius: 9999px !important;
+    }
+
+    :global(.lb-desc-scroll::-webkit-scrollbar-thumb:hover) {
+        background: rgba(255, 255, 255, 0.8) !important;
+    }
+
+    .lb-desc-text {
+        font-family: var(--noid-body-font, "Inter"), system-ui, sans-serif;
+        font-size: clamp(0.88rem, 1.05vw, 0.96rem);
+        line-height: 1.76;
+        color: rgba(255, 255, 255, 0.88);
         margin: 0;
-        text-transform: lowercase;
-        letter-spacing: 0.04em;
-        border-left: 2px solid rgba(0, 0, 0, 0.14);
-        padding-left: 12px;
+        white-space: pre-line;
     }
 
-    /* Image group description */
-    .lb-group-desc {
-        font-family: "Inter", system-ui, sans-serif;
-        font-size: 1.02rem;
-        line-height: 1.72;
-        color: #555;
-        margin: 0;
-        max-width: 380px;
+    .lb-desc-secondary {
+        color: rgba(255, 255, 255, 0.52);
+        font-size: clamp(0.84rem, 1vw, 0.9rem);
     }
 
+    /* Bottom right image thumbnails selection */
+    .lb-thumbnails {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: auto;
+        padding-top: 18px;
+        flex-wrap: wrap;
+    }
 
+    .lb-thumb-btn {
+        width: 48px;
+        height: 48px;
+        aspect-ratio: 1 / 1;
+        padding: 0;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 10px;
+        corner-smoothing: 60%;
+        background: rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+        overflow: hidden;
+        position: relative;
+        opacity: 0.5;
+        box-shadow: 0 0 14px 2px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.5);
+        transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, filter 0.25s ease, border-color 0.25s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .lb-thumb-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: filter 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Selected / active thumbnail is darkened, with 50% opacity and crisp white border */
+    .lb-thumb-btn.lb-thumb-active {
+        opacity: 0.5;
+        border-color: rgba(255, 255, 255, 0.45);
+        box-shadow: 0 0 18px 3px rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.7);
+        transform: scale(1.04);
+    }
+
+    .lb-thumb-btn.lb-thumb-active .lb-thumb-img {
+        filter: brightness(0.65) contrast(1.1);
+    }
+
+    /* Unselected thumbnails are a bit more visible (clean, not darkened) with 50% opacity */
+    .lb-thumb-btn:not(.lb-thumb-active) .lb-thumb-img {
+        filter: brightness(1.05) contrast(1.02);
+    }
+
+    .lb-thumb-btn:hover {
+        opacity: 0.85;
+        transform: translateY(-2px) scale(1.06);
+        box-shadow: 0 0 20px 4px rgba(255, 255, 255, 0.3), 0 6px 16px rgba(0, 0, 0, 0.6);
+        border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    @media (max-width: 800px) {
+        .cell-lightbox-overlay {
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .lb-top-back {
+            top: 16px;
+        }
+
+        .lb-carousel-area {
+            position: relative;
+            top: auto;
+            inset: auto;
+            height: min(var(--noid-lightbox-mobile-height, 50vh), 500px);
+            min-height: 250px;
+            flex: none;
+            margin: 72px 16px 0 16px;
+            padding: 24px 16px 16px;
+            padding-right: 16px;
+            border-radius: 20px;
+            corner-smoothing: 60%;
+            overflow: hidden;
+        }
+
+        .lb-image-frame { min-height: 0; }
+        .lb-image { width: 100%; height: 100%; }
+
+        .lb-text-panel {
+            position: relative;
+            top: auto;
+            right: auto;
+            bottom: auto;
+            width: auto;
+            max-width: none;
+            flex: 1;
+            height: auto;
+            margin: 16px;
+            border: none;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        .lb-panel-content {
+            padding: 24px 20px 32px;
+            height: auto;
+        }
+
+        .lb-cell-title {
+            font-size: clamp(2rem, 8vw, 3rem);
+            margin-bottom: 12px;
+        }
+
+        .lb-desc-scroll {
+            max-height: 240px;
+            margin-bottom: 20px;
+        }
+    }
 
     /* View transition: title morphs from navigator triangle to lightbox panel */
     :global(::view-transition-group(noid-cell-title)) {
@@ -1903,30 +2108,35 @@
         }
 
         .intro-tagline {
-            font-size: clamp(1.5rem, 5vw, 2rem);
+            font-size: var(--noid-tagline-size, 2rem);
             margin-bottom: -60px;
         }
 
         .hero-section {
-            margin-top: -80px;
+            margin-top: var(--noid-hero-overlap, -80px);
         }
 
-        .marquee-container {
-            padding: 20px 0;
+        .hero-navigator-gap {
+            padding-bottom: var(--noid-insight-gap, 180px);
         }
 
-        .marquee-item {
-            font-size: clamp(1.5rem, 5vw, 3rem);
-            margin: 0 1rem;
+        .navigator-closing-gap {
+            padding-top: var(--noid-closing-gap, var(--noid-insight-gap, 180px));
         }
 
         .insight-section {
-            margin-bottom: 50px;
+            margin-bottom: 0;
         }
 
-        .insight-text {
+        .closing-section {
+            margin-bottom: 0;
+        }
+
+        .insight-text,
+        .closing-section p,
+        .closing-text {
             text-indent: 0;
-            font-size: clamp(1rem, 2.2vw, 1.3rem);
+            font-size: var(--noid-insight-size, 1.3rem);
         }
 
         .video-pill {
@@ -1978,26 +2188,17 @@
         }
 
         .intro-tagline {
-            font-size: 2.5rem;
+            font-size: var(--noid-tagline-size, 2.5rem);
             margin: 15px auto -10px;
             max-width: 80%;
         }
 
         .hero-section {
-            margin-top: 20px;
+            margin-top: var(--noid-hero-overlap, 20px);
         }
 
         .intro-label {
             font-size: 0.65rem;
-        }
-
-        .design-values {
-            gap: 8px;
-        }
-
-        .value-tag {
-            font-size: 0.65rem;
-            padding: 6px 12px;
         }
 
         .video-pill {

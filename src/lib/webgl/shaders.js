@@ -404,6 +404,11 @@ uniform vec2 u_textureSize;
 uniform vec3 u_imageTransform;
 uniform vec3 u_imageTransformOld;
 uniform vec2 u_textureSizeOld;
+uniform float u_imageRotation;
+uniform float u_brightness;
+uniform float u_contrast;
+uniform float u_vibrance;
+uniform float u_saturation;
 
 // Polygon shape
 uniform vec2 u_polyVertices[MAX_POLY_VERTS];
@@ -543,11 +548,30 @@ vec3 getInflatedNormal(vec2 grad2D, float depth, float maxD) {
 
 // ──────── Aspect-correct UV ────────
 
-vec2 applyTransform(vec2 baseUV, vec3 transform) {
-    vec2 uv = (baseUV - 0.5) / transform.x + 0.5;
+vec2 applyTransform(vec2 baseUV, vec3 transform, float rotation) {
+    vec2 uv = baseUV - 0.5;
+    if (abs(rotation) > 0.0001) {
+        float c = cos(rotation);
+        float s = sin(rotation);
+        uv = vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y);
+    }
+    uv = uv / max(transform.x, 0.001) + 0.5;
     uv.x -= transform.y;
     uv.y += transform.z;
     return uv;
+}
+
+vec3 adjustColor(vec3 col, float brightness, float contrast, float vibrance, float saturation) {
+    col = clamp(col * brightness, 0.0, 1.0);
+    col = clamp((col - 0.5) * contrast + 0.5, 0.0, 1.0);
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = clamp(mix(vec3(luma), col, saturation), 0.0, 1.0);
+    float maxC = max(col.r, max(col.g, col.b));
+    float minC = min(col.r, min(col.g, col.b));
+    float sat = maxC - minC;
+    float vibFactor = vibrance * (1.0 - sat);
+    col = clamp(mix(col, mix(vec3(luma), col, 1.0 + vibFactor), 1.0), 0.0, 1.0);
+    return col;
 }
 
 vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
@@ -659,8 +683,8 @@ void main() {
     boxUV.y = clamp(boxUV.y + u_textOffset.y, 0.0, 1.0);
 
     // Texture UVs with aspect correction
-    vec2 texUVNew = applyTransform(getTexUV(boxUV, u_textureSize, u_cellBox.zw), u_imageTransform);
-    vec2 texUVOld = applyTransform(getTexUV(boxUV, u_textureSizeOld, u_cellBox.zw), u_imageTransformOld);
+    vec2 texUVNew = applyTransform(getTexUV(boxUV, u_textureSize, u_cellBox.zw), u_imageTransform, u_imageRotation);
+    vec2 texUVOld = applyTransform(getTexUV(boxUV, u_textureSizeOld, u_cellBox.zw), u_imageTransformOld, u_imageRotation);
 
     // ──── Combined refraction: Snell edge + spherical-lens center ────
     // Edge-band Snell refraction
@@ -791,6 +815,7 @@ void main() {
     }
 
     vec4 refractedColor = mix(refractedOld, refractedNew, u_imageMix);
+    refractedColor.rgb = adjustColor(refractedColor.rgb, u_brightness, u_contrast, u_vibrance, u_saturation);
 
     // ──── Tint ────
     vec4 tintedColor = mix(refractedColor, vec4(u_tint.rgb, 1.0), u_tint.a * 0.8);
@@ -891,7 +916,8 @@ void main() {
     }
 
     // Fade in with transition
-    finalColor = mix(vec4(texture(u_texture, texUVNew).rgb, 1.0), finalColor, effectStrength);
+    vec3 rawTexture = adjustColor(texture(u_texture, texUVNew).rgb, u_brightness, u_contrast, u_vibrance, u_saturation);
+    finalColor = mix(vec4(rawTexture, 1.0), finalColor, effectStrength);
 
     finalColor.a *= aa;
     fragColor = finalColor;

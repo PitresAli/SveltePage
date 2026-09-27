@@ -21,3 +21,18 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+.noid-settings.saved.json
+.contact-settings.saved.json
+
+# Debug / CI artifacts
+debug.log
+deploy_status.json
+error_events.json
+final_check.json
+latest.json
+latest_events.json
+lighthouse-mobile.json
+payload.json
+project_detail.json
+project_info.json
+status.json
