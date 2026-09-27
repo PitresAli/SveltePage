@@ -66,6 +66,11 @@
   onNavigate(async (navigation) => {
     if (!navigation.to) return;
 
+    const fromPath = navigation.from?.url?.pathname ?? "";
+    const toPath = navigation.to.url.pathname;
+    const staysInsideArgo = fromPath.startsWith("/projects/argo") && toPath.startsWith("/projects/argo");
+    if (staysInsideArgo) return;
+
     revealNavigation = false;
     revealDestination = false;
     if (!initialNavigation) concealDestination = false;

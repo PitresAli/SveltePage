@@ -103,6 +103,7 @@ const isNotReadme = (path) =>
 
 export const argoChallenges = Object.entries(challengeModules)
     .filter(([path]) => isNotReadme(path))
+    .sort(([pathA], [pathB]) => pathA.localeCompare(pathB))
     .map(([path, raw]) => parseMarkdownFile(path, raw));
 
 export const argoDesigns = Object.entries(designModules)

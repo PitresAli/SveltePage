@@ -2,14 +2,46 @@
     import { onMount } from "svelte";
     import { fade } from "svelte/transition";
     import { page } from "$app/state";
-    import { beforeNavigate } from "$app/navigation";
+    import { beforeNavigate, goto } from "$app/navigation";
     import BackButton from "$lib/components/BackButton.svelte";
     import ArgoVehicle from "$lib/components/ArgoVehicle.svelte";
     import ArgoWorldToolbox from "$lib/components/ArgoWorldToolbox.svelte";
     import { world } from "$lib/argo/worldSettings.svelte.js";
+    import { argoModalState } from "$lib/argo/argoNavState.svelte.js";
 
     let { children } = $props();
+    let leavingColumn = $state(false);
     let routeId = $derived(page.route?.id ?? "");
+    let isColumnPage = $derived(
+        Boolean(page.route?.id && page.route.id !== "/projects/argo") ||
+        (page.url.pathname !== "/projects/argo" && page.url.pathname !== "/projects/argo/")
+    );
+    let isChallengesPage = $derived(
+        Boolean(page.route?.id && page.route.id === "/projects/argo/challenges") ||
+        (page.url.pathname.includes("/projects/argo/challenges"))
+    );
+    let backHref = $derived(
+        argoModalState.activeModal
+            ? page.url.pathname
+            : isColumnPage
+              ? "/projects/argo?slide=3"
+              : "/projects"
+    );
+
+    async function handleBackClick(e) {
+        if (argoModalState.closeFn) {
+            e.preventDefault();
+            argoModalState.closeFn();
+            return;
+        }
+        if (!isColumnPage || leavingColumn) return;
+        e.preventDefault();
+        leavingColumn = true;
+        document.dispatchEvent(new CustomEvent("argo-column-leave"));
+        await new Promise((resolve) => setTimeout(resolve, 420));
+        await goto("/projects/argo?slide=3");
+        leavingColumn = false;
+    }
 
     function dispatchShake() {
         window.dispatchEvent(new CustomEvent("argo-shake"));
@@ -40,15 +72,17 @@
     </div>
 
     <header class="argo-header">
-        <BackButton href="/projects" />
+        <BackButton
+            href={backHref}
+            onclick={isColumnPage || argoModalState.closeFn ? handleBackClick : null}
+        />
     </header>
 
-    <main class="argo-content">
+    <main class="argo-content" class:is-challenges={isChallengesPage} class:is-leaving={leavingColumn}>
         {#key routeId}
             <div
                 class="argo-route"
-                in:fade={{ duration: 420 }}
-                out:fade={{ duration: 220 }}
+                in:fade={{ duration: 520 }}
             >
                 {@render children()}
             </div>
@@ -109,11 +143,33 @@
         align-items: center;
     }
 
+    .argo-content.is-challenges {
+        padding: 4rem 1rem 1rem;
+        height: 100svh;
+        min-height: 100svh;
+        overflow: hidden;
+        justify-content: center;
+    }
+
+    @media (max-width: 680px) {
+        .argo-content.is-challenges {
+            height: auto;
+            min-height: 100svh;
+            overflow-y: auto;
+            justify-content: flex-start;
+            padding-top: 3.5rem;
+        }
+    }
+
     .argo-route {
         position: relative;
         z-index: 0;
         width: 100%;
+        opacity: 1;
+        transition: opacity 360ms cubic-bezier(0.4, 0, 0.2, 1);
     }
+
+    .argo-content.is-leaving .argo-route { opacity: 0; }
 
     :global(.hero-stage),
     :global(.entry-tile),

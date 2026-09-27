@@ -138,6 +138,9 @@ uniform vec4 u_tint;
 // Quality (0=off, 1=low, 2=medium, 3=high)
 uniform float u_quality;
 
+// Transparent background
+uniform float u_transparentBg;
+
 // ──────── SDF ────────
 float sdCircle(vec2 p, float r) {
     return length(p) - r;
@@ -192,7 +195,7 @@ vec4 getTextureDispersion(
     float dpr,
     float dispersionFactor
 ) {
-    // Per-channel refraction offsets 
+    // Per-channel refraction offsets
     // Multiplier boosted to 0.25 (was 0.05) to ensure visible refraction
     vec2 offset = -normal * edgeFactor * 0.25 * dpr;
 
@@ -230,7 +233,7 @@ void main() {
         return;
     }
 
-    // Distances and normalized measures  
+    // Distances and normalized measures
     float dist = length(toCenter);
     float nmerged = -sdf * u_resolution.y; // distance inside glass in pixels
     float dpr = 1.0; // we handle DPR in canvas sizing
@@ -303,10 +306,10 @@ void main() {
     if (u_fresnelFactor > 0.001) { // Removed quality check to force simplify debugging
         vec3 viewDir = vec3(0.0, 0.0, 1.0);
         float NdotV = max(0.0, dot(normal3D, viewDir));
-        
+
         // Brighter Fresnel (power 2.0 instead of 3.0)
         fresnelFactor = pow(1.0 - NdotV, 2.0);
-        
+
         // Modulate by hardness/range settings
         fresnelFactor = smoothstep(1.0 - u_fresnelHardness, 1.0, fresnelFactor);
 
@@ -331,8 +334,8 @@ void main() {
         vec2 normDir = length(normal) > 0.001 ? normalize(normal) : vec2(0.0);
         float glareAngle = (vec2ToAngle(normDir) - PI / 4.0 + u_glareAngle) * 2.0;
         bool glareFarside = (glareAngle > PI * 1.5 && glareAngle < PI * 3.5) || glareAngle < -PI * 0.5;
-        
-        float glareAngleFactor = (0.5 + sin(glareAngle) * 0.5) 
+
+        float glareAngleFactor = (0.5 + sin(glareAngle) * 0.5)
             * (glareFarside ? 0.8 : 1.2) * u_glareFactor;
         glareAngleFactor = clamp(
             pow(glareAngleFactor, 0.1 + u_glareConvergence * 2.0),
@@ -359,7 +362,7 @@ void main() {
 
     // 3D curvature lighting (subtle)
     // Reduce intensity to prevent black halos, relying on Fresnel/Glare for the main effect
-    float hIntensity = u_lightingIntensity * 0.1; 
+    float hIntensity = u_lightingIntensity * 0.1;
     float highlight3D = pow(max(0.0, cos(angle - 2.09)), 4.0) * hIntensity;
     float shadow3D = pow(max(0.0, cos(angle - (-1.05))), 2.0) * hIntensity;
     float lightingMask = pow(edgeDistNorm, 2.0); // Removed the * 2.0 inside pow to reduce scale
@@ -368,6 +371,11 @@ void main() {
 
     // Apply anti-aliasing alpha
     finalColor.a *= aa;
+
+    if (u_transparentBg > 0.5) {
+        float luma = max(finalColor.r, max(finalColor.g, finalColor.b));
+        finalColor.a *= clamp(luma, 0.0, 1.0);
+    }
 
     fragColor = finalColor;
 }
@@ -494,6 +502,9 @@ uniform vec4 u_tint;
 // Quality
 uniform float u_quality;
 
+// Transparent background
+uniform float u_transparentBg;
+
 // Smooth minimum function (polynomial)
 float smin(float a, float b, float k) {
     float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
@@ -511,7 +522,7 @@ float sdPolygon(vec2 p, vec2 v[MAX_POLY_VERTS], int n) {
         vec2 e = v[j] - v[i];
         vec2 w = p - v[i];
         vec2 b = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
-        
+
         d = min(d, dot(b, b));
 
         bvec3 cond = bvec3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
@@ -584,9 +595,9 @@ vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
     float screenAspect = resolution.x / resolution.y;
     float imageAspect = size.x / size.y;
     float aspect = screenAspect / imageAspect;
-    
+
     vec2 tUV = uv;
-    if (aspect < 1.0) { 
+    if (aspect < 1.0) {
         tUV.x = (uv.x - 0.5) * aspect + 0.5;
     } else {
         tUV.y = (uv.y - 0.5) * (1.0 / aspect) + 0.5;
@@ -646,7 +657,7 @@ void main() {
 
     // Compute raw polygon SDF (strict bounds, replicating CSS clip-path: polygon)
     float rawSdf = sdPolygon(pixelPos, u_polyVertices, u_polyCount);
-    
+
     // Compute rounded polygon SDF for glass depth and visual edges
     float sdf = rawSdf - u_cornerRadius;
 
@@ -960,6 +971,12 @@ void main() {
     finalColor = mix(vec4(rawTexture, 1.0), finalColor, effectStrength);
 
     finalColor.a *= aa;
+
+    if (u_transparentBg > 0.5) {
+        float luma = max(finalColor.r, max(finalColor.g, finalColor.b));
+        finalColor.a *= clamp(luma, 0.0, 1.0);
+    }
+
     fragColor = finalColor;
 }
 `;
@@ -1048,25 +1065,25 @@ float smin(float a, float b, float k) {
 // ──────── Organic Voronoi SDF ────────
 float sdOrganicVoronoi(vec2 p) {
     if (u_cellCount < 1) return 1000.0;
-    
+
     vec2 thisCenter = u_allCenters[u_thisCellIndex];
     float distToThis = length(p - thisCenter);
-    
+
     if (u_cellCount == 1) {
         float maxRadius = u_smoothness * 4.0;
         return distToThis - maxRadius + u_gap * 0.5;
     }
-    
+
     float distToOthers = 100000.0;
     bool foundOther = false;
-    
+
     for (int i = 0; i < MAX_CELLS; i++) {
         if (i >= u_cellCount) break;
         if (i == u_thisCellIndex) continue;
-        
+
         vec2 otherCenter = u_allCenters[i];
         float distToOther = length(p - otherCenter);
-        
+
         if (!foundOther) {
             distToOthers = distToOther;
             foundOther = true;
@@ -1074,12 +1091,12 @@ float sdOrganicVoronoi(vec2 p) {
             distToOthers = smin(distToOthers, distToOther, u_smoothness);
         }
     }
-    
+
     if (!foundOther) {
         float maxRadius = u_smoothness * 4.0;
         return distToThis - maxRadius + u_gap * 0.5;
     }
-    
+
     float sdf = (distToThis - distToOthers) * 0.5 + u_gap * 0.5;
     return sdf;
 }
@@ -1115,16 +1132,16 @@ vec2 applyTransform(vec2 baseUV, vec3 transform) {
 
 vec2 getTexUV(vec2 uv, vec2 size, vec2 resolution) {
     if (size.x <= 0.0 || size.y <= 0.0 || resolution.x <= 0.0 || resolution.y <= 0.0) return uv;
-    
+
     float screenAspect = resolution.x / resolution.y;
     float imageAspect = size.x / size.y;
     float aspect = screenAspect / imageAspect;
-    
+
     vec2 tUV = uv;
     // If screen is wider relative to image (aspect > 1), crop height
     // If screen is taller relative to image (aspect < 1), crop width
-    
-    if (aspect < 1.0) { 
+
+    if (aspect < 1.0) {
         // Screen is Taller -> Scale X (width) to cover
         // X coord maps to middle portion of texture
         tUV.x = (uv.x - 0.5) * aspect + 0.5;

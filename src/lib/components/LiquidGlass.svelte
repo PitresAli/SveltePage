@@ -2,8 +2,18 @@
     import { onMount, onDestroy } from "svelte";
     import { mobilePerformance } from "$lib/mobilePerformance.svelte.js";
     import { MultiPassRenderer } from "$lib/webgl/MultiPassRenderer.js";
-    import { computeGaussianKernel } from "$lib/webgl/gaussianKernel.js";
-    import { vertexShader, blurVShader, blurHShader, mainFragmentShader, mainFragmentShaderPolygon } from "$lib/webgl/shaders.js";
+    import {
+        BLUR_PASSES,
+        createBlurState,
+        isBlurSettled,
+        isBlurSuspended,
+        markBlurSuspension,
+        renderGlassBlur,
+        resolveBlurRadius,
+        setupBlurPasses,
+        snapBlur,
+    } from "$lib/webgl/glassBlur.js";
+    import { vertexShader, mainFragmentShader, mainFragmentShaderPolygon } from "$lib/webgl/shaders.js";
     import { ticker } from "$lib/ticker.js";
     import { contactSettings } from "$lib/contactSettings.svelte.js";
 
@@ -112,6 +122,8 @@
         rasterizeShape = false,
         // Override for the per-canvas backing-store pixel cap.
         pixelBudget = null,
+        // Opt-in to pull overrides from the global contactSettings store (used only by contact page)
+        useContactOverrides = false,
     } = $props();
 
     // Map legacy IOR props to dispersion offsets if provided
@@ -135,7 +147,7 @@
         instantImageUpdates ?? shapeMode === 'rectangle'
     );
     const effectiveTextStretch = $derived(
-        shapeMode === 'rectangle' && contactSettings.values.layout?.stretchEnabled
+        useContactOverrides && shapeMode === 'rectangle' && contactSettings.values.layout?.stretchEnabled
             ? [
                 contactSettings.values.layout.stretchPersonal ?? textStretch[0],
                 contactSettings.values.layout.stretchSchool ?? textStretch[1],
@@ -145,23 +157,23 @@
             : [1, 1, 1, 1]
     );
     const effectiveTextOffset = $derived(
-        shapeMode === 'rectangle'
+        useContactOverrides && shapeMode === 'rectangle'
             ? [contactSettings.values.layout?.offsetX ?? 0, contactSettings.values.layout?.offsetY ?? 0]
             : [0, 0]
     );
     const effectiveTextAlignment = $derived(
-        shapeMode === 'rectangle'
+        useContactOverrides && shapeMode === 'rectangle'
             ? (contactSettings.values.layout?.alignment === 'right' ? 2 : contactSettings.values.layout?.alignment === 'center' ? 1 : 0)
             : 0
     );
-    const effectiveBorderShape = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.shape ?? borderShape) : borderShape);
-    const effectiveBorderRadius = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.radius ?? borderRadius) : borderRadius);
-    const effectiveBorderThickness = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.thickness ?? borderThickness) : borderThickness);
-    const effectiveBorderSoftness = $derived(shapeMode === 'rectangle' ? (contactSettings.values.border?.softness ?? borderSoftness) : borderSoftness);
-    const effectiveFieldCenter = $derived(shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldX ?? fieldCenter[0], contactSettings.values.border?.fieldY ?? fieldCenter[1]] : fieldCenter);
-    const effectiveFieldSize = $derived(shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldWidth ?? fieldSize[0], contactSettings.values.border?.fieldHeight ?? fieldSize[1]] : fieldSize);
-    const effectiveHoverFade = $derived(shapeMode === 'rectangle' ? Math.max(0.01, (contactSettings.values.hover?.transitionSpeed ?? 0.24) * 0.24) : 0.05);
-    const effectiveTextLineGap = $derived(shapeMode === 'rectangle' ? (contactSettings.values.layout?.lineGap ?? 0.82) : 1.0);
+    const effectiveBorderShape = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.shape ?? borderShape) : borderShape);
+    const effectiveBorderRadius = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.radius ?? borderRadius) : borderRadius);
+    const effectiveBorderThickness = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.thickness ?? borderThickness) : borderThickness);
+    const effectiveBorderSoftness = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.border?.softness ?? borderSoftness) : borderSoftness);
+    const effectiveFieldCenter = $derived(useContactOverrides && shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldX ?? fieldCenter[0], contactSettings.values.border?.fieldY ?? fieldCenter[1]] : fieldCenter);
+    const effectiveFieldSize = $derived(useContactOverrides && shapeMode === 'rectangle' ? [contactSettings.values.border?.fieldWidth ?? fieldSize[0], contactSettings.values.border?.fieldHeight ?? fieldSize[1]] : fieldSize);
+    const effectiveHoverFade = $derived(useContactOverrides && shapeMode === 'rectangle' ? Math.max(0.01, (contactSettings.values.hover?.transitionSpeed ?? 0.24) * 0.24) : 0.05);
+    const effectiveTextLineGap = $derived(useContactOverrides && shapeMode === 'rectangle' ? (contactSettings.values.layout?.lineGap ?? 0.82) : 1.0);
 
     let container;
     let canvas;
@@ -185,10 +197,11 @@
     let transitionTarget = 0;
     let imageMix = 0; // 0 = old, 1 = new
     let hasOldTexture = false;
+    // Blur stage state (lives in $lib/webgl/glassBlur.js).
+    let blurState = createBlurState();
     let imageRequestId = 0;
     let canvasOpacity = $state(1);
     let isVisible = true;
-    let blurWeights = null;
     let lastCanvasSize = 0;
     let lastCanvasW = 0;
     let lastCanvasH = 0;
@@ -273,24 +286,14 @@
         }
     }
 
-    // The blur passes are skipped outright at low quality, so their RGBA16F
-    // framebuffers are pure waste there — 8 bytes per pixel, two of them, per
-    // instance. Shrink them to 1x1 instead of allocating a full backing store.
-    const BLUR_PASSES = new Set(['vBlur', 'hBlur']);
-    let lastBlurSuspended = null;
-
     // Resolve quality level using centralized performance detection
     const resolvedQuality = $derived.by(() => {
         if (quality === 'auto') return mobilePerformance.recommendedQuality;
         return quality;
     });
 
-    // Blur radius scales with quality
-    const effectiveBlurRadius = $derived.by(() => {
-        if (resolvedQuality === 'low') return Math.min(blurRadius, 8);
-        if (resolvedQuality === 'medium') return Math.min(blurRadius, 16);
-        return blurRadius;
-    });
+    // Blur radius scales with quality (see $lib/webgl/glassBlur.js).
+    const effectiveBlurRadius = $derived(resolveBlurRadius(blurRadius, resolvedQuality));
 
     // Track all visual parameters to wake up the renderer
     const renderingDeps = $derived({
@@ -325,9 +328,8 @@
         gl.enable(gl.BLEND);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-        // Add render passes: vBlur → hBlur → main (to screen)
-        renderer.addPass('vBlur', vertexShader, blurVShader, false);
-        renderer.addPass('hBlur', vertexShader, blurHShader, false);
+        // Add render passes: blur stage (vBlur → hBlur) + main (to screen)
+        setupBlurPasses(renderer);
         // Choose shader based on shape mode
         const fragShader = (shapeMode === 'polygon' || shapeMode === 'rectangle') ? mainFragmentShaderPolygon : mainFragmentShader;
         renderer.addPass('main', vertexShader, fragShader, true);
@@ -335,11 +337,11 @@
         // Each pass allocates its framebuffer at the current canvas size on
         // construction, so apply the blur suspension straight away rather than
         // waiting for a resize that may never come.
-        lastBlurSuspended = resolvedQuality === 'low';
+        markBlurSuspension(blurState, resolvedQuality);
         renderer.resize(
             canvas.width,
             canvas.height,
-            lastBlurSuspended ? BLUR_PASSES : null
+            blurState.suspended ? BLUR_PASSES : null
         );
 
         // Create image textures
@@ -353,8 +355,12 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-        // Pre-compute blur kernel
-        blurWeights = computeGaussianKernel(effectiveBlurRadius);
+        // Initialize with transparent pixel to avoid solid black background when no imageSrc is provided
+        const transparentPixel = new Uint8Array([0, 0, 0, 0]);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, transparentPixel);
+        gl.bindTexture(gl.TEXTURE_2D, textureOld);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, transparentPixel);
 
         startTime = performance.now();
         isInitialized = true;
@@ -374,7 +380,14 @@
     }
 
     function loadTexture() {
-        if (!gl || !texture || !imageSrc) return;
+        if (!gl || !texture) return;
+        if (!imageSrc) {
+            transitionValue = 1;
+            transitionTarget = 1;
+            canvasOpacity = 1;
+            wake();
+            return;
+        }
         const requestId = ++imageRequestId;
 
         // Gallery cards use a crossfade. The full-page contact surface updates
@@ -393,18 +406,39 @@
             }
         }
 
-         if (typeof imageSrc === 'string') {
-            img = new Image();
-            img.crossOrigin = "anonymous";
-            img.onload = () => {
+        if (typeof imageSrc === 'string') {
+            const nextImage = new Image();
+            img = nextImage;
+            nextImage.crossOrigin = "anonymous";
+            nextImage.onload = () => {
                 if (requestId !== imageRequestId || !gl) return;
+                const naturalWidth = nextImage.naturalWidth || nextImage.width;
+                const naturalHeight = nextImage.naturalHeight || nextImage.height;
+                if (!naturalWidth || !naturalHeight || !nextImage.complete) return;
+
+                // Chromium can report INVALID_VALUE when an SVG-backed Image is
+                // passed directly to texImage2D, especially while reactive data
+                // URLs are changing. Rasterise SVGs first so WebGL always gets
+                // stable RGBA pixel data.
+                let uploadSource = nextImage;
+                if (/^(?:data:image\/svg\+xml)|\.svg(?:[?#]|$)/i.test(imageSrc)) {
+                    const raster = document.createElement('canvas');
+                    const dpr = Math.min(window.devicePixelRatio || 1, mobilePerformance.maxDPR);
+                    raster.width = Math.max(1, Math.round((container?.clientWidth || naturalWidth) * dpr));
+                    raster.height = Math.max(1, Math.round((container?.clientHeight || naturalHeight) * dpr));
+                    const context = raster.getContext('2d');
+                    if (!context) return;
+                    context.drawImage(nextImage, 0, 0, raster.width, raster.height);
+                    uploadSource = raster;
+                }
+
                 textureSize = {
-                    width: img.naturalWidth || img.width || 1,
-                    height: img.naturalHeight || img.height || 1,
+                    width: uploadSource.width,
+                    height: uploadSource.height,
                 };
                 gl.bindTexture(gl.TEXTURE_2D, texture);
                 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadSource);
                 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -416,7 +450,10 @@
                 canvasOpacity = 1;
                 wake();
             };
-            img.src = imageSrc;
+            nextImage.onerror = () => {
+                if (requestId === imageRequestId) canvasOpacity = 0;
+            };
+            nextImage.src = imageSrc;
         } else {
             // Assume it's a Canvas or Video element
             textureSize = {
@@ -475,16 +512,6 @@
         // Smooth image crossfade
         imageMix += (1.0 - imageMix) * 0.08;
 
-        // Recompute blur weights if radius changed (clamp to shader max).
-        // Radius is in canvas pixels, so it tracks the backing-store downscale.
-        const curBlurRadius = Math.max(
-            1,
-            Math.round(Math.min(effectiveBlurRadius, 64) * renderScale)
-        );
-        if (!blurWeights || blurWeights.length !== curBlurRadius + 1) {
-            blurWeights = computeGaussianKernel(curBlurRadius);
-        }
-
         const w = canvas.width;
         const h = canvas.height;
         const minDim = Math.min(w, h) || 1;
@@ -493,29 +520,17 @@
         const qualityValue = resolvedQuality === 'high' ? 3.0 : resolvedQuality === 'medium' ? 2.0 : resolvedQuality === 'low' ? 1.0 : 0.0;
         const resolution = [w, h];
 
-        let blurredTex = texture;
-        
-        if (resolvedQuality !== 'low') {
-            // ──── Pass 1: Vertical blur ────
-            const vBlur = renderer.getPass('vBlur');
-            gl.useProgram(vBlur.program);
-            vBlur.setUniform('u_source', texture, 0);
-            vBlur.setUniform('u_resolution', resolution);
-            vBlur.setUniformInt('u_blurRadius', curBlurRadius);
-            gl.uniform1fv(vBlur.uniforms['u_blurWeights'], blurWeights);
-            vBlur.render();
-
-            // ──── Pass 2: Horizontal blur ────
-            const hBlur = renderer.getPass('hBlur');
-            gl.useProgram(hBlur.program);
-            hBlur.setUniform('u_source', vBlur.getOutputTexture(), 0);
-            hBlur.setUniform('u_resolution', resolution);
-            hBlur.setUniformInt('u_blurRadius', curBlurRadius);
-            gl.uniform1fv(hBlur.uniforms['u_blurWeights'], blurWeights);
-            hBlur.render();
-            
-            blurredTex = hBlur.getOutputTexture();
-        }
+        // Blur stage (owns its mount ramp + kernel + two-pass execution).
+        const blurredTex = renderGlassBlur(
+            gl,
+            renderer,
+            blurState,
+            texture,
+            resolution,
+            effectiveBlurRadius,
+            renderScale,
+            resolvedQuality
+        );
 
         // ──── Pass 3: Main compositing ────
         const main = renderer.getPass('main');
@@ -663,6 +678,9 @@
         main.setUniform('u_imageTransform', imageTransform);
         main.setUniform('u_imageTransformOld', imageTransform); // same for old during crossfade
 
+        // Transparent Background toggle
+        main.setUniform('u_transparentBg', !imageSrc ? 1.0 : 0.0);
+
         // Quality
         main.setUniform('u_quality', qualityValue);
 
@@ -701,12 +719,14 @@
             deltaHover < 0.001 &&
             deltaTransition < 0.001 &&
             deltaImageMix < 0.001 &&
+            isBlurSettled(blurState, effectiveBlurRadius) &&
             Math.abs(surfaceSpeed) < 0.0001
             && Math.abs(textSunSpeed) < 0.0001
         ) {
             hoverValue = targetHover;
             transitionValue = transitionTarget;
             imageMix = 1.0;
+            snapBlur(blurState, effectiveBlurRadius);
             isAnimating = false;
             return false;
         }
@@ -730,10 +750,10 @@
             const pw = Math.round(cw * dpr * renderScale);
             const ph = Math.round(ch * dpr * renderScale);
 
-            const blurSuspended = resolvedQuality === 'low';
+            const blurSuspended = isBlurSuspended(resolvedQuality);
             const sizeChanged = pw !== lastCanvasW || ph !== lastCanvasH;
 
-            if ((sizeChanged || blurSuspended !== lastBlurSuspended) && pw > 0 && ph > 0) {
+            if ((sizeChanged || blurSuspended !== blurState.suspended) && pw > 0 && ph > 0) {
                 if (sizeChanged) {
                     canvas.width = pw;
                     canvas.height = ph;
@@ -742,7 +762,7 @@
                     lastCanvasW = pw;
                     lastCanvasH = ph;
                 }
-                lastBlurSuspended = blurSuspended;
+                markBlurSuspension(blurState, resolvedQuality);
 
                 if (renderer) {
                     renderer.resize(pw, ph, blurSuspended ? BLUR_PASSES : null);
@@ -754,10 +774,10 @@
             const size = Math.min(cw, ch);
             const pixelSize = Math.round(size * dpr);
 
-            const blurSuspended = resolvedQuality === 'low';
+            const blurSuspended = isBlurSuspended(resolvedQuality);
             const sizeChanged = pixelSize !== lastCanvasSize;
 
-            if ((sizeChanged || blurSuspended !== lastBlurSuspended) && pixelSize > 0) {
+            if ((sizeChanged || blurSuspended !== blurState.suspended) && pixelSize > 0) {
                 if (sizeChanged) {
                     canvas.width = pixelSize;
                     canvas.height = pixelSize;
@@ -765,7 +785,7 @@
                     canvas.style.height = size + "px";
                     lastCanvasSize = pixelSize;
                 }
-                lastBlurSuspended = blurSuspended;
+                markBlurSuspension(blurState, resolvedQuality);
 
                 if (renderer) {
                     renderer.resize(
