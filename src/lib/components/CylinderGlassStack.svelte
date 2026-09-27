@@ -61,9 +61,11 @@
 
     const MAX_VERTS = 8;
     const polyData = new Float32Array(MAX_VERTS * 2);
+    const shaderPoly = new Float32Array(8);
     const clipStrip = new Float32Array(8);
     const grownPoly = new Float32Array(8);
     const RASTER_MARGIN_PX = 3;
+    const SEAM_OVERLAP_PX = 1.25;
 
     // Resolution the frosted copy of each image is blurred at. The blur only
     // shows through near a cell's edge, so it does not need canvas resolution.
@@ -282,6 +284,7 @@
         canvas.height = ph;
         lastCanvasW = pw;
         lastCanvasH = ph;
+        lastCellSnapshot = "";
         // Blur copies are sized against the canvas, so they need regenerating.
         for (const entry of images.values()) entry.blurKey = "";
         wake();
@@ -306,15 +309,27 @@
         const h = canvas.height;
         if (w <= 0 || h <= 0) return false;
 
-        // Quick dirty check — skip frame if cells haven't meaningfully changed
-        const snapshot = cells.map(c => `${c.index}:${Math.round(c.cellH)}:${c.hovered}`).join('|');
+        // Geometry can move without changing a rounded cell height. Include the
+        // actual raster positions and shader inputs so a cached frame never
+        // leaves the glass behind its SVG outline or ignores toolbox changes.
+        const scale = w / logicalWidth;
+        const px = (value) => Math.round(value * scale * 2) / 2;
+        const snapshot = JSON.stringify([
+            w, h, resolvedQuality, effectiveBlurRadius, params,
+            cells.map((c) => [
+                c.index, c.imageSrc, c.quality, c.hovered,
+                c.vertices.map(px), c.box.map(px), c.center.map(px),
+                px(c.maxDepth), c.tint, c.cornerRadius,
+                c.scale, c.offsetX, c.offsetY, c.rotation,
+                c.brightness, c.contrast, c.vibrance, c.saturation
+            ])
+        ]);
         if (snapshot === lastCellSnapshot) return false;
         lastCellSnapshot = snapshot;
 
         const main = renderer.getPass("main");
         if (!main) return;
 
-        const scale = w / logicalWidth;
         const currentTime = (performance.now() - startTime) / 1000;
 
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -348,8 +363,6 @@
         main.setUniform("u_glareHardness", num(params.glareHardness, 0.15));
         main.setUniform("u_shineStrength", num(params.shineStrength, 0.28));
         main.setUniform("u_lightingIntensity", num(params.lightingIntensity, 0));
-        main.setUniform("u_imageTransform", [1, 0, 0]);
-        main.setUniform("u_imageTransformOld", [1, 0, 0]);
         main.setUniform(
             "u_refThickness",
             num(params.refThickness, 60) * renderScale
@@ -372,6 +385,9 @@
                 quality === "high" ? 3.0 : quality === "medium" ? 2.0 : 1.0;
             const blurTex =
                 quality === "low" ? null : ensureBlur(entry, box[2] / box[3]);
+            // A newly generated blur changes the active WebGL program. Restore
+            // the polygon program before uploading its cell uniforms and draw.
+            gl.useProgram(main.program);
 
             main.setUniform("u_texture", entry.tex, 0);
             main.setUniform("u_textureOld", entry.tex, 1);
@@ -388,14 +404,33 @@
                 cell.center[1] * scale
             ]);
             main.setUniform("u_maxDepth", cell.maxDepth * scale);
+            main.setUniform("u_imageTransform", [
+                num(cell.scale, 1.0),
+                num(cell.offsetX, 0.0),
+                num(cell.offsetY, 0.0)
+            ]);
+            main.setUniform("u_imageTransformOld", [
+                num(cell.scale, 1.0),
+                num(cell.offsetX, 0.0),
+                num(cell.offsetY, 0.0)
+            ]);
+            main.setUniform("u_imageRotation", num(cell.rotation, 0.0));
+            main.setUniform("u_brightness", num(cell.brightness, 1.0));
+            main.setUniform("u_contrast", num(cell.contrast, 1.0));
+            main.setUniform("u_vibrance", num(cell.vibrance, 0.0));
+            main.setUniform("u_saturation", num(cell.saturation, 1.0));
 
             for (let i = 0; i < 8; i++) polyData[i] = cell.vertices[i] * scale;
-            main.setUniform2fv("u_polyVertices", polyData);
+            // Adjacent cells meet at the same mathematical line. A tiny shared
+            // overlap prevents downsampled canvases from exposing a white seam
+            // where both antialiased edges otherwise have partial coverage.
+            growPolygon(polyData, SEAM_OVERLAP_PX, shaderPoly);
+            main.setUniform2fv("u_polyVertices", shaderPoly);
             main.setUniformInt("u_polyCount", 4);
 
             // Rasterise only this cell's silhouette. With every cell sharing the
             // canvas this is what keeps them from each shading the full frame.
-            growPolygon(polyData, RASTER_MARGIN_PX, grownPoly);
+            growPolygon(polyData, RASTER_MARGIN_PX + SEAM_OVERLAP_PX, grownPoly);
             const order = [0, 1, 3, 2];
             for (let k = 0; k < 4; k++) {
                 const src = order[k] * 2;
@@ -454,6 +489,7 @@
     $effect(() => {
         const _ = cells;
         const __ = resolvedQuality;
+        const ___ = params;
         wake();
     });
 </script>
