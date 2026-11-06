@@ -1,0 +1,8 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+let server,browser,base;
+before(async()=>{server=await createServer({logLevel:'error',server:{host:'127.0.0.1',port:0}});await server.listen();base=`http://127.0.0.1:${server.httpServer.address().port}`;browser=await chromium.launch({headless:true,args:['--enable-webgl','--ignore-gpu-blocklist','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});});
+after(async()=>{await browser?.close();await server?.close();});
+for(const [name,viewport,touch] of [['desktop',{width:1280,height:800},false],['mobile',{width:390,height:844},true]]) test(`${name} experimental carousel selects and opens a real project`,{timeout:80000},async()=>{const context=await browser.newContext({viewport,isMobile:touch,hasTouch:touch});const page=await context.newPage();try{await page.goto(`${base}/experimental-projects`);await page.locator('.project-cover').first().waitFor();const accessible=await page.locator('.project-cover').evaluateAll(nodes=>nodes.filter(n=>n.tabIndex>=0).map(n=>n.getAttribute('aria-label')));assert.deepEqual(accessible,['Open NOID']);const next=page.getByRole('button',{name:'Next project'});if(touch) { const bounds=await next.boundingBox(); assert.ok(bounds.width >= 44 && bounds.height >= 44); await next.tap(); } else await next.click();await page.waitForFunction(()=>document.querySelector('.project-cover[tabindex="0"]')?.getAttribute('aria-label')==='Open ARGO');await page.locator('.project-cover[tabindex="0"]').press('Enter');await page.waitForURL(`${base}/projects/argo`,{timeout:15000});}finally{await context.close();}});

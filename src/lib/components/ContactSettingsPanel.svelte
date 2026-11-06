@@ -1,4 +1,5 @@
 <script>
+ import { dev } from '$app/environment';
  import ToolboxNavigation from "./ToolboxNavigation.svelte";
  import {contactSettings} from '$lib/contactSettings.svelte.js'; let {open=$bindable(false)}=$props(); const cs=$derived(contactSettings.values); let activeTab=$state('text'),saveState=$state(''),deviceProfile=$state('desktop'),sliderActive=$state(false);
  const shapes=['liquid','sphere','vertical cylinder','horizontal cylinder','bulge','saddle'],borders=['rectangle','rounded','pill','ellipse'];
@@ -32,7 +33,7 @@
     {#if contactSettings.loading}<p role="status">Loading saved settings…</p>{/if}
     {#if contactSettings.loadError}<p role="alert">{contactSettings.loadError}</p><button onclick={()=>contactSettings.retryLoad()}>Retry loading</button>{/if}
     <fieldset disabled={contactSettings.loading||!!contactSettings.loadError||contactSettings.saving} style="border:0;padding:0;margin:0;min-width:0">
-    <header><h2>Contacts toolbox</h2><div><button title="One working save shared by every local instance of this repository" onclick={saveBrowser}>Save settings</button><button title="Writes both profiles to src/lib/contactSettings.json" onclick={saveRepo}>Save to repo</button><button onclick={reset}>Reset</button>{#if saveState}<small class="save-state">{saveState}</small>{/if}</div></header>
+    <header><h2>Contacts toolbox</h2><div>{#if dev}<button title="One working save shared by every local instance of this repository" onclick={saveBrowser}>Save settings</button><button title="Writes both profiles to src/lib/contactSettings.json" onclick={saveRepo}>Save to repo</button>{:else}<small>Saving is available in local development.</small>{/if}<button onclick={reset}>Reset</button>{#if saveState}<small class="save-state">{saveState}</small>{/if}</div></header>
     <nav class="tool-tabs device-tabs" style="position:static;grid-template-columns:1fr 1fr;margin:16px 0 0;padding:0;background:transparent" aria-label="Responsive settings profile">
         <button type="button" class:active={deviceProfile==='desktop'} aria-pressed={deviceProfile==='desktop'} onclick={()=>selectDevice('desktop')}>Desktop</button>
         <button type="button" class:active={deviceProfile==='mobile'} aria-pressed={deviceProfile==='mobile'} onclick={()=>selectDevice('mobile')}>Mobile / tablet</button>

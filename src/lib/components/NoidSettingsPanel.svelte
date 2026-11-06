@@ -1,4 +1,5 @@
 <script>
+    import { dev } from '$app/environment';
     import { noidSettings } from '$lib/noidSettings.svelte.js';
 
     let open = $state(false);
@@ -234,8 +235,12 @@
         {#if noidSettings.loadError}<p role="alert">{noidSettings.loadError} <button onclick={() => noidSettings.hydrate()}>Retry</button></p>{/if}
         <fieldset disabled={noidSettings.loading || !!noidSettings.loadError || noidSettings.saving}>
             <div class="actions">
+                {#if dev}
                 <button type="button" onclick={save}>Save settings</button>
                 <button type="button" onclick={saveRepo}>Save to repo</button>
+                {:else}
+                <p>Saving is available in local development.</p>
+                {/if}
                 <button type="button" onclick={() => noidSettings.resetProfile()}>Reset profile</button>
                 <button type="button" onclick={() => noidSettings.resetAll()}>Reset all</button>
             </div>

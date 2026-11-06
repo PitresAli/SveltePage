@@ -1,4 +1,5 @@
 import { json } from '@sveltejs/kit';
+import { dev } from '$app/environment';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -16,6 +17,7 @@ export function GET() {
 }
 
 export async function PUT({ request }) {
+    if (!dev) return json({ ok: false, error: 'Not available' }, { status: 403 });
     try {
         const body = await request.json();
         if (!body?.profiles?.desktop || !body?.profiles?.mobile) {

@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev --host 127.0.0.1",
+		"test": "npm run build && node --test --test-concurrency=1 tests/dialog-journeys.test.mjs tests/settings-writes.test.mjs tests/settings-development.test.mjs tests/webgl-fallback.test.mjs tests/contact-dialog.test.mjs tests/navigation-journeys.test.mjs tests/keyboard-journeys.test.mjs tests/gallery-accessibility.test.mjs tests/noid-journeys.test.mjs tests/argo-challenge-touch.test.mjs tests/render-production.test.mjs tests/carousel-accessibility.test.mjs tests/about-editor.test.mjs tests/experimental-carousel-journeys.test.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",

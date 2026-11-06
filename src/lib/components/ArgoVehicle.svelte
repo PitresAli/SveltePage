@@ -20,6 +20,7 @@
     } from "$lib/webgl/argoSceneShaders.js";
     import { SeaBedChallengesLayer } from "$lib/argo/argoSeaBedChallenges.js";
 
+    let { onfailure = () => {} } = $props();
     let canvas;
 
     const isChallengesPage = $derived(
@@ -34,13 +35,24 @@
     onMount(() => {
         if (!canvas) return;
 
-        const renderer = new THREE.WebGLRenderer({
-            canvas,
-            alpha: false,
-            antialias: true,
-            powerPreference: "high-performance",
-            stencil: false,
-        });
+        let renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({
+                canvas,
+                alpha: false,
+                antialias: true,
+                powerPreference: "high-performance",
+                stencil: false,
+            });
+        } catch {
+            onfailure();
+            return;
+        }
+        const onContextLost = (event) => {
+            event.preventDefault();
+            onfailure();
+        };
+        canvas.addEventListener("webglcontextlost", onContextLost);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.shadowMap.enabled = true;
@@ -322,6 +334,7 @@
         const raycaster = new THREE.Raycaster();
         const mouse = new THREE.Vector2(-10, -10);
         const rawPointer = new THREE.Vector2(-10, -10);
+        let lastRenderedElapsed = 0;
 
         const fract = (value) => value - Math.floor(value);
         function hash21(x, y) {
@@ -372,6 +385,20 @@
             mouse.set(x, y);
         }
 
+        function pickChallenge(elapsed, aspect, lens, liquid) {
+            updatePickingPointer(elapsed, aspect, lens, liquid);
+            raycaster.setFromCamera(mouse, camera);
+            const activeMeshes = seaBedChallenges.cellMeshes.filter((mesh) => mesh.visible);
+            for (const intersection of raycaster.intersectObjects(activeMeshes, false)) {
+                const index = intersection.object.userData.challengeIndex;
+                const localPoint = seaBedChallenges.group.worldToLocal(intersection.point.clone());
+                if (seaBedChallenges.evaluateSdf(index, new THREE.Vector2(localPoint.x, localPoint.y)) <= 0) {
+                    return index;
+                }
+            }
+            return -1;
+        }
+
         function handlePointerMove(e) {
             if (!isChallengesPage) return;
             if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout, .toolbox, .toolbox-trigger")) {
@@ -389,15 +416,20 @@
         }
 
         function handleClick(e) {
-            if (!isChallengesPage) return;
+            if (!isChallengesPage || leavingColumnPage) return;
             if (e.target.closest && e.target.closest("button, a, .challenge-lightbox, .readout, .toolbox, .toolbox-trigger")) {
                 return;
             }
-            if (seaBedChallenges.hoveredIndex >= 0) {
+            // A stationary touch has no preceding pointermove or animation
+            // frame. Pick from the click itself, using the last rendered frame's
+            // distortion time so the hit matches what the visitor can see.
+            rawPointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+            const hit = pickChallenge(lastRenderedElapsed, (lastWidth || 1) / (lastHeight || 1), getGroup("cameraLens"), getGroup("liquidFilter"));
+            if (hit >= 0) {
                 window.dispatchEvent(
                     new CustomEvent("argo-challenge-click", {
                         detail: {
-                            index: seaBedChallenges.hoveredIndex,
+                            index: hit,
                             clientX: e.clientX,
                             clientY: e.clientY,
                         },
@@ -612,23 +644,7 @@
             lensPass.uniforms.uCenter.value.set(lens.centerX, lens.centerY);
 
             if (isChallengesPage && !leavingColumnPage) {
-                updatePickingPointer(elapsed, aspect, lens, liquidFilter);
-                raycaster.setFromCamera(mouse, camera);
-                const activeMeshes = seaBedChallenges.cellMeshes.filter((m) => m.visible);
-                const intersects = raycaster.intersectObjects(activeMeshes, false);
-                let hit = -1;
-                if (intersects.length > 0) {
-                    for (const isect of intersects) {
-                        const idx = isect.object.userData.challengeIndex;
-                        const localPoint = seaBedChallenges.group.worldToLocal(isect.point.clone());
-                        const pt = new THREE.Vector2(localPoint.x, localPoint.y);
-                        const sdf = seaBedChallenges.evaluateSdf(idx, pt);
-                        if (sdf <= 0.0) {
-                            hit = idx;
-                            break;
-                        }
-                    }
-                }
+                const hit = pickChallenge(elapsed, aspect, lens, liquidFilter);
                 if (hit !== seaBedChallenges.hoveredIndex) {
                     seaBedChallenges.setHoveredIndex(hit);
                     window.dispatchEvent(
@@ -650,11 +666,13 @@
 
             resize();
             composer.render();
+            lastRenderedElapsed = elapsed;
             raf = requestAnimationFrame(frame);
         }
         raf = requestAnimationFrame(frame);
 
         return () => {
+            canvas?.removeEventListener("webglcontextlost", onContextLost);
             cancelAnimationFrame(raf);
             document.removeEventListener("argo-vehicle-stage", handleVehicleStage);
             document.removeEventListener("argo-column-hover", handleColumnHover);

@@ -689,10 +689,10 @@
     {@const clampedAct = Math.max(0, Math.max(decayPowers[i], hoverActArr[i]))}
     {@const pathD = getParallelogramPathCached(cellH, 0)}
 
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
+    <button
+        type="button"
         class="rect-scene-wrapper"
+        aria-label={`Open process: ${step.title}`}
         class:active={isActive}
         bind:this={itemRefs[i]}
         onclick={() => handleInteraction(i)}
@@ -716,7 +716,7 @@
                 />
             {/if}
         </div>
-    </div>
+    </button>
 {/snippet}
 
 <svelte:head>
@@ -841,7 +841,12 @@
         cursor: pointer;
         pointer-events: none;
         z-index: 30;
+        padding: 0;
+        border: 0;
+        background: transparent;
     }
+
+    .rect-scene-wrapper:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
     /* Shared glass canvas + border outlines for every cell. One element each
        instead of one per cell, so the browser composites a single layer and

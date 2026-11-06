@@ -267,6 +267,9 @@ export class MultiPassRenderer {
      * @param {{ name: string, vertSrc: string, fragSrc: string, outputToScreen?: boolean }[]} passConfigs
      */
     constructor(canvas) {
+        this.passes = new Map();
+        this.passOrder = [];
+        this.hasFloatFBO = false;
         const gl = canvas.getContext('webgl2', {
             alpha: true,
             antialias: false,
@@ -288,8 +291,6 @@ export class MultiPassRenderer {
         }
 
         this.gl = gl;
-        this.passes = new Map();
-        this.passOrder = [];
         this.hasFloatFBO = !!ext;
     }
 

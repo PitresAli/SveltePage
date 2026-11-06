@@ -111,6 +111,7 @@
     }
 
     function handleKey(event) {
+        if (event.target?.closest?.('input, textarea, select, button, a, [role="button"], [role="slider"], [role="spinbutton"], [contenteditable]:not([contenteditable="false"])')) return;
         if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(event.key)) {
             event.preventDefault(); move(1);
         } else if (["ArrowUp", "ArrowLeft", "PageUp"].includes(event.key)) {

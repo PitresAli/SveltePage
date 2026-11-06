@@ -517,6 +517,10 @@
         }
 
         .mobile-home-link {
+            display: flex;
+            align-items: center;
+            min-height: 44px;
+            box-sizing: border-box;
             color: rgba(255, 255, 255, 0.86);
             font-family: var(--heading-font, "Italiana", serif);
             font-size: clamp(1rem, 4.8vw, 1.35rem);
@@ -540,6 +544,7 @@
         .mobile-home-link--TR,
         .mobile-home-link--BR {
             justify-self: end;
+            justify-content: flex-end;
             text-align: right;
         }
 

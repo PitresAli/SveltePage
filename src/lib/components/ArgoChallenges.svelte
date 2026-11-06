@@ -1,11 +1,13 @@
 <script>
-    import { onMount, onDestroy } from "svelte";
+    import { onMount, onDestroy, getContext } from "svelte";
     import { fade } from "svelte/transition";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
+    import BackButton from "$lib/components/BackButton.svelte";
     import { argoChallenges } from "$lib/argoContent.svelte.js";
     import { getGroup } from "$lib/argo/worldSettings.svelte.js";
     import { argoModalState } from "$lib/argo/argoNavState.svelte.js";
 
+    const sceneState = getContext("argo-scene");
     const challengesSettings = $derived(getGroup("challenges") ?? {});
 
     const LIGHTBOX_FADE_DURATION = 340;
@@ -135,7 +137,7 @@
     </div>
 
     <!-- Accessibility helper for keyboard screen-reader users -->
-    <div class="sr-only">
+    <nav class:sr-only={!sceneState?.unavailable} class:challenge-fallback={sceneState?.unavailable} aria-label="Choose a challenge">
         {#each displayedChallenges as ch, i}
             <button
                 type="button"
@@ -146,7 +148,7 @@
                 {ch.title} ({ch.theme.label})
             </button>
         {/each}
-    </div>
+    </nav>
 
     {#if active}
         <div
@@ -292,6 +294,30 @@
         clip: rect(0, 0, 0, 0);
         white-space: nowrap;
         border: 0;
+    }
+
+    .challenge-fallback {
+        position: fixed;
+        top: clamp(7.5rem, 18vh, 10rem);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        pointer-events: auto;
+        display: grid;
+        gap: 0.65rem;
+        width: min(calc(100% - 2rem), 32rem);
+        max-height: calc(100svh - clamp(7.5rem, 18vh, 10rem) - 1rem);
+        overflow-y: auto;
+    }
+
+    .challenge-fallback button {
+        min-height: 48px;
+        padding: 0.75rem 1rem;
+        border: 1px solid #ffffff80;
+        border-radius: 0.75rem;
+        background: #071321e8;
+        color: #fff;
+        cursor: pointer;
     }
 
     /* Lightbox */

@@ -155,6 +155,7 @@
     }
 
     function handleKeydown(e) {
+        if (e.target?.closest?.('input, textarea, select, button, a, [role="button"], [role="slider"], [role="spinbutton"], [contenteditable]:not([contenteditable="false"])')) return;
         if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
             e.preventDefault();
             stepSpotlight(-1);

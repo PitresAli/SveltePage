@@ -1,8 +1,9 @@
 <script>
     import { fade, scale } from "svelte/transition";
     import { quintOut } from "svelte/easing";
-    import { onMount } from "svelte";
+    import { onMount, tick } from "svelte";
     import PageHeader from "$lib/components/PageHeader.svelte";
+    import BackButton from "$lib/components/BackButton.svelte";
     import { eclipseState } from "$lib/state.svelte.js";
     import StarField from "$lib/components/StarField.svelte";
     import Spinner from "$lib/components/loaders/Spinner.svelte";
@@ -154,6 +155,20 @@
     let lightboxIndex = $state(-1);
     let lightboxLoading = $state(false);
     let leavingIndex = $state(-1); // Tracks which image just stopped being hovered
+    let previousBodyOverflow = null;
+    let lightboxElement = $state(null);
+    let lightboxTrigger = null;
+
+    function lockBodyScroll() {
+        if (previousBodyOverflow === null) previousBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+    }
+
+    function restoreBodyScroll() {
+        if (previousBodyOverflow === null) return;
+        document.body.style.overflow = previousBodyOverflow;
+        previousBodyOverflow = null;
+    }
 
     // Idle state
     let isIdle = $state(false);
@@ -223,6 +238,7 @@
             window.removeEventListener("keydown", resetIdleTimer);
             if (idleTimer) clearTimeout(idleTimer);
             if (hoverTimeout) clearTimeout(hoverTimeout);
+            restoreBodyScroll();
             delete window.debugSettings;
         };
     });
@@ -238,7 +254,8 @@
         }
     });
 
-    function handleClick(photo, index, event) {
+    async function handleClick(photo, index, event) {
+        lightboxTrigger = document.activeElement;
         // Keep hover state open - the grid image stays expanded under the lightbox
         lightboxPhoto = photo;
         // Store the photo array index directly
@@ -247,7 +264,9 @@
         lightboxLoading = true;
         isTransitioning = true;
         showLightboxContent = false;
-        document.body.style.overflow = "hidden"; // Lock page scroll
+        lockBodyScroll();
+        await tick();
+        lightboxElement?.focus();
 
         // Preload image
         const img = new Image();
@@ -285,7 +304,10 @@
         expandedHoverIndex = -1;
         isTransitioning = false;
         transitioningImageRect = null;
-        document.body.style.overflow = ""; // Unlock page scroll
+        restoreBodyScroll();
+
+        if (lightboxTrigger instanceof HTMLElement && lightboxTrigger.isConnected) lightboxTrigger.focus();
+        lightboxTrigger = null;
 
         // Close the hover state after 0.5s delay when exiting lightbox
         setTimeout(() => {
@@ -386,7 +408,13 @@
     function handleLightboxKeydown(e) {
         if (!lightboxPhoto) return;
 
-        if (e.key === "ArrowLeft") {
+        if (e.key === "Tab") {
+            const items = [...lightboxElement.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((item) => item.getClientRects().length);
+            if (!items.length) { e.preventDefault(); return; }
+            const first = items[0], last = items[items.length - 1];
+            if (e.shiftKey && (document.activeElement === first || document.activeElement === lightboxElement)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        } else if (e.key === "ArrowLeft") {
             navigateLightbox(-1);
             e.preventDefault();
         } else if (e.key === "ArrowRight") {
@@ -441,6 +469,12 @@
                 }}
             />
         {/if}
+
+        <div class="keyboard-photo-list" aria-label="Choose a photo">
+            {#each photos as photo, index}
+                <button class="keyboard-photo" onclick={() => handleClick(photo, index)}>View {photo.title}</button>
+            {/each}
+        </div>
 
         <!-- Radial Gradient Overlay -->
         <div
@@ -528,8 +562,7 @@
         ontouchstart={handleLightboxTouchStart}
         ontouchmove={handleLightboxTouchMove}
         ontouchend={handleLightboxTouchEnd}
-        role="button"
-        tabindex="0"
+        role="dialog" aria-modal="true" aria-label={lightboxPhoto.title} bind:this={lightboxElement} tabindex="-1"
         in:fade={{ duration: 300 }}
         out:fade={{ duration: 300 }}
     >
@@ -579,8 +612,7 @@
                     onkeydown={(e) =>
                         (e.key === "Enter" || e.key === " ") &&
                         e.stopPropagation()}
-                    role="button"
-                    tabindex="0"
+                    role="presentation"
                 >
                     {#if lightboxLoading}
                         <div
@@ -613,8 +645,7 @@
                         onkeydown={(e) =>
                             (e.key === "Enter" || e.key === " ") &&
                             e.stopPropagation()}
-                        role="button"
-                        tabindex="0"
+                        role="presentation"
                     >
                         <!-- Desktop Back Button (Above Title) -->
                         <div
@@ -663,6 +694,8 @@
 <SettingsPanel forceOpen={showGlassSettings} />
 
 <style>
+    .keyboard-photo { position: fixed; left: 1rem; top: 1rem; z-index: 190; transform: translateY(-200%); padding: 0.75rem 1rem; background: #111; color: white; border: 2px solid white; }
+    .keyboard-photo:focus { transform: none; }
     /* Lightbox Styles */
     /* ============ HEADER STYLES (Matches Projects Page) ============ */
     .back-button-container {

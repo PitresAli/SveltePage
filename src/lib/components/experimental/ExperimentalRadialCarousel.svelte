@@ -9,6 +9,7 @@
         onSpotlightChange = null,
         onSpotlightHover = null,
         initialIndex = 0,
+        spotlightStart = 0,
         spotlightLimit = projects.length, // Limit how far we can scroll
     } = $props();
 
@@ -96,15 +97,16 @@
         e.preventDefault();
         e.stopPropagation();
 
-        // Smooth multi-project scrolling (inverted)
-        const delta = -e.deltaY * SCROLL_SENSITIVITY;
-        const newTarget = targetScrollOffset + delta;
+        queueTarget(targetScrollOffset - e.deltaY * SCROLL_SENSITIVITY);
+    }
+
+    function queueTarget(newTarget) {
 
         // Clamp to valid range (0 to n-1) - NOT infinite
         // Clamp to valid range (0 to spotlightLimit - 1)
         targetScrollOffset = Math.max(
-            0,
-            Math.min(spotlightLimit - 1, newTarget),
+            spotlightStart,
+            Math.min(spotlightStart + spotlightLimit - 1, newTarget),
         );
 
         // Start animation if not already running
@@ -159,11 +161,11 @@
                     spotlightIndex.toString(),
                 );
             }
-            goto(`/projects/${encodeURIComponent(project.title)}`);
+            goto(`/projects/${project.slug || encodeURIComponent(project.title)}`);
         } else {
             // Non-spotlight clicked
             // Only allow scrolling to it if it's within the limit
-            if (index < spotlightLimit) {
+            if (index >= spotlightStart && index < spotlightStart + spotlightLimit) {
                 targetScrollOffset = index;
 
                 if (!isAnimating) {
@@ -194,6 +196,10 @@
 </script>
 
 <div class="radial-carousel" bind:this={containerRef}>
+    <nav class="carousel-controls" aria-label="Project navigation">
+        <button type="button" aria-label="Previous project" disabled={spotlightIndex <= spotlightStart} onclick={() => queueTarget(spotlightIndex - 1)}>‹</button>
+        <button type="button" aria-label="Next project" disabled={spotlightIndex >= spotlightStart + spotlightLimit - 1} onclick={() => queueTarget(spotlightIndex + 1)}>›</button>
+    </nav>
     {#each projects as project, i}
         {@const angle = getProjectAngle(i, coverExpanded ? 1 : 0)}
         {@const pos = angleToPosition(angle)}
@@ -230,6 +236,10 @@
         pointer-events: none;
     }
 
+    .carousel-controls { position: absolute; inset: 50% 12px auto; display: flex; justify-content: space-between; pointer-events: none; z-index: 220; }
+    .carousel-controls button { pointer-events: auto; width: 44px; height: 44px; border: 0; border-radius: 50%; color: white; background: #333b; font-size: 30px; line-height: 1; cursor: pointer; }
+    .carousel-controls button:disabled { opacity: .3; cursor: default; }
+    .carousel-controls button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
     .cover-wrapper {
         position: absolute;
         transition:

@@ -20,6 +20,7 @@
     }
 
     function handleKeydown(e) {
+        if (e.target?.closest?.('input, textarea, select, button, a, [role="button"], [role="slider"], [role="spinbutton"], [contenteditable]:not([contenteditable="false"])')) return;
         if (e.key === "ArrowLeft") {
             prev();
             e.preventDefault();
@@ -204,26 +205,37 @@
 
     .progress {
         display: flex;
-        gap: 0.4rem;
+        gap: 0;
         justify-content: center;
         margin-top: 1.6rem;
     }
 
     .progress-seg {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        background: transparent;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .progress-seg::after {
+        content: "";
         width: 34px;
         height: 2px;
         border-radius: 1px;
         background: rgba(255, 255, 255, 0.14);
-        border: 0;
-        padding: 0;
-        cursor: pointer;
         transition: background 260ms ease;
     }
 
-    .progress-seg--active {
+    .progress-seg--active::after {
         background: var(--argo-caustic, #bcd8ff);
         box-shadow: 0 0 8px rgba(188, 216, 255, 0.5);
     }
+
+    .progress-seg:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 
     .hint {
         margin-top: 1rem;

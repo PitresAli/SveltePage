@@ -76,7 +76,6 @@
     beforeNavigate(({ to }) => {
         if (to?.route.id?.includes("[projectpage]")) {
             // Navigating to a project detail page - freeze current state
-            isFrozen = true;
             // Store the current spotlight index for return
             if (typeof sessionStorage !== "undefined") {
                 sessionStorage.setItem(
@@ -171,6 +170,7 @@
                 projects={allProjects}
                 onSpotlightChange={handleSpotlightChange}
                 initialIndex={adjustedInitialIndex}
+                spotlightStart={SPOTLIGHT_START}
                 spotlightLimit={SPOTLIGHT_LIMIT}
             />
         {/key}

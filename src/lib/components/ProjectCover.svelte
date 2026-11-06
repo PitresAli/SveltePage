@@ -472,6 +472,9 @@
 
 <button
     class="project-cover"
+    aria-label={isSpotlight ? `Open ${project.title}` : undefined}
+    aria-hidden={!isSpotlight}
+    tabindex={isSpotlight ? 0 : -1}
     class:spotlight={isSpotlight}
     class:expanded={isExpanded || isTransitionComplete}
     class:dragging={allowManualSpin && isDragging}

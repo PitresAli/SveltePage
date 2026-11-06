@@ -158,6 +158,8 @@
         const tag = e.target?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
         if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (['ArrowDown', 'PageDown', ' ', 'ArrowUp', 'PageUp'].includes(e.key) &&
+            e.target?.closest?.('button, a, select, [role="button"], [role="slider"]')) return;
 
         if (e.key === 'g' || e.key === 'G') {
             e.preventDefault();
@@ -534,27 +536,38 @@
     .dots {
         display: flex;
         justify-content: center;
-        gap: 0.5rem;
+        gap: 0;
         margin-top: 3.5rem;
     }
 
     .dot {
-        width: 0.4rem;
-        height: 0.4rem;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
         padding: 0;
         border: none;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .dot::after {
+        content: '';
+        width: 0.4rem;
+        height: 0.4rem;
         border-radius: 50%;
         background: rgba(255, 255, 255, 0.28);
-        cursor: pointer;
         transition: background 0.3s ease, transform 0.3s ease;
     }
 
-    .dot:hover { background: rgba(255, 255, 255, 0.55); }
+    .dot:hover::after { background: rgba(255, 255, 255, 0.55); }
 
-    .dot.on {
+    .dot.on::after {
         background: rgba(255, 255, 255, 0.9);
         transform: scale(1.4);
     }
+
+    .dot:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 
     /* Only movement is suppressed here. Opacity fades are not a vestibular
        trigger, and killing them made the page cut to content with no fade at
@@ -575,7 +588,7 @@
                 transform 0.45s ease 0.28s;
         }
 
-        .dot {
+        .dot::after {
             transition-duration: 0.01ms;
         }
     }

@@ -178,11 +178,11 @@
     <div class="gui-header">
         <span class="gui-title">☁️ Cloud Controls</span>
         <span class="gui-fps">{fps} FPS</span>
-        <button class="gui-reset" onclick={saveConfig} title="Save to disk (config.json)">
+        <button class="gui-reset" onclick={saveConfig} title="Save to disk (config.json)" aria-label="Save cloud settings">
             {saveStatus || '💾'}
         </button>
-        <button class="gui-reset" onclick={() => cloudSettings.reset()} title="Reset to Defaults">↺</button>
-        <button class="gui-close" onclick={() => open = false} title="Minimize">×</button>
+        <button class="gui-reset" onclick={() => cloudSettings.reset()} title="Reset to Defaults" aria-label="Reset cloud settings">↺</button>
+        <button class="gui-close" onclick={() => open = false} title="Minimize" aria-label="Minimize cloud controls">×</button>
     </div>
     <div class="gui-body">
 
@@ -485,7 +485,7 @@
     </div>
 </div>
 {:else}
-<button class="gui-toggle" onclick={() => open = true}>☁️</button>
+<button class="gui-toggle" aria-label="Open cloud controls" onclick={() => open = true}>☁️</button>
 {/if}
 
 <style>
@@ -493,7 +493,8 @@
         position: fixed;
         top: 16px;
         right: 16px;
-        width: 320px;
+        width: min(320px, calc(100vw - 32px));
+        box-sizing: border-box;
         max-height: calc(100vh - 32px);
         background: rgba(10, 10, 18, 0.92);
         backdrop-filter: blur(12px);
@@ -559,6 +560,12 @@
         color: white;
         transform: rotate(-45deg);
         transition: transform 0.2s ease;
+    }
+
+    @media (max-width: 480px) {
+        .gui-header { padding: 4px 8px; gap: 2px; }
+        .gui-fps { display: none; }
+        .gui-reset, .gui-close { min-width: 44px; min-height: 44px; margin: 0; }
     }
 
     .gui-body {
@@ -698,8 +705,8 @@
         position: fixed;
         top: 16px;
         right: 16px;
-        width: 40px;
-        height: 40px;
+        width: 44px;
+        height: 44px;
         border-radius: 10px;
         background: rgba(10, 10, 18, 0.85);
         backdrop-filter: blur(8px);

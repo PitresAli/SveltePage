@@ -58,7 +58,8 @@
         contactSun = null,
         contactHover = null,
         refractionEnabled = false,
-        onupdate = () => {}
+        onupdate = () => {},
+        onfailure = () => {}
     } = $props();
 
     let container = $state();
@@ -70,6 +71,7 @@
     let directionalLight, ambientLightObj;
     let mounted = false;
     let renderRequested = false;
+    let renderFrame = null;
     let revealProgress = $state(0);
     let scaleRevealProgress = $state(0);
     let revealStartedAt = 0;
@@ -548,7 +550,7 @@
     function requestRender() {
         if (!renderRequested && mounted) {
             renderRequested = true;
-            requestAnimationFrame(render);
+            renderFrame = requestAnimationFrame(render);
         }
     }
 
@@ -625,7 +627,9 @@
     }
 
     function render(time) {
+        renderFrame = null;
         renderRequested = false;
+        if (!mounted) return;
         if (revealPending) {
             revealStartedAt = time;
             revealPending = false;
@@ -827,7 +831,18 @@
         perspCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
         orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
 
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: refractionEnabled });
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: refractionEnabled });
+        } catch {
+            mounted = false;
+            onfailure();
+            return;
+        }
+        const onContextLost = (event) => {
+            event.preventDefault();
+            onfailure();
+        };
+        renderer.domElement.addEventListener('webglcontextlost', onContextLost);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -867,6 +882,7 @@
 
         const loadingManager = new THREE.LoadingManager();
         loadingManager.onLoad = () => {
+            if (!mounted) return;
             texturesLoaded = true;
             applyTextures();
             scheduleReveal();
@@ -1362,12 +1378,15 @@
         }, 60000);
 
         return () => {
+            mounted = false;
+            if (renderFrame) cancelAnimationFrame(renderFrame);
             if (resizeFrame) cancelAnimationFrame(resizeFrame);
             clearInterval(timeInterval);
             clearTimeout(revealTimer);
             document.removeEventListener('sveltepage:uncovered', scheduleReveal);
             window.removeEventListener("resize", onResize);
             if (renderer) {
+                renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
                 contactGeometryVersion++;
                 disposeContactGeometry();
                 renderer.dispose();

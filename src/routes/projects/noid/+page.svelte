@@ -23,15 +23,20 @@
     let videoProgress = $state(0);
     let videoDuration = $state(0);
     let videoCurrentTime = $state(0);
-    let showControls = $state(false);
+    let showControls = $state(true);
     let controlsTimeout = $state(null);
-    let isScrubbing = $state(false);
+    let controlsEl = $state(null);
     let videoEnded = $state(false);
     let videoLoaded = $state(false);
 
     // Hero lightbox state
     let lightboxImage = $state(null);
     let lightboxLoading = $state(false);
+    let heroButton = $state(null);
+    let heroCloseButton = $state(null);
+    let heroDialog = $state(null);
+    let cellDialog = $state(null);
+    let cellReturnFocus = null;
 
     // Cell lightbox — multi-image carousel state
     let lightboxOpen = $state(false);
@@ -155,7 +160,7 @@
 
     // ============ VIDEO CONTROLS ============
     function handleVideoTimeUpdate() {
-        if (!videoRef || isScrubbing) return;
+        if (!videoRef) return;
         videoCurrentTime = videoRef.currentTime;
         videoDuration = videoRef.duration || 0;
         videoProgress =
@@ -172,44 +177,29 @@
         videoDuration = videoRef?.duration || 0;
     }
 
-    function togglePlay() {
+    async function togglePlay() {
         if (!videoRef) return;
         if (isVideoPlaying) {
             videoRef.pause();
+            isVideoPlaying = false;
         } else {
-            videoRef.play();
-            videoEnded = false;
+            try {
+                await videoRef.play();
+                videoEnded = false;
+                isVideoPlaying = true;
+            } catch {
+                isVideoPlaying = false;
+            }
         }
-        isVideoPlaying = !isVideoPlaying;
-    }
-
-    function handleScrubStart(e) {
-        isScrubbing = true;
-        updateScrubPosition(e);
-    }
-
-    function handleScrubMove(e) {
-        if (!isScrubbing) return;
-        updateScrubPosition(e);
-    }
-
-    function handleScrubEnd() {
-        isScrubbing = false;
     }
 
     function updateScrubPosition(e) {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = Math.max(
-            0,
-            Math.min(1, (e.clientX - rect.left) / rect.width),
-        );
+        const x = Math.max(0, Math.min(1, Number(e.currentTarget.value) / 100));
         if (videoRef && videoDuration > 0) {
             videoRef.currentTime = x * videoDuration;
             videoProgress = x * 100;
             videoCurrentTime = x * videoDuration;
-            if (x >= 0.98) {
-                handleVideoEnded();
-            }
+            if (x < 1) videoEnded = false;
         }
     }
 
@@ -249,7 +239,7 @@
         lastMouseMove = Date.now();
         if (controlsTimeout) clearTimeout(controlsTimeout);
         controlsTimeout = setTimeout(() => {
-            if (isVideoPlaying && isVideoFullscreen) {
+            if (isVideoPlaying && isVideoFullscreen && !controlsEl?.contains(document.activeElement)) {
                 showControls = false;
             }
         }, 2500);
@@ -261,18 +251,21 @@
     });
 
     // ============ LIGHTBOX ============
-    function openHeroLightbox() {
+    async function openHeroLightbox() {
         lightboxLoading = true;
         lightboxImage = heroImages[currentHeroIndex];
         const img = new Image();
         img.src = heroImages[currentHeroIndex];
         img.onload = () => { lightboxLoading = false; };
         img.onerror = () => { lightboxLoading = false; };
+        await tick();
+        if (lightboxImage) heroCloseButton?.focus();
     }
 
     function closeLightbox() {
         lightboxImage = null;
         lightboxLoading = false;
+        tick().then(() => heroButton?.focus());
     }
 
     function resetLbZoom() {
@@ -284,16 +277,21 @@
     }
 
     function openCellLightbox(step, idx) {
+        cellReturnFocus = document.activeElement?.closest?.('.rect-scene-wrapper') || null;
         activeCellStep = step;
         activeCellIdx = idx;
         activeCarouselIdx = 0;
         expandedCellIdxState = idx;
         resetLbZoom();
         lightboxOpen = true;
+        tick().then(() => {
+            if (lightboxOpen) cellDialog?.querySelector('[aria-label="Back"]')?.focus();
+        });
     }
 
     function closeCellLightbox() {
         lightboxOpen = false;
+        tick().then(() => { if (cellReturnFocus?.isConnected) cellReturnFocus.focus(); });
         expandedCellIdxState = -1;
         resetLbZoom();
         setTimeout(() => {
@@ -444,6 +442,21 @@
     }
 
     function handleLightboxKeydown(e) {
+        const dialog = lightboxImage ? heroDialog : lightboxOpen ? cellDialog : null;
+        if (dialog && e.key === "Tab") {
+            const controls = [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+                .filter((el) => el.getClientRects().length > 0);
+            if (controls.length === 0) {
+                e.preventDefault();
+                dialog.focus();
+            } else if (!dialog.contains(document.activeElement) || (e.shiftKey && document.activeElement === controls[0])) {
+                e.preventDefault();
+                (e.shiftKey ? controls[controls.length - 1] : controls[0]).focus();
+            } else if (!e.shiftKey && document.activeElement === controls[controls.length - 1]) {
+                e.preventDefault();
+                controls[0].focus();
+            }
+        }
         if (lightboxImage && e.key === "Escape") {
             closeLightbox();
             e.preventDefault();
@@ -577,15 +590,7 @@
             }
         });
 
-        setTimeout(() => {
-            pageReady = true;
-            if (videoRef) {
-                videoRef.play().catch(() => {
-                    isVideoPlaying = false;
-                });
-                isVideoPlaying = true;
-            }
-        }, 100);
+        setTimeout(() => { pageReady = true; }, 100);
 
         const handleGlobalMouse = () => handleMouseActivity();
         window.addEventListener("mousemove", handleGlobalMouse);
@@ -627,6 +632,8 @@
         <div
             class="video-fullscreen-overlay"
             onmousemove={handleMouseActivity}
+            onpointerdown={handleMouseActivity}
+            onfocusin={handleMouseActivity}
             transition:fade={{ duration: 400 }}
         >
             <!-- svelte-ignore a11y_media_has_caption -->
@@ -638,13 +645,15 @@
                 muted
                 autoplay
                 ontimeupdate={handleVideoTimeUpdate}
+                onplay={() => (isVideoPlaying = true)}
+                onpause={() => (isVideoPlaying = false)}
                 onended={handleVideoEnded}
                 onloadedmetadata={handleVideoLoaded}
             >
                 <source src={projectData.videoSrc} type="video/webm" />
             </video>
 
-            <div class="video-controls-pill" class:visible={showControls}>
+            <div class="video-controls-pill" class:visible={showControls} bind:this={controlsEl}>
                 <button
                     class="control-btn-pill"
                     onclick={togglePlay}
@@ -662,19 +671,7 @@
                     {/if}
                 </button>
 
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <div
-                    class="progress-bar-pill"
-                    onmousedown={handleScrubStart}
-                    onmousemove={handleScrubMove}
-                    onmouseup={handleScrubEnd}
-                    onmouseleave={handleScrubEnd}
-                    role="slider"
-                    aria-valuenow={videoProgress}
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    tabindex="0"
-                >
+                <div class="progress-bar-pill">
                     <div class="progress-bg-pill"></div>
                     <div
                         class="progress-fill-pill"
@@ -684,6 +681,7 @@
                         class="progress-handle-pill"
                         style="left: {videoProgress}%"
                     ></div>
+                    <input class="seek-input" type="range" aria-label="Video position" min="0" max="100" step="0.1" value={videoProgress} disabled={!videoDuration} oninput={updateScrubPosition} />
                 </div>
 
                 <span class="time-display-pill"
@@ -781,9 +779,7 @@
 
         <!-- Hero Image Section with Crossfade -->
         <section class="hero-section">
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div class="hero-image-wrapper" onclick={openHeroLightbox}>
+            <button type="button" class="hero-image-wrapper" aria-label="Open NOID hero image" bind:this={heroButton} onclick={openHeroLightbox}>
                 {#each heroImages as heroSrc, index}
                     <img
                         src={heroSrc}
@@ -797,7 +793,7 @@
                         fetchpriority={index === 0 ? "high" : "auto"}
                     />
                 {/each}
-            </div>
+            </button>
         </section>
 
         <!-- Gap between Hero Image and Navigator -->
@@ -858,6 +854,11 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
             class="lightbox-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="NOID hero image"
+            tabindex="-1"
+            bind:this={heroDialog}
             onclick={closeLightbox}
             transition:fade={{ duration: 300 }}
         >
@@ -872,7 +873,7 @@
                     class:loaded={!lightboxLoading}
                 />
             </div>
-            <button class="lightbox-close" onclick={closeLightbox} aria-label="Close">
+            <button class="lightbox-close" bind:this={heroCloseButton} onclick={closeLightbox} aria-label="Close">
                 <svg viewBox="0 0 24 24" fill="currentColor">
                     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
                 </svg>
@@ -886,6 +887,11 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
             class="cell-lightbox-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeCellStep.title}
+            tabindex="-1"
+            bind:this={cellDialog}
             in:fade={{ duration: cs.lightbox.fadeInMs }}
             out:fade={{ duration: cs.lightbox.fadeOutMs }}
         >
@@ -1068,12 +1074,15 @@
 
     .progress-bar-pill {
         width: 200px;
-        height: 20px;
+        height: 44px;
         cursor: pointer;
         display: flex;
         align-items: center;
         position: relative;
     }
+
+    .seek-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .progress-bar-pill:focus-within { outline: 2px solid #111; outline-offset: 4px; border-radius: 4px; }
 
     .progress-bg-pill {
         position: absolute;
@@ -1450,7 +1459,12 @@
         overflow: hidden;
         display: grid;
         place-items: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
     }
+
+    .hero-image-wrapper:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
     .hero-image {
         grid-area: 1 / 1;
@@ -2155,8 +2169,8 @@
         }
 
         .control-btn-pill {
-            width: 40px;
-            height: 40px;
+            width: 44px;
+            height: 44px;
         }
 
         .control-btn-pill svg {

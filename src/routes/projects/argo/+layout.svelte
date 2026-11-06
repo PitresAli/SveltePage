@@ -1,5 +1,5 @@
 <script>
-    import { onMount } from "svelte";
+    import { onMount, setContext } from "svelte";
     import { fade } from "svelte/transition";
     import { page } from "$app/state";
     import { beforeNavigate, goto } from "$app/navigation";
@@ -10,6 +10,8 @@
     import { argoModalState } from "$lib/argo/argoNavState.svelte.js";
 
     let { children } = $props();
+    let sceneUnavailable = $state(false);
+    setContext("argo-scene", { get unavailable() { return sceneUnavailable; } });
     let leavingColumn = $state(false);
     let routeId = $derived(page.route?.id ?? "");
     let isColumnPage = $derived(
@@ -68,7 +70,7 @@
     style="--argo-bg-top: {world.colors.bgTop}; --argo-bg-bottom: {world.colors.bgBottom}; --argo-fog-color: {world.colors.fogColor}; --argo-caustic: {world.colors.causticColor}; --argo-text: {world.colors.textPrimary}; --argo-text-dim: {world.colors.textDim}; --argo-black: {world.colors.black}; --argo-display: 'Syne', sans-serif;"
 >
     <div class="argo-visual-world">
-        <ArgoVehicle />
+        {#if !sceneUnavailable}<ArgoVehicle onfailure={() => (sceneUnavailable = true)} />{/if}
     </div>
 
     <header class="argo-header">

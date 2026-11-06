@@ -10,14 +10,10 @@ function devOnly() {
 
 const RENDERS_DIR = path.resolve('static/renders');
 
-// Ensure directory exists
-if (!fs.existsSync(RENDERS_DIR)) {
-    fs.mkdirSync(RENDERS_DIR, { recursive: true });
-}
-
 /** GET — list all saved renders */
 export async function GET() {
     try {
+        if (!fs.existsSync(RENDERS_DIR)) return json({ renders: [] });
         const files = fs.readdirSync(RENDERS_DIR)
             .filter(f => f.endsWith('.png') || f.endsWith('.webp') || f.endsWith('.jpg'))
             .map(f => {
@@ -64,6 +60,7 @@ export async function POST({ request }) {
         const filename = safeBase ? `${safeBase}.png` : `render_${timestamp}.png`;
         const filepath = path.join(RENDERS_DIR, filename);
 
+        fs.mkdirSync(RENDERS_DIR, { recursive: true });
         fs.writeFileSync(filepath, buffer);
 
         const stat = fs.statSync(filepath);
