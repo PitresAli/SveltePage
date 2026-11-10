@@ -1,4 +1,5 @@
 <script>
+    import ToolboxPanel from "./ToolboxPanel.svelte";
  import ToolboxNavigation from "./ToolboxNavigation.svelte";
     import { glassSettings } from "$lib/glassSettings.svelte.js";
     import { fade, slide } from "svelte/transition";
@@ -187,7 +188,8 @@
 </script>
 
 {#if isOpen}
-    <div class="settings-panel" transition:fade={{ duration: 300 }}>
+    <ToolboxPanel label="Picture settings">
+<div class="settings-panel toolbox-surface" transition:fade={{ duration: 300 }}>
         <div class="panel-header">
             <h3>Glass Settings</h3>
             <button class="reset-btn" onclick={() => glassSettings.reset()}
@@ -223,6 +225,7 @@
             {/each}
         </div>
     </div>
+</ToolboxPanel>
 {/if}
 
 <style>
@@ -259,24 +262,13 @@
         box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
     }
 
-    .settings-panel {
-        position: fixed;
-        right: 30px;
-        top: 90px;
-        width: 320px;
-        max-height: calc(100vh - 120px);
-        background: rgba(15, 15, 15, 0.85);
-        backdrop-filter: blur(20px) saturate(180%);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 24px;
-        padding: 24px;
-        color: white;
+    .settings-panel { padding: 24px;
+
         z-index: 999;
         display: flex;
         flex-direction: column;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-        overflow: hidden;
-    }
+
+        overflow: hidden; }
 
     .panel-header {
         display: flex;

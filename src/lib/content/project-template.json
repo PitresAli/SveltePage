@@ -1,0 +1,17 @@
+{
+  "title": "New project",
+  "slug": "new-project",
+  "description": "Short project description",
+  "year": "2026",
+  "pageKind": "generic",
+  "visible": true,
+  "images": [
+    "/uploads/new-project-cover.webp"
+  ],
+  "videoSrc": "",
+  "videoReverseSrc": "",
+  "lastFrameImage": "",
+  "hueRotate": 0,
+  "glowColor": "rgba(139, 0, 0, 0.6)",
+  "hasDetailPage": false
+}

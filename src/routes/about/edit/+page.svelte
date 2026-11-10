@@ -1,7 +1,7 @@
 <script>
     import { onMount } from "svelte";
     import { cloudSettings } from "$lib/cloudSettings.svelte.js";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import CommonBackButton from "$lib/components/CommonBackButton.svelte";
     import VolumetricClouds from "$lib/components/VolumetricClouds.svelte";
     import SkyboxViewer from "$lib/components/SkyboxViewer.svelte";
     import CloudGUI from "$lib/components/CloudGUI.svelte";
@@ -94,8 +94,8 @@
 
     <main class="edit-main relative z-10">
         <header>
-            <div class="mb-8">
-                <BackButton />
+            <div class="mb-8 h-12">
+                <CommonBackButton />
             </div>
             <p class="edit-note">
                 Editing surface for the <a href="/about">/about</a> skybox. Tune the live

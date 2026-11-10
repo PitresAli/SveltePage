@@ -3,7 +3,7 @@
     import { fade } from "svelte/transition";
     import { page } from "$app/state";
     import { beforeNavigate, goto } from "$app/navigation";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import CommonBackButton from "$lib/components/CommonBackButton.svelte";
     import ArgoVehicle from "$lib/components/ArgoVehicle.svelte";
     import ArgoWorldToolbox from "$lib/components/ArgoWorldToolbox.svelte";
     import { world } from "$lib/argo/worldSettings.svelte.js";
@@ -57,6 +57,7 @@
 </script>
 
 <svelte:head>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pavanam&display=swap" />
     <meta
         name="description"
         content="ARGO - an underwater ROV, built one challenge at a time."
@@ -65,14 +66,14 @@
 
 <div
     class="argo-shell"
-    style="--argo-bg-top: {world.colors.bgTop}; --argo-bg-bottom: {world.colors.bgBottom}; --argo-fog-color: {world.colors.fogColor}; --argo-caustic: {world.colors.causticColor}; --argo-text: {world.colors.textPrimary}; --argo-text-dim: {world.colors.textDim}; --argo-black: {world.colors.black}; --argo-display: 'Syne', sans-serif;"
+    style="--argo-bg-top: {world.colors.bgTop}; --argo-bg-bottom: {world.colors.bgBottom}; --argo-fog-color: {world.colors.fogColor}; --argo-caustic: {world.colors.causticColor}; --argo-text: {world.colors.textPrimary}; --argo-text-dim: {world.colors.textDim}; --argo-black: {world.colors.black}; --argo-display: 'Pavanam', sans-serif;"
 >
     <div class="argo-visual-world">
         <ArgoVehicle />
     </div>
 
     <header class="argo-header">
-        <BackButton
+        <CommonBackButton
             href={backHref}
             onclick={isColumnPage || argoModalState.closeFn ? handleBackClick : null}
         />
@@ -100,7 +101,7 @@
         overflow-x: hidden;
         background: var(--argo-bg-bottom);
         color: var(--argo-text, #fff);
-        font-family: "Space Grotesk", system-ui, sans-serif;
+        font-family: "Pavanam", system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         scrollbar-width: thin;
         scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
@@ -120,11 +121,6 @@
     }
 
     .argo-header {
-        position: fixed;
-        top: 1.2rem;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 100;
         pointer-events: none;
     }
 
@@ -136,7 +132,7 @@
         position: relative;
         z-index: 2;
         min-height: 100svh;
-        padding: 6.5rem 1rem 5rem;
+        padding: calc(var(--common-navigation-top, 3rem) + var(--common-navigation-height, 48px) + 0.1em) 1rem 5rem;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
@@ -144,7 +140,7 @@
     }
 
     .argo-content.is-challenges {
-        padding: 4rem 1rem 1rem;
+        padding: calc(var(--common-navigation-top, 3rem) + var(--common-navigation-height, 48px) + 0.1em) 1rem 1rem;
         height: 100svh;
         min-height: 100svh;
         overflow: hidden;
@@ -157,7 +153,7 @@
             min-height: 100svh;
             overflow-y: auto;
             justify-content: flex-start;
-            padding-top: 3.5rem;
+            padding-top: calc(var(--common-navigation-top, 1rem) + var(--common-navigation-height, 48px) + 0.1em);
         }
     }
 

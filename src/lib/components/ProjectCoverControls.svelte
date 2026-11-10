@@ -1,4 +1,5 @@
 <script>
+    import ToolboxPanel from "./ToolboxPanel.svelte";
  import ToolboxNavigation from "./ToolboxNavigation.svelte";
     import {
         projectCoverSettings,
@@ -22,7 +23,8 @@
 </script>
 
 {#if projectCoverSettings.showControls}
-    <div class="controls-panel" class:collapsed={isCollapsed}>
+    <ToolboxPanel label="Project cover controls">
+<div class="controls-panel toolbox-surface" class:collapsed={isCollapsed}>
         <div class="panel-header">
             <span class="panel-title">COVER CONTROLS</span>
             <div class="header-buttons">
@@ -547,26 +549,18 @@
             </div>
         {/if}
     </div>
+</ToolboxPanel>
 {/if}
 
 <style>
-    .controls-panel {
-        position: fixed;
-        top: 80px;
-        right: 20px;
-        width: 260px;
-        background: rgba(0, 0, 0, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 12px;
-        z-index: 9999;
-        font-family: system-ui, sans-serif;
-        font-size: 12px;
-        color: white;
-        max-height: calc(100vh - 100px);
+    .controls-panel { z-index: 9999;
+
+
+
+
         overflow: hidden;
         display: flex;
-        flex-direction: column;
-    }
+        flex-direction: column; }
 
     .controls-panel.collapsed {
         max-height: 40px;

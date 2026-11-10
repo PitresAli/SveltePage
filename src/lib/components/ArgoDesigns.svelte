@@ -1,6 +1,7 @@
 <script>
     import { fade } from "svelte/transition";
     import { argoDesigns } from "$lib/argoContent.svelte.js";
+    import { argoPageTitles } from "$lib/content/index.js";
     import ArgoArrowControl from "$lib/components/ArgoArrowControl.svelte";
 
     let index = $state(0);
@@ -45,7 +46,7 @@
 {#if total > 0}
     <div class="designs">
         <header class="designs-head">
-            <h1>designs</h1>
+            <h1>{(argoPageTitles.designs ?? "Designs").toLowerCase()}</h1>
             <span class="designs-count">{total} in order</span>
         </header>
 
@@ -96,7 +97,7 @@
             {/each}
         </div>
 
-        <p class="hint">use arrows or swipe — chronological, oldest first</p>
+        <p class="hint">use arrows or swipe to move through the design decisions</p>
     </div>
 {/if}
 

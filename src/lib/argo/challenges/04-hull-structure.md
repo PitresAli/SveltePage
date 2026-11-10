@@ -1,4 +1,4 @@
-image: /images/gallery_8_thumb.webp
+image: /images/gallery/gallery_8_thumb.webp
 class: construction
 # Hull structure
 

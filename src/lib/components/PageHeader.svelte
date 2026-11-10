@@ -1,5 +1,5 @@
 <script>
-    import BackButton from "$lib/components/BackButton.svelte";
+    import CommonBackButton from "$lib/components/CommonBackButton.svelte";
 
     let { title, href = "/" } = $props();
 </script>
@@ -9,33 +9,26 @@
   this component is what guarantees the four home destinations share one title size
   and one back-button position.
 -->
+<CommonBackButton {href} />
 <header class="site-page-header">
-    <div class="site-page-header__back">
-        <BackButton {href} />
-    </div>
     <h1 class="site-page-header__title">{title}</h1>
 </header>
 
 <style>
     .site-page-header {
         position: absolute;
-        top: 3rem;
-        left: 50%;
+        top: var(--common-navigation-top, 3rem);
+        left: 0;
+        right: 0;
         z-index: 200;
         width: min(100% - 2rem, 90rem);
-        transform: translateX(-50%);
+        margin-inline: auto;
         text-align: center;
         pointer-events: none;
     }
 
-    .site-page-header__back {
-        display: flex;
-        justify-content: center;
-        pointer-events: auto;
-    }
-
     .site-page-header__title {
-        margin: 0.75rem 0 0;
+        margin: calc(var(--common-navigation-height, 48px) + 0.1em) 0 0;
         padding-left: calc(var(--heading-tracking, 1) * 0.1em);
         color: transparent;
         font-family: var(--heading-font, "Italiana", serif);
@@ -52,7 +45,7 @@
     @media (max-width: 640px) {
         .site-page-header {
             position: fixed;
-            top: 16px;
+            top: var(--common-navigation-top, 1rem);
             right: 10px;
             left: 10px;
             width: auto;
@@ -64,7 +57,7 @@
             box-sizing: border-box;
             width: 100%;
             max-width: 100%;
-            margin-top: 10px;
+            margin-top: calc(var(--common-navigation-height, 48px) + 0.1em);
             font-size: clamp(2.1rem, 12vw, 3.5rem);
             transform: none;
             white-space: nowrap;

@@ -1,4 +1,4 @@
-image: /images/gallery_5_thumb.webp
+image: /images/gallery/gallery_5_thumb.webp
 class: buoyancy
 # Ballast and trim
 

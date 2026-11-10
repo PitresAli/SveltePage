@@ -2,8 +2,8 @@
     import { onMount } from "svelte";
     import { browser } from "$app/environment";
     import { beforeNavigate, afterNavigate } from "$app/navigation";
-    import { MyProjects } from "$lib/projects";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import { experimentalProjectsContent, visibleProjects as MyProjects } from "$lib/content/index.js";
+    import CommonBackButton from "$lib/components/CommonBackButton.svelte";
     import ExperimentalRadialCarousel from "$lib/components/experimental/ExperimentalRadialCarousel.svelte";
 
     // Get initial index from sessionStorage (for return navigation) - defined early for use in initialization
@@ -62,12 +62,12 @@
         }));
 
     // Real projects are at indices 7-11 (5 projects)
-    const realProjects = MyProjects.slice(0, 5);
+    const realProjects = MyProjects;
     const allProjects = [...bgcdLeft, ...realProjects, ...bgcdRight];
 
     // Spotlight limits: only indices 7-11 (the 5 real projects) can be spotlighted
     const SPOTLIGHT_START = 7;
-    const SPOTLIGHT_LIMIT = 5;
+    const SPOTLIGHT_LIMIT = realProjects.length;
 
     // Adjust initial index to account for BGCD offset
     let adjustedInitialIndex = $derived(storedInitialIndex + SPOTLIGHT_START);
@@ -151,16 +151,14 @@
 
 <div class="projects-page">
     <!-- Back button above header -->
-    <div class="back-button-container">
-        <BackButton href="/" />
-    </div>
+    <CommonBackButton href="/" />
 
     <!-- Page title with view transition -->
     <header class="page-header" style="view-transition-name: page-header;">
         <h1
             style="font-family: var(--heading-font, 'Italiana', serif); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em);"
         >
-            PROJECTS
+            {experimentalProjectsContent.title}
         </h1>
     </header>
 
@@ -182,16 +180,13 @@
             <div class="info-content">
                 <h2 class="project-title">{spotlightProject.title}</h2>
                 <p class="project-year">{spotlightProject.year}</p>
-                <p class="project-description">
-                    {spotlightProject.description}
-                </p>
             </div>
         </aside>
     {/if}
 
     <!-- Scroll hint -->
     <div class="scroll-hint">
-        <span>Scroll to explore</span>
+        <span>{experimentalProjectsContent.scrollHint}</span>
         <svg
             width="24"
             height="24"
@@ -253,22 +248,14 @@
         z-index: 150;
     }
 
-    .back-button-container {
-        position: absolute;
-        top: 48px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 200;
-    }
-
     .page-header {
         position: absolute;
-        top: 48px;
+        top: var(--common-navigation-top, 3rem);
         left: 50%;
         transform: translateX(-50%);
         z-index: 200;
         pointer-events: none;
-        padding-top: 60px;
+        padding-top: var(--common-navigation-height, 48px);
     }
 
     .page-header h1 {
@@ -284,7 +271,7 @@
         -webkit-text-fill-color: transparent;
         background-clip: text;
         text-transform: uppercase;
-        margin: 0;
+        margin: 0.1em 0 0;
     }
 
     .spotlight-info {
@@ -336,15 +323,6 @@
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
     }
 
-    .project-description {
-        font-size: 1.39rem;
-        line-height: 1.7;
-        color: rgba(255, 255, 255, 0.7);
-        margin: 0;
-        max-width: 500px;
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
-    }
-
     .scroll-hint {
         position: absolute;
         bottom: 32px;
@@ -389,7 +367,7 @@
     /* Mobile breakpoints */
     @media (max-width: 768px) {
         .page-header {
-            top: 32px;
+            top: var(--common-navigation-top, 2rem);
         }
 
         .page-header h1 {
@@ -432,21 +410,11 @@
             font-size: 2.31rem;
         }
 
-        .project-description {
-            font-size: 1.25rem;
-            line-height: 1.6;
-        }
-
-        .back-button-container {
-            top: 32px;
-            left: 16px;
-            transform: none;
-        }
     }
 
     @media (max-width: 480px) {
         .page-header {
-            top: 24px;
+            top: var(--common-navigation-top, 1rem);
         }
 
         .info-content {
@@ -462,8 +430,5 @@
             font-size: 1.12rem;
         }
 
-        .project-description {
-            font-size: 1.19rem;
-        }
     }
 </style>

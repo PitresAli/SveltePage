@@ -1,4 +1,4 @@
-image: /images/gallery_6_thumb.webp
+image: /images/gallery/gallery_6_thumb.webp
 class: sealing
 # Sealing the electronics bay
 

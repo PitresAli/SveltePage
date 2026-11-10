@@ -1,4 +1,4 @@
-image: /images/gallery_3_thumb.webp
+image: /images/gallery/gallery_3_thumb.webp
 # Orthographic views and analysis lightbox
 
 Four views — top, side, front, back — each opening a radial lightbox with structural analysis. Depth rating, drag, and sensor coverage, written like a field report.

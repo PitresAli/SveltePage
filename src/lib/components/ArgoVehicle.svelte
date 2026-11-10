@@ -9,6 +9,8 @@
     import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
     import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
     import { world, getGroup } from "$lib/argo/worldSettings.svelte.js";
+    import { argoChallenges } from "$lib/argoContent.svelte.js";
+    import { argoNavigationContent } from "$lib/content/index.js";
     import {
         CAUSTIC_GLSL,
         FLOOR_VERTEX,
@@ -645,7 +647,11 @@
                 }
             }
 
-            const count = getGroup("challenges")?.displayCount ?? 6;
+            const count = Math.min(
+                argoChallenges.length,
+                16,
+                Math.max(6, Math.round(argoNavigationContent.displayCount ?? 6)),
+            );
             seaBedChallenges.update(isChallengesPage && !leavingColumnPage, count, aspect, cameraSettings.frustumHeight, elapsed);
 
             resize();

@@ -1,7 +1,22 @@
 @import "tailwindcss";
 
 /* Canvas-rendered route artwork reads the heading family from the root. */
-:root { --heading-font: 'NeueMetana', sans-serif; }
+:root {
+  --heading-font: 'NeueMetana', sans-serif;
+  --common-navigation-top: 3rem;
+  --common-navigation-width: 70px;
+  --common-navigation-height: 48px;
+  --common-navigation-z-index: 200;
+  --common-loading-icon-z-index: 10001;
+}
+
+@media (max-width: 1024px) {
+  :root { --common-navigation-top: 2rem; }
+}
+
+@media (max-width: 640px) {
+  :root { --common-navigation-top: 1rem; }
+}
 
 /* Neue Metana Next */
 @font-face {

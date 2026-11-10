@@ -1,4 +1,4 @@
-image: /images/gallery_9_thumb.webp
+image: /images/gallery/gallery_9_thumb.webp
 class: electronics
 # Camera and live feed
 

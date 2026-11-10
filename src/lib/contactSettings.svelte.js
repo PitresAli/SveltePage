@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
 import defaults from './contactSettings.json';
+import { contactContent } from '$lib/content/index.js';
 
 const STORAGE_KEY = 'contact-settings';
 const RECOVERY_KEY = 'contact-settings-recovery-before-origin-fix-2026-09-04';
@@ -74,25 +75,44 @@ function migrateProfile(settings) {
 }
 
 function defaultProfiles() {
+ let profiles;
  if (defaults.profiles?.desktop && defaults.profiles?.mobile) {
-  return {
+  profiles = {
    desktop: migrateProfile(clone(defaults.profiles.desktop)),
    mobile: migrateProfile(clone(defaults.profiles.mobile))
   };
+ } else {
+  const desktop=migrateProfile(clone(defaults));
+  profiles = {desktop,mobile:clone(desktop)};
  }
- const desktop=migrateProfile(clone(defaults));
- return {desktop,mobile:clone(desktop)};
+ return applyCmsContactText(profiles);
+}
+
+function applyCmsContactText(profiles) {
+ for (const mode of ['desktop', 'mobile']) {
+  const items = contactContent.profiles?.[mode];
+  if (!Array.isArray(items)) continue;
+  profiles[mode].text.items = items
+   .filter(item => typeof item?.label === 'string' && typeof item?.href === 'string' && /^(https?:\/\/|mailto:|tel:)/i.test(item.href))
+   .map(item => ({
+    label: item.label,
+    text: typeof item.text === 'string' ? item.text : item.label,
+    href: item.href,
+    copyValue: typeof item.copyValue === 'string' ? item.copyValue : ''
+   }));
+ }
+ return profiles;
 }
 
 function migrateSaved(saved, base) {
  if (saved?.profiles?.desktop && saved?.profiles?.mobile) {
-  return {
+  return applyCmsContactText({
    desktop:migrateProfile(normalize(saved.profiles.desktop,base.desktop)),
    mobile:migrateProfile(normalize(saved.profiles.mobile,base.mobile))
-  };
+  });
  }
  const legacy=migrateProfile(normalize(saved,base.desktop));
- return {desktop:legacy,mobile:clone(legacy)};
+ return applyCmsContactText({desktop:legacy,mobile:clone(legacy)});
 }
 
 function createContactSettings(){

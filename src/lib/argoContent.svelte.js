@@ -1,5 +1,6 @@
 import { renderMarkdownBlock } from "$lib/markdown.js";
 import aboutRaw from "$lib/argo/about.md?raw";
+import { argoChallengeItems, argoDesignItems } from "$lib/content/index.js";
 
 export const challengeClasses = {
     electronics: {
@@ -46,8 +47,8 @@ function dateLabelFromDate(date) {
         .replace(",", "");
 }
 
-function parseDate(basename) {
-    const match = basename.match(/^(\d{4})-(\d{2})-(\d{2})/);
+function parseDate(value) {
+    const match = String(value ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!match) return null;
     const [, year, month, day] = match;
     const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
@@ -55,72 +56,26 @@ function parseDate(basename) {
     return date;
 }
 
-function parseMarkdownFile(path, raw) {
-    const basename = path.split("/").pop().replace(/\.md$/, "");
-    const text = String(raw).trim();
-
-    const image = text.match(/^image:\s*(.+)$/m)?.[1]?.trim() || "";
-    const classKey =
-        text.match(/^class:\s*(.+)$/m)?.[1]?.trim().toLowerCase() ||
-        "construction";
-
-    let title = "";
-    let body = text;
-    const titleMatch = text.match(/^#\s+(.+)$/m);
-    if (titleMatch) {
-        title = titleMatch[1].trim();
-        body = text.slice(titleMatch.index + titleMatch[0].length);
-    }
-    body = body
-        .replace(/^image:\s*.+$/m, "")
-        .replace(/^class:\s*.+$/m, "")
-        .trim();
-
+function contentEntry(item, fallbackClass = "construction") {
+    const basename = String(item.id ?? item.title ?? "entry");
+    const classKey = String(item.classKey ?? fallbackClass).toLowerCase();
+    const body = String(item.body ?? "").trim();
+    const date = parseDate(item.date || basename);
     return {
         basename,
-        image,
+        image: String(item.image ?? ""),
         classKey,
         theme: challengeClasses[classKey] ?? challengeClasses.construction,
-        title,
+        title: String(item.title ?? "Untitled entry"),
+        date,
+        dateLabel: date ? dateLabelFromDate(date) : "UNDATED",
         bodyHtml: renderMarkdownBlock(body),
     };
 }
 
-const challengeModules = import.meta.glob("/src/lib/argo/challenges/*.md", {
-    query: "?raw",
-    import: "default",
-    eager: true,
-});
+export const argoChallenges = argoChallengeItems.map((item) => contentEntry(item));
 
-const designModules = import.meta.glob("/src/lib/argo/designs/*.md", {
-    query: "?raw",
-    import: "default",
-    eager: true,
-});
-
-const isNotReadme = (path) =>
-    !path.split("/").pop().toUpperCase().startsWith("README");
-
-export const argoChallenges = Object.entries(challengeModules)
-    .filter(([path]) => isNotReadme(path))
-    .sort(([pathA], [pathB]) => pathA.localeCompare(pathB))
-    .map(([path, raw]) => parseMarkdownFile(path, raw));
-
-export const argoDesigns = Object.entries(designModules)
-    .filter(([path]) => isNotReadme(path))
-    .map(([path, raw]) => {
-        const entry = parseMarkdownFile(path, raw);
-        const date = parseDate(entry.basename);
-        entry.date = date;
-        entry.dateLabel = date ? dateLabelFromDate(date) : "UNDATED";
-        return entry;
-    })
-    .sort((a, b) => {
-        if (!a.date && !b.date) return a.basename.localeCompare(b.basename);
-        if (!a.date) return 1;
-        if (!b.date) return -1;
-        return a.date - b.date;
-    });
+export const argoDesigns = argoDesignItems.map((item) => contentEntry(item));
 
 export const about = {
     bodyHtml: renderMarkdownBlock(aboutRaw),

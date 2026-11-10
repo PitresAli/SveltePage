@@ -1,7 +1,7 @@
 /**
  * ARGO Challenges Custom Precalculated Layout Engine
  *
- * Supports a custom precalculated range of 6 to 8 loose organic cells.
+ * Uses custom layouts for 6 to 8 loose organic cells and a balanced grid up to 16.
  * Instantaneous evaluation with zero runtime Delaunay/Lloyd overhead,
  * preventing any browser freezes or context loss.
  */
@@ -68,7 +68,7 @@ const PRECALCULATED_LAYOUTS = {
  *
  * @param {number} width - Stage container width in px
  * @param {number} height - Stage container height in px
- * @param {number} requestedCount - Number of challenges (6 to 8)
+ * @param {number} requestedCount - Number of challenges (6 to 16)
  * @param {object} [overrides] - Custom tuning parameters
  */
 export function computeArgoVoronoiLayout(width, height, requestedCount = 6, overrides = {}) {
@@ -76,15 +76,28 @@ export function computeArgoVoronoiLayout(width, height, requestedCount = 6, over
         return { cells: [], allCenters: [], count: 6, gap: 18, smoothness: 50, maxRadius: 175 };
     }
 
-    // Clamp count to custom range 6 to 8
-    const count = Math.min(8, Math.max(6, Math.round(requestedCount || 6)));
+    const count = Math.min(16, Math.max(6, Math.round(requestedCount || 6)));
     const isPortrait = width < 680 && height > width * 0.9;
     const mode = isPortrait ? "portrait" : "landscape";
-    const coords = PRECALCULATED_LAYOUTS[mode][count] || PRECALCULATED_LAYOUTS.landscape[6];
+    let coords = PRECALCULATED_LAYOUTS[mode][count];
+    if (!coords) {
+        const columns = Math.ceil(Math.sqrt(count * width / height));
+        const rows = Math.ceil(count / columns);
+        coords = Array.from({ length: count }, (_, i) => {
+            const row = Math.floor(i / columns);
+            const column = i % columns;
+            return [
+                0.5 + (column - (columns - 1) / 2) * 0.72 / Math.max(1, columns - 1),
+                0.5 + ((rows - 1) / 2 - row) * 0.72 / Math.max(1, rows - 1),
+            ];
+        });
+    }
 
     // Compute automatic balanced radius based on container dimensions
     const baseDim = isPortrait ? width : Math.min(width, height);
-    const autoRadius = isPortrait
+    const autoRadius = count > 8
+        ? Math.round(baseDim * (isPortrait ? 0.14 : 0.12))
+        : isPortrait
         ? Math.round(baseDim * (count >= 8 ? 0.20 : count === 7 ? 0.22 : 0.24))
         : Math.round(baseDim * (count >= 8 ? 0.23 : count === 7 ? 0.24 : 0.28));
 

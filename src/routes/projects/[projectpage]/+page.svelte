@@ -4,27 +4,18 @@
     import { goto } from "$app/navigation";
     import { onMount } from "svelte";
     import { MyProjects } from "$lib/projects";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import CommonBackButton from "$lib/components/CommonBackButton.svelte";
 
     const routeParam = decodeURIComponent(page.params.projectpage || "");
 
     // Match by slug or title (case-insensitive) so both `/projects/noid`
     // and `/projects/NOID` style URLs resolve correctly.
-    const project = MyProjects.find((p) => {
+    const project = MyProjects.find((p) => p.slug?.toString().toLowerCase() === routeParam.toLowerCase()) ?? MyProjects.find((p) => {
         const title = p.title?.toString() || "";
-        const slug = p.slug?.toString() || "";
-        const target = routeParam.toString();
-        return (
-            title.toLowerCase() === target.toLowerCase() ||
-            slug.toLowerCase() === target.toLowerCase()
-        );
+        return title.toLowerCase() === routeParam.toLowerCase();
     });
 
-    const projectIndex = MyProjects.findIndex(
-        (p) =>
-            p.title?.toString().toLowerCase() ===
-            routeParam.toString().toLowerCase(),
-    );
+    const projectIndex = project ? MyProjects.indexOf(project) : -1;
 
     // Prefer a dynamically captured frame from the carousel (stored in sessionStorage)
     // and fall back to the static last frame image defined on the project.
@@ -38,7 +29,7 @@
     }
 
     if (!coverImageSrc) {
-        coverImageSrc = project?.lastFrameImage || "";
+        coverImageSrc = project?.lastFrameImage || project?.images?.[0] || "";
     }
 
     // Get project properties with defaults
@@ -48,7 +39,7 @@
     // Store the project index for back navigation
     onMount(() => {
         // If project has a dedicated detail page, redirect to it
-        if (project?.hasDetailPage && project?.slug) {
+        if (project?.hasDetailPage && project.pageKind !== "generic" && project?.slug) {
             goto(`/projects/${project.slug}`, { replaceState: true });
             return;
         }
@@ -69,9 +60,7 @@
 {#if project}
     <div class="project-detail-page">
         <!-- Back button - returns to projects page (sessionStorage handles index) -->
-        <div class="back-button-container">
-            <BackButton href="/projects" />
-        </div>
+        <CommonBackButton href="/projects" />
 
         <!-- Project cover image with view transition -->
         <div class="cover-container">
@@ -103,9 +92,7 @@
     </div>
 {:else}
     <div class="project-detail-page not-found">
-        <div class="back-button-container">
-            <BackButton href="/projects" />
-        </div>
+        <CommonBackButton href="/projects" />
         <div class="not-found-content">
             <h1>Project not Found!</h1>
             <p>The project you're looking for doesn't exist.</p>
@@ -124,14 +111,6 @@
         justify-content: flex-start;
         padding-top: 8vh;
         overflow-y: auto;
-    }
-
-    .back-button-container {
-        position: fixed;
-        top: 24px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 200;
     }
 
     .loading-placeholder {

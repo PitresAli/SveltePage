@@ -1,4 +1,4 @@
-image: /images/gallery_7_thumb.webp
+image: /images/gallery/gallery_7_thumb.webp
 class: propeller
 # Thruster placement
 

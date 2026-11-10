@@ -1,6 +1,7 @@
 <script>
+    import ToolboxPanel from "./ToolboxPanel.svelte";
     import { fade } from "svelte/transition";
-    import { world, saveWorldLocal, saveWorldToRepo, resetWorld, uiState } from "$lib/argo/worldSettings.svelte.js";
+    import { getEditProfile, world, saveWorldLocal, saveWorldToRepo, resetWorld, uiState } from "$lib/argo/worldSettings.svelte.js";
 
     let isOpen = $state(false);
     let activeTab = $state("glass");
@@ -182,26 +183,26 @@
         { label: "Title", key: "text/s0Title", text: true },
         { label: "Title Size", key: "text/s0TitleSize", min: 1, max: 40, step: 0.1 },
         { label: "Title Spacing", key: "text/s0TitleSpacing", min: -0.5, max: 2, step: 0.01 },
-        { label: "Gap to Subtitle", key: "text/s0Gap", min: 0, max: 10, step: 0.1 },
         { label: "Position X", key: "text/s0PosX", min: -100, max: 100, step: 1 },
         { label: "Position Y", key: "text/s0PosY", min: -100, max: 100, step: 1 },
-        { label: "Subtitle", key: "text/s0Subtitle", text: true },
-        { label: "Subtitle Size", key: "text/s0SubtitleSize", min: 0.1, max: 5, step: 0.05 },
-        { label: "Subtitle Spacing", key: "text/s0SubtitleSpacing", min: -0.5, max: 1, step: 0.01 },
 
         { section: "Slide 1" },
         { label: "Text", key: "text/s1Text", textarea: true },
         { label: "Size", key: "text/s1Size", min: 1, max: 10, step: 0.1 },
-        { label: "Spacing", key: "text/s1Spacing", min: -0.5, max: 1, step: 0.01 },
+        { label: "Text width (% of window)", key: "text/s1Width", min: 20, max: 100, step: 1 },
         { label: "Position X", key: "text/s1PosX", min: -100, max: 100, step: 1 },
         { label: "Position Y", key: "text/s1PosY", min: -100, max: 100, step: 1 },
 
         { section: "Slide 2" },
         { label: "Text", key: "text/s2Text", textarea: true },
         { label: "Size", key: "text/s2Size", min: 1, max: 10, step: 0.1 },
-        { label: "Spacing", key: "text/s2Spacing", min: -0.5, max: 1, step: 0.01 },
+        { label: "Text width (% of window)", key: "text/s2Width", min: 20, max: 100, step: 1 },
         { label: "Position X", key: "text/s2PosX", min: -100, max: 100, step: 1 },
         { label: "Position Y", key: "text/s2PosY", min: -100, max: 100, step: 1 },
+
+        { section: "Slide 3 · Text" },
+        { label: "Text width (% of column)", key: "text/s3Width", min: 20, max: 100, step: 1 },
+        { label: "Text size", key: "text/s3Size", min: 1, max: 8, step: 0.1 },
 
         { section: "Slide 3 · Background blur" },
         { label: "Edge blur (px)", key: "navGlass/blur", min: 0, max: 40, step: 1, hint: "Maximum blur intensity at the left and right screen edges." },
@@ -240,7 +241,6 @@
 
     const challengeSliders = [
         { section: "Challenges · Layout & Geometry" },
-        { label: "Display count", key: "challenges/displayCount", min: 6, max: 8, step: 1, hint: "Number of custom precalculated challenge cells (6 to 8)." },
         { label: "Cell size (radius)", key: "challenges/maxRadius", min: 80, max: 320, step: 2, hint: "Outer radius / scale of the challenge cells." },
         { label: "Cell spacing", key: "challenges/spacing", min: 0.8, max: 1.5, step: 0.01, hint: "Distance multiplier between cell centers (lower = tighter Voronoi contact)." },
         { label: "Cell gap", key: "challenges/gap", min: 0, max: 50, step: 1, hint: "Distance between Voronoi cell boundaries." },
@@ -299,65 +299,8 @@
     ];
 
     const glassControls = [
-        { section: "Hero · layout & performance" },
-        { label: "Layer opacity", key: "heroGlass/opacity", min: 0, max: 1, step: 0.01 },
-        { label: "Blend mode", key: "heroGlass/blendMode", select: blendOptions },
-        { label: "Logo width factor", key: "heroGlass/logoWidthFactor", min: 1, max: 12, step: 0.05 },
-        { label: "Maximum width (vw)", key: "heroGlass/logoMaxWidthVw", min: 20, max: 100, step: 1 },
-        { label: "Shadow Y", key: "heroGlass/shadowY", min: -40, max: 80, step: 1 },
-        { label: "Shadow blur", key: "heroGlass/shadowBlur", min: 0, max: 100, step: 1 },
-        { label: "Shadow opacity", key: "heroGlass/shadowOpacity", min: 0, max: 1, step: 0.01 },
-        { label: "Render quality", key: "heroGlass/quality", select: qualityOptions },
-        { label: "Pixel budget", key: "heroGlass/pixelBudget", min: 100000, max: 2400000, step: 50000 },
-        { section: "Hero · glass surface" },
-        { label: "Surface profile", key: "heroGlass/surfaceProfile", select: profileOptions, numeric: true },
-        { label: "Surface frequency", key: "heroGlass/surfaceFrequency", min: 0.05, max: 6, step: 0.01 },
-        { label: "Surface amplitude", key: "heroGlass/surfaceAmplitude", min: 0, max: 12, step: 0.05 },
-        { label: "Surface speed", key: "heroGlass/surfaceSpeed", min: 0, max: 2, step: 0.005 },
-        { label: "Edge refraction", key: "heroGlass/edgeRefraction", min: 0, max: 2, step: 0.01 },
-        { label: "Border shape", key: "heroGlass/borderShape", select: shapeOptions },
-        { label: "Border radius", key: "heroGlass/borderRadius", min: 0, max: 160, step: 1 },
-        { label: "Border thickness", key: "heroGlass/borderThickness", min: 0, max: 1, step: 0.01 },
-        { label: "Border softness", key: "heroGlass/borderSoftness", min: 0.001, max: 1, step: 0.01 },
-        { section: "Hero · refraction & color" },
-        { label: "Refraction thickness", key: "heroGlass/refThickness", min: 0, max: 180, step: 1 },
-        { label: "Refraction factor", key: "heroGlass/refFactor", min: 1, max: 3, step: 0.01 },
-        { label: "Dispersion red", key: "heroGlass/dispersionR", min: -0.15, max: 0.15, step: 0.001 },
-        { label: "Dispersion green", key: "heroGlass/dispersionG", min: -0.15, max: 0.15, step: 0.001 },
-        { label: "Dispersion blue", key: "heroGlass/dispersionB", min: -0.15, max: 0.15, step: 0.001 },
-        { label: "Base dispersion", key: "heroGlass/baseDispersion", min: 0, max: 20, step: 0.05 },
-        { label: "Hover dispersion", key: "heroGlass/hoverDispersion", min: 0, max: 20, step: 0.05 },
-        { label: "Blur radius", key: "heroGlass/blurRadius", min: 0, max: 60, step: 1 },
-        { label: "Tint color", key: "heroGlass/tintColor", vectorColor: true },
-        { label: "Tint opacity", key: "heroGlass/tintAlpha", min: 0, max: 1, step: 0.01 },
-        { section: "Hero · reflections & light" },
-        { label: "Fresnel factor", key: "heroGlass/fresnelFactor", min: 0, max: 2, step: 0.01 },
-        { label: "Fresnel range", key: "heroGlass/fresnelRange", min: 1, max: 180, step: 1 },
-        { label: "Fresnel hardness", key: "heroGlass/fresnelHardness", min: 0, max: 1, step: 0.01 },
-        { label: "Glare factor", key: "heroGlass/glareFactor", min: 0, max: 2, step: 0.01 },
-        { label: "Glare angle", key: "heroGlass/glareAngle", min: -3.142, max: 3.142, step: 0.01 },
-        { label: "Glare convergence", key: "heroGlass/glareConvergence", min: 0, max: 1, step: 0.01 },
-        { label: "Glare range", key: "heroGlass/glareRange", min: 1, max: 180, step: 1 },
-        { label: "Glare hardness", key: "heroGlass/glareHardness", min: 0, max: 1, step: 0.01 },
-        { label: "Shine strength", key: "heroGlass/shineStrength", min: 0, max: 2, step: 0.01 },
-        { label: "Lighting intensity", key: "heroGlass/lightingIntensity", min: 0, max: 2, step: 0.01 },
-        { section: "Hero · source gradient" },
-        { label: "Top color", key: "heroGlass/sourceTopColor", color: true },
-        { label: "Middle color", key: "heroGlass/sourceMiddleColor", color: true },
-        { label: "Bottom color", key: "heroGlass/sourceBottomColor", color: true },
-        { label: "Highlight color", key: "heroGlass/sourceHighlightColor", color: true },
-        { label: "Highlight X", key: "heroGlass/sourceHighlightX", min: 0, max: 100, step: 1 },
-        { label: "Highlight Y", key: "heroGlass/sourceHighlightY", min: 0, max: 100, step: 1 },
-        { label: "Highlight radius", key: "heroGlass/sourceHighlightRadius", min: 1, max: 200, step: 1 },
-        { label: "Highlight opacity", key: "heroGlass/sourceHighlightOpacity", min: 0, max: 1, step: 0.01 },
-        { section: "Hero · animated sun" },
-        { label: "Enabled", key: "heroGlass/textSunEnabled", bool: true },
-        { label: "Color", key: "heroGlass/textSunColor", vectorColor: true },
-        { label: "Intensity", key: "heroGlass/textSunIntensity", min: 0, max: 2, step: 0.01 },
-        { label: "Angle", key: "heroGlass/textSunAngle", min: -3.142, max: 3.142, step: 0.01 },
-        { label: "Position", key: "heroGlass/textSunPosition", min: 0, max: 1, step: 0.01 },
-        { label: "Width", key: "heroGlass/textSunWidth", min: 0.005, max: 1, step: 0.005 },
-        { label: "Speed", key: "heroGlass/textSunSpeed", min: -2, max: 2, step: 0.01 },
+        { section: "Slide 0 · title frost" },
+        { label: "Frost transparency", key: "heroGlass/frostTransparency", min: 0, max: 1, step: 0.01, hint: "0 is frosted; 1 is clear." },
     ];
 
     function rgbArrayToHex(value) {
@@ -406,7 +349,7 @@
 
     function readPath(path) {
         const [group, key] = path.split("/");
-        if (uiState.editMode === "mobile") {
+        if (getEditProfile() === "mobile") {
             if (world.mobile && world.mobile[group] && key in world.mobile[group]) {
                 return world.mobile[group][key];
             }
@@ -416,7 +359,7 @@
 
     function writePath(path, value) {
         const [group, key] = path.split("/");
-        if (uiState.editMode === "mobile") {
+        if (getEditProfile() === "mobile") {
             if (!world.mobile) world.mobile = {};
             if (!world.mobile[group]) world.mobile[group] = {};
             world.mobile[group][key] = value;
@@ -442,7 +385,8 @@
 </button>
 
 {#if isOpen}
-    <div class="toolbox" transition:fade={{ duration: 220 }}>
+    <ToolboxPanel label="ARGO toolbox">
+<div class="toolbox toolbox-surface" transition:fade={{ duration: 220 }}>
         <div class="toolbox-header">
             <div class="toolbox-tabs">
                 <input type="radio" id="tab-world" name="tab-group" value="world" bind:group={activeTab} class="sr-only" />
@@ -458,13 +402,13 @@
                 <label for="tab-challenges" class="tab-btn" class:active={activeTab === 'challenges'}>Challenges</label>
             </div>
             <div class="toolbox-mode">
-                <input type="radio" id="mode-desktop" name="mode-group" value="desktop" checked={uiState.editMode === "desktop"} onchange={() => (uiState.editMode = "desktop")} class="sr-only" aria-label="Edit desktop settings" />
-                <label for="mode-desktop" class="mode-btn" class:active={uiState.editMode === 'desktop'} title="Edit desktop settings">
+                <input type="radio" id="mode-desktop" name="mode-group" value="desktop" checked={getEditProfile() === "desktop"} onchange={() => (uiState.editMode = "desktop")} class="sr-only" aria-label="Edit desktop settings" />
+                <label for="mode-desktop" class="mode-btn" class:active={getEditProfile() === 'desktop'} title="Edit desktop settings">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                 </label>
 
-                <input type="radio" id="mode-mobile" name="mode-group" value="mobile" checked={uiState.editMode === "mobile"} onchange={() => (uiState.editMode = "mobile")} class="sr-only" aria-label="Edit mobile settings" />
-                <label for="mode-mobile" class="mode-btn" class:active={uiState.editMode === 'mobile'} title="Edit mobile settings">
+                <input type="radio" id="mode-mobile" name="mode-group" value="mobile" checked={getEditProfile() === "mobile"} onchange={() => (uiState.editMode = "mobile")} class="sr-only" aria-label="Edit mobile settings" />
+                <label for="mode-mobile" class="mode-btn" class:active={getEditProfile() === 'mobile'} title="Edit mobile settings">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                 </label>
             </div>
@@ -472,6 +416,9 @@
         </div>
 
         <div class="toolbox-body">
+            {#if activeTab === "glass"}
+                <p class="toolbox-empty">These controls affect the title SVG on slide 0.</p>
+            {/if}
             <div class="toolbox-search">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
                 <input type="search" placeholder="Find a setting…" bind:value={search} aria-label="Find a toolbox setting" />
@@ -568,6 +515,7 @@
             </button>
         </div>
     </div>
+</ToolboxPanel>
 {/if}
 
 <style>
@@ -602,25 +550,20 @@
         transform: rotate(90deg);
     }
 
-    .toolbox {
-        position: fixed;
-        right: 22px;
-        top: 76px;
-        z-index: 99998;
-        pointer-events: auto;
-        width: 390px;
-        max-height: calc(100vh - 96px);
+    .toolbox { z-index: 99998;
+
+
+
         display: flex;
         flex-direction: column;
-        background: rgba(6, 14, 24, 0.82);
-        backdrop-filter: blur(24px) saturate(160%);
-        -webkit-backdrop-filter: blur(24px) saturate(160%);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 18px;
-        color: #fff;
-        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65);
-        overflow: hidden;
-    }
+
+
+
+
+
+
+
+        overflow: hidden; }
 
     .toolbox-header {
         display: flex;
@@ -1002,12 +945,7 @@
     }
 
     @media (max-width: 700px) {
-        .toolbox {
-            right: 10px;
-            top: 68px;
-            width: min(370px, calc(100vw - 20px));
-            max-height: calc(100svh - 78px);
-        }
+
         .toolbox-header { flex-wrap: wrap; }
         .toolbox-tabs { order: 1; }
         .toolbox-mode { order: 2; }

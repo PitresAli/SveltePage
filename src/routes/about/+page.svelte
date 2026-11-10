@@ -3,8 +3,9 @@
     import { dev } from "$app/environment";
     import defaults from "$lib/cloudConfig.json";
     import presetStore from "$lib/aboutPresets.json";
-    import BackButton from "$lib/components/BackButton.svelte";
+    import PageHeader from "$lib/components/PageHeader.svelte";
     import SkyboxViewer from "$lib/components/SkyboxViewer.svelte";
+    import { aboutContent } from "$lib/content/index.js";
 
     // The live look is baked at build time from the committed preset, so every
     // visitor sees the same thing regardless of their localStorage. The live
@@ -48,13 +49,7 @@
     let showSettings = $state(false);
     let shipState = $state('');
 
-    const PARAGRAPHS = [
-        "How something came to be the way it is, that's the part I want to know. Any design: physical, digital, or the kind you can't shape in your head. A scene in a film, a city. Some of it comes from understanding the world. Some of it is a tough call someone made to get the thing out on time, which time then forgets. Some of it is just an intertwined mess. How many layers does an object have?",
-        "I would start with the layer that gets you first. It's the visual, the sound, and the whole picture all at once, outside of likes and dislikes. It comes in as a continuous stream, and the deep ones just keep you ruminating long after their moment. That's inspiration. People made those things, and I still feel what they made, their vision. And it lets me daydream of what I can make, and build on that.",
-        "It's hard to make something new. Ideas I've seen have a history, and it links them to a ground. You can't make something purely original out of thin air, as hard as I try. You need to develop from something. A canvas to start on, like a car and what it already means to people, or houses with their purposes and their regions. They came from requirements, and through time they became something attractive.<br><br>What I want is to design new technology that doesn't have a cultural root. It's still hard, you have nothing to really lean on, and people get confused because they can't attach it to anything. But it isn't groundless. What it has to do for someone, and how it does it, holds it in place. Design is building on an idea, and having no root means you build in the air a little. It becomes a new canvas, to dream a new perspective on. Even with old tools. The point is moving the culture with technology and art.",
-        "Argo, it's a team project I've been working on, an ROV built to go deep into the Hranice Abyss. It doesn't have a rooted design, so it was a great challenge to design how it looked and worked, and I'm still working on new iterations, from the construction to the electronics. And a mouse I started to learn PCB design, which is expanding into a real product prototype, exploring capacitive touch and what else it can be. And this website, working on it on and off for months, taking much longer than I anticipated, because I want each page to feel like its own thing.",
-        "I'm a student, mechanical engineering at VUT in Brno. Part time at ABB as an associate designer. And I keep at my father's snack brand, Čát Čapát, with graphics, and building or fixing what he needs. Small jobs, but I'm learning what it takes to run a business."
-    ];
+    const PARAGRAPHS = aboutContent.paragraphs.map(({ text }) => text);
 
     // Quiet period that marks the end of a gesture. Short, so that stopping and
     // scrolling again responds immediately.
@@ -373,17 +368,12 @@
     <div class="fade-cover" aria-hidden="true"></div>
 
     <main class="about-main relative">
+        <div class="about-page-header transition-opacity duration-1000" class:opacity-0={!mounted}>
+            <PageHeader title="about" />
+        </div>
         <div class="stage" bind:this={stageEl}>
             <header class="flex flex-col h-full text-center transition-opacity duration-1000" class:opacity-0={!mounted}>
-                <div class="mb-0 shrink-0">
-                    <BackButton />
-                </div>
-                <h1
-                    class="shrink-0 text-[2.81rem] sm:text-[3.375rem] md:text-[4.5rem] lg:text-[5.625rem] xl:text-[6.75rem] leading-none bg-gradient-to-b from-white via-white/80 to-white/40 bg-clip-text text-transparent text-center w-fit mx-auto"
-                    style="font-family: var(--heading-font, 'Italiana', serif); font-weight: var(--heading-weight, bold); transform: scale(var(--heading-scale, 1)); letter-spacing: calc(var(--heading-tracking, 1) * 0.1em); padding-left: calc(var(--heading-tracking, 1) * 0.1em); view-transition-name: page-header;"
-                >
-                    about
-                </h1>
+                <div class="about-header-spacer shrink-0" aria-hidden="true"></div>
 
                 <div class="flex-1 min-h-0 relative mt-8 mb-6 mx-auto w-full max-w-2xl px-6" style="mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%);">
                     <div class="para-slot h-full relative">
@@ -396,7 +386,7 @@
                             >
                                 <div class="flex flex-col min-h-full justify-center">
                                     <p class="text-[1.4rem] md:text-lg leading-snug font-medium tracking-tight bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent drop-shadow-[0_4px_12px_rgba(0,0,0,0.6)] pb-12 pt-12">
-                                        {@html text}
+                                        {text}
                                     </p>
                                 </div>
                             </div>
@@ -445,12 +435,27 @@
         height: 100vh;
     }
 
+    .about-page-header {
+        position: relative;
+        z-index: 200;
+    }
+
     .stage {
         height: 100vh;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
         padding: 4rem 1.5rem 2rem 1.5rem;
+    }
+
+    .about-header-spacer {
+        height: 9.75rem;
+    }
+
+    @media (max-width: 640px) {
+        .about-header-spacer {
+            height: 5.8rem;
+        }
     }
 
     .no-scrollbar::-webkit-scrollbar {
@@ -464,6 +469,11 @@
     .para-slot {
         position: relative;
         height: 100%;
+    }
+
+    .para p {
+        font-family: "Inter", sans-serif;
+        white-space: pre-line;
     }
 
     .para {

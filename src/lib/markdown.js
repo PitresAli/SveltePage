@@ -12,6 +12,8 @@ function inlineFormatting(text) {
         .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
         .replace(/\*([^*]+)\*/g, "<em>$1</em>")
         .replace(/\[([^\]]+)\]\(([^)"']+)\)/g, (match, label, href) => {
+            const isSafeUrl = /^(https?:\/\/|mailto:|tel:|\/|#)/i.test(href) && !href.startsWith("//");
+            if (!isSafeUrl) return label;
             const safeHref = href.replace(/&/g, "&amp;");
             return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`;
         });

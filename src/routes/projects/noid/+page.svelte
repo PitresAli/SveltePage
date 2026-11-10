@@ -1,9 +1,10 @@
 <script>
-    import { onMount, onDestroy, tick } from "svelte";
+    import { onMount, onDestroy } from "svelte";
     import { browser } from "$app/environment";
-    import { fade, fly, scale } from "svelte/transition";
-    import { cubicOut, quintOut } from "svelte/easing";
+    import { fade } from "svelte/transition";
+    import { cubicOut } from "svelte/easing";
     import BackButton from "$lib/components/BackButton.svelte";
+    import CommonLightbox from "$lib/components/CommonLightbox.svelte";
     import NoidProcessNavigator from "$lib/components/NoidProcessNavigator.svelte";
     import NoidSettingsPanel from "$lib/components/NoidSettingsPanel.svelte";
     import { noidSettings } from "$lib/noidSettings.svelte.js";
@@ -31,7 +32,7 @@
 
     // Hero lightbox state
     let lightboxImage = $state(null);
-    let lightboxLoading = $state(false);
+    let heroLightboxOpen = $state(false);
 
     // Cell lightbox — multi-image carousel state
     let lightboxOpen = $state(false);
@@ -40,31 +41,16 @@
     let activeCarouselIdx = $state(0);
     let expandedCellIdxState = $state(-1);
 
-    // Lightbox image zoom & pan state
-    let lbZoom = $state(1);
-    let lbPanX = $state(0);
-    let lbPanY = $state(0);
-    let isLbPanning = $state(false);
-    let lbPanStart = { x: 0, y: 0 };
-    let lbPinchDist = 0;
-    let lbStageEl = $state(null);
-
-    // Derived: flat list of images across all groups in active cell
-    let flatImages = $derived(
-        activeCellStep
-            ? activeCellStep.imageGroups.flatMap((g, gIdx) =>
-                  g.images.map((src) => ({ src, gIdx }))
-              )
-            : []
-    );
-    let activeGroupIdx = $derived(
-        flatImages.length > 0 && activeCarouselIdx < flatImages.length
-            ? flatImages[activeCarouselIdx].gIdx
-            : 0
-    );
-    let activeGroup = $derived(
-        activeCellStep?.imageGroups?.[activeGroupIdx] ?? null
-    );
+    // Shared viewer metadata retains the navigator's per-group explanations.
+    const flatImages = $derived(activeCellStep?.imageGroups.flatMap((group, groupIndex) =>
+        group.images.map((src) => ({
+            src,
+            description: cs.content.steps[activeCellIdx]?.groups[groupIndex]?.description ?? group.description,
+            secondaryDescription: cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description,
+        }))
+    ) ?? []);
+    let cellCloseTimer;
+    onDestroy(() => clearTimeout(cellCloseTimer));
 
     // Mouse activity
     let mouseTimeout = $state(null);
@@ -132,13 +118,6 @@
         --noid-gap-fade-start: ${cs.page.gapFadeStart ?? 75}%;
         --noid-closing-fade-end: ${cs.page.closingGap ?? cs.page.insightGap}px;
         --noid-gap-fade-bleed: ${cs.page.gapFadeBleed ?? 80}px;
-        --noid-lightbox-bg: ${cs.lightbox.background};
-        --noid-lightbox-stage: ${cs.lightbox.stageBackground};
-        --noid-lightbox-panel-width: ${cs.lightbox.panelWidth}vw;
-        --noid-lightbox-padding: ${cs.lightbox.stagePadding}vw;
-        --noid-lightbox-title-size: ${cs.lightbox.titleSize}rem;
-        --noid-lightbox-body-size: ${cs.lightbox.bodySize}rem;
-        --noid-lightbox-mobile-height: ${cs.lightbox.mobileStageHeight}vh;
     `);
 
     // ============ DATA ============
@@ -262,197 +241,31 @@
 
     // ============ LIGHTBOX ============
     function openHeroLightbox() {
-        lightboxLoading = true;
         lightboxImage = heroImages[currentHeroIndex];
-        const img = new Image();
-        img.src = heroImages[currentHeroIndex];
-        img.onload = () => { lightboxLoading = false; };
-        img.onerror = () => { lightboxLoading = false; };
+        heroLightboxOpen = true;
     }
 
     function closeLightbox() {
-        lightboxImage = null;
-        lightboxLoading = false;
-    }
-
-    function resetLbZoom() {
-        lbZoom = 1;
-        lbPanX = 0;
-        lbPanY = 0;
-        isLbPanning = false;
-        lbPinchDist = 0;
+        heroLightboxOpen = false;
     }
 
     function openCellLightbox(step, idx) {
+        clearTimeout(cellCloseTimer);
         activeCellStep = step;
         activeCellIdx = idx;
         activeCarouselIdx = 0;
         expandedCellIdxState = idx;
-        resetLbZoom();
         lightboxOpen = true;
     }
 
     function closeCellLightbox() {
         lightboxOpen = false;
         expandedCellIdxState = -1;
-        resetLbZoom();
-        setTimeout(() => {
+        cellCloseTimer = setTimeout(() => {
             activeCellStep = null;
             activeCellIdx = -1;
             activeCarouselIdx = 0;
         }, 350);
-    }
-
-    function nextCarouselImage() {
-        if (activeCarouselIdx < flatImages.length - 1) {
-            activeCarouselIdx++;
-            resetLbZoom();
-        }
-    }
-
-    function prevCarouselImage() {
-        if (activeCarouselIdx > 0) {
-            activeCarouselIdx--;
-            resetLbZoom();
-        }
-    }
-
-    function handleCarouselWheel(e) {
-        e.preventDefault();
-        const stage = e.currentTarget;
-        const rect = stage.getBoundingClientRect();
-        const cursorX = e.clientX - rect.left - rect.width / 2;
-        const cursorY = e.clientY - rect.top - rect.height / 2;
-
-        // Smooth exponential zoom scaling based on wheel delta
-        const delta = Math.max(-100, Math.min(100, e.deltaY));
-        const zoomFactor = Math.exp(-delta * 0.0035);
-        const prevZoom = lbZoom;
-        const newZoom = Math.min(8, Math.max(1, prevZoom * zoomFactor));
-
-        if (newZoom <= 1.01) {
-            lbZoom = 1;
-            lbPanX = 0;
-            lbPanY = 0;
-            return;
-        }
-
-        const scaleChange = newZoom / prevZoom;
-        lbPanX = cursorX - (cursorX - lbPanX) * scaleChange;
-        lbPanY = cursorY - (cursorY - lbPanY) * scaleChange;
-        lbZoom = newZoom;
-    }
-
-    function handleLbMouseDown(e) {
-        if (lbZoom > 1) {
-            isLbPanning = true;
-            lbPanStart = { x: e.clientX - lbPanX, y: e.clientY - lbPanY };
-            e.preventDefault();
-        }
-    }
-
-    function handleLbMouseMove(e) {
-        if (isLbPanning && lbZoom > 1) {
-            lbPanX = e.clientX - lbPanStart.x;
-            lbPanY = e.clientY - lbPanStart.y;
-        }
-    }
-
-    function handleLbMouseUp() {
-        isLbPanning = false;
-    }
-
-    function handleLbDoubleClick(e) {
-        if (lbZoom > 1.05) {
-            resetLbZoom();
-        } else {
-            const stage = e.currentTarget;
-            const rect = stage.getBoundingClientRect();
-            const cursorX = e.clientX - rect.left - rect.width / 2;
-            const cursorY = e.clientY - rect.top - rect.height / 2;
-            lbZoom = 2.5;
-            lbPanX = -cursorX * 1.5;
-            lbPanY = -cursorY * 1.5;
-        }
-    }
-
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let touchPanStartX = 0;
-    let touchPanStartY = 0;
-
-    function handleTouchStart(e) {
-        if (e.touches.length === 2) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            lbPinchDist = Math.hypot(dx, dy);
-        } else if (e.touches.length === 1) {
-            touchStartX = e.touches[0].clientX;
-            touchStartY = e.touches[0].clientY;
-            touchPanStartX = lbPanX;
-            touchPanStartY = lbPanY;
-        }
-    }
-
-    function handleTouchMove(e) {
-        if (e.touches.length === 2) {
-            e.preventDefault();
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            const newDist = Math.hypot(dx, dy);
-            if (lbPinchDist > 0) {
-                const factor = newDist / lbPinchDist;
-                const newZoom = Math.min(8, Math.max(1, lbZoom * factor));
-                lbZoom = newZoom;
-                if (newZoom <= 1.01) {
-                    lbPanX = 0;
-                    lbPanY = 0;
-                }
-            }
-            lbPinchDist = newDist;
-        } else if (e.touches.length === 1 && lbZoom > 1) {
-            e.preventDefault();
-            const currentX = e.touches[0].clientX;
-            const currentY = e.touches[0].clientY;
-            lbPanX = touchPanStartX + (currentX - touchStartX);
-            lbPanY = touchPanStartY + (currentY - touchStartY);
-        }
-    }
-
-    function handleTouchEnd(e) {
-        if (e.touches.length < 2) {
-            lbPinchDist = 0;
-        }
-        if (e.touches.length === 0) {
-            if (lbZoom <= 1.05) {
-                resetLbZoom();
-                const touchEndX = e.changedTouches[0].clientX;
-                const diff = touchStartX - touchEndX;
-                if (diff > 50) nextCarouselImage();
-                else if (diff < -50) prevCarouselImage();
-            }
-        }
-    }
-
-    function openFullImage(src) {
-        lightboxLoading = true;
-        lightboxImage = src;
-        const img = new Image();
-        img.src = src;
-        img.onload = () => { lightboxLoading = false; };
-        img.onerror = () => { lightboxLoading = false; };
-    }
-
-    function handleLightboxKeydown(e) {
-        if (lightboxImage && e.key === "Escape") {
-            closeLightbox();
-            e.preventDefault();
-        }
-        if (lightboxOpen) {
-            if (e.key === "Escape") { closeCellLightbox(); e.preventDefault(); }
-            else if (e.key === "ArrowRight") { nextCarouselImage(); e.preventDefault(); }
-            else if (e.key === "ArrowLeft") { prevCarouselImage(); e.preventDefault(); }
-        }
     }
 
     // ============ SCROLL HANDLING ============
@@ -528,24 +341,10 @@
 
     // Handle cylinder click → open multi-image carousel lightbox
     function handleCylinderClick(stepIndex, step) {
-        if (step && step.imageGroups && step.imageGroups.length > 0) {
-            if (typeof document !== "undefined" && document.startViewTransition) {
-                try {
-                    const transition = document.startViewTransition(async () => {
-                        openCellLightbox(step, stepIndex);
-                        await tick();
-                    });
-                    // Browsers can abort a view transition during rapid scroll
-                    // or another in-flight transition. The lightbox state is
-                    // already correct, so suppress those cosmetic rejections.
-                    transition.ready.catch(() => {});
-                    transition.finished.catch(() => {});
-                } catch {
-                    openCellLightbox(step, stepIndex);
-                }
-            } else {
-                openCellLightbox(step, stepIndex);
-            }
+        if (step?.imageGroups?.length) {
+            // The shared native dialog opens in the top layer. Snapshotting its
+            // mount with a document view transition can leave its content blank.
+            openCellLightbox(step, stepIndex);
         }
     }
 
@@ -589,11 +388,9 @@
 
         const handleGlobalMouse = () => handleMouseActivity();
         window.addEventListener("mousemove", handleGlobalMouse);
-        window.addEventListener("keydown", handleLightboxKeydown);
 
         return () => {
             window.removeEventListener("mousemove", handleGlobalMouse);
-            window.removeEventListener("keydown", handleLightboxKeydown);
             if (controlsTimeout) clearTimeout(controlsTimeout);
             if (wheelObserver && processWheelRef) {
                 wheelObserver.unobserve(processWheelRef);
@@ -852,129 +649,22 @@
         </div>
     </main>
 
-    <!-- Hero Lightbox -->
-    {#if lightboxImage}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div
-            class="lightbox-overlay"
-            onclick={closeLightbox}
-            transition:fade={{ duration: 300 }}
-        >
-            <div class="lightbox-content" onclick={(e) => e.stopPropagation()}>
-                {#if lightboxLoading}
-                    <div class="lightbox-loading">Loading...</div>
-                {/if}
-                <img
-                    src={lightboxImage}
-                    alt="NOID Hero - Full View"
-                    class="lightbox-image"
-                    class:loaded={!lightboxLoading}
-                />
-            </div>
-            <button class="lightbox-close" onclick={closeLightbox} aria-label="Close">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                </svg>
-            </button>
-        </div>
+    {#if heroLightboxOpen}
+        <CommonLightbox images={[{ src: lightboxImage, alt: "NOID hero image" }]} title="NOID" displayFont={cs.page.displayFont} settings={cs.lightbox} onclose={closeLightbox} />
     {/if}
 
-    <!-- Cell lightbox — dark/black themed -->
     {#if lightboxOpen && activeCellStep}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div
-            class="cell-lightbox-overlay"
-            in:fade={{ duration: cs.lightbox.fadeInMs }}
-            out:fade={{ duration: cs.lightbox.fadeOutMs }}
-        >
-            <!-- Top middle Back Button (white) -->
-            <div class="lb-top-back">
-                <BackButton onclick={closeCellLightbox} viewTransitionName="" />
-            </div>
-
-            <!-- Image stage -->
-            <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div
-                class="lb-carousel-area"
-                class:is-zoomed={lbZoom > 1}
-                class:is-panning={isLbPanning}
-                onwheel={handleCarouselWheel}
-                onmousedown={handleLbMouseDown}
-                onmousemove={handleLbMouseMove}
-                onmouseup={handleLbMouseUp}
-                onmouseleave={handleLbMouseUp}
-                ondblclick={handleLbDoubleClick}
-                ontouchstart={handleTouchStart}
-                ontouchmove={handleTouchMove}
-                ontouchend={handleTouchEnd}
-            >
-                <div class="lb-carousel-stage">
-                    {#if flatImages[activeCarouselIdx]}
-                        <div class="lb-image-frame">
-                            <img
-                                src={flatImages[activeCarouselIdx].src}
-                                alt="{activeCellStep.title} process detail {activeCarouselIdx + 1}"
-                                class="lb-image"
-                                draggable="false"
-                                style="transform: translate({lbPanX}px, {lbPanY}px) scale({lbZoom}); transform-origin: center center;"
-                            />
-                        </div>
-                    {/if}
-                </div>
-            </div>
-
-            <!-- Information panel (Right) -->
-            <div class="lb-text-panel">
-                <div class="lb-panel-content">
-                    <!-- Title -->
-                    <h2 class="lb-cell-title" style="view-transition-name: noid-cell-title;">
-                        {cs.content.steps[activeCellIdx]?.title ?? activeCellStep.title}
-                    </h2>
-
-                    <!-- Detailed explanation (scrollable with pill-based scrollbar) -->
-                    {#key activeGroupIdx}
-                        <div
-                            class="lb-desc-scroll"
-                            in:fade={{ duration: 250, delay: 40 }}
-                            out:fade={{ duration: 120 }}
-                        >
-                            {#if (cs.content.steps[activeCellIdx]?.groups[activeGroupIdx]?.description ?? activeGroup?.description)}
-                                <p class="lb-desc-text">
-                                    {cs.content.steps[activeCellIdx]?.groups[activeGroupIdx]?.description ?? activeGroup.description}
-                                </p>
-                            {/if}
-                            {#if (cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description) && (cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description) !== (cs.content.steps[activeCellIdx]?.groups[activeGroupIdx]?.description ?? activeGroup?.description)}
-                                <p class="lb-desc-text lb-desc-secondary">
-                                    {cs.content.steps[activeCellIdx]?.description ?? activeCellStep.description}
-                                </p>
-                            {/if}
-                        </div>
-                    {/key}
-
-                    <!-- Thumbnails noting current image in sequence -->
-                    <div class="lb-thumbnails">
-                        {#each flatImages as item, i}
-                            <button
-                                class="lb-thumb-btn"
-                                class:lb-thumb-active={i === activeCarouselIdx}
-                                onclick={() => { activeCarouselIdx = i; resetLbZoom(); }}
-                                aria-label="Image {i + 1}"
-                            >
-                                <img
-                                    src={item.src}
-                                    alt="Thumbnail {i + 1}"
-                                    class="lb-thumb-img"
-                                    loading="lazy"
-                                />
-                            </button>
-                        {/each}
-                    </div>
-                </div>
-            </div>
-        </div>
+        <CommonLightbox
+            images={flatImages}
+            bind:index={activeCarouselIdx}
+            title={cs.content.steps[activeCellIdx]?.title ?? activeCellStep.title}
+            settings={cs.lightbox}
+            displayFont={cs.page.displayFont}
+            bodyFont={cs.page.bodyFont}
+            onclose={closeCellLightbox}
+        />
     {/if}
+
 </div>
 
 <style>
@@ -1545,6 +1235,7 @@
     .insight-text {
         position: relative;
         z-index: 100;
+        font-family: "Inter", system-ui, sans-serif;
         font-size: var(--noid-insight-size, 1.5rem);
         color: var(--noid-muted, #333);
         line-height: 1.8;
@@ -1702,393 +1393,6 @@
         height: 18px;
     }
 
-    /* ============ HERO LIGHTBOX ============ */
-    .lightbox-overlay {
-        position: fixed;
-        inset: 0;
-        background: #000;
-        z-index: 5000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-    }
-
-    .lightbox-content {
-        position: relative;
-        width: 100vw;
-        height: 100vh;
-        cursor: default;
-    }
-
-    .lightbox-image {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        display: block;
-        opacity: 0;
-        transition: opacity 0.3s;
-        cursor: zoom-out;
-    }
-
-    .lightbox-image.loaded { opacity: 1; }
-
-    .lightbox-loading {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        color: #111;
-        font-size: 14px;
-        font-family: "Inter", system-ui, sans-serif;
-    }
-
-    .lightbox-close {
-        position: fixed;
-        top: 24px;
-        right: 24px;
-        width: 44px;
-        height: 44px;
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 50%;
-        color: #fff;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: background 0.2s;
-    }
-    .lightbox-close:hover { background: rgba(255, 255, 255, 0.2); }
-    .lightbox-close svg { width: 20px; height: 20px; }
-
-    /* ============ CELL LIGHTBOX ============ */
-    .cell-lightbox-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 9999;
-        display: block;
-        background: #000000;
-        color: #ffffff;
-        overflow: hidden;
-    }
-
-    /* Top middle back button (white) */
-    .lb-top-back {
-        position: fixed;
-        top: 28px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 10000;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        filter: brightness(1.6) contrast(1.1);
-        transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), filter 0.3s ease;
-    }
-
-    .lb-top-back:hover {
-        transform: translateX(-50%) scale(1.1);
-        filter: brightness(2) contrast(1.2) drop-shadow(0 0 12px rgba(255, 255, 255, 0.6));
-    }
-
-    .lb-top-back :global(*) {
-        view-transition-name: none !important;
-    }
-
-    /* Left/center: image carousel stage - extends across whole overlay and starts below back button */
-    .lb-carousel-area {
-        position: absolute;
-        inset: 0;
-        top: 86px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        min-width: 0;
-        min-height: 0;
-        padding: 24px clamp(24px, 4vw, 60px) clamp(24px, 3vh, 48px);
-        padding-right: calc(clamp(340px, var(--noid-lightbox-panel-width, 34vw), 540px) + clamp(16px, 2vw, 32px));
-        box-sizing: border-box;
-        background: var(--noid-lightbox-stage, #000000);
-        border-radius: 20px;
-        corner-smoothing: 60%;
-        overflow: hidden;
-        margin: 0 clamp(16px, 2.5vw, 32px) clamp(16px, 2.5vh, 32px);
-        touch-action: none;
-        user-select: none;
-    }
-
-    .lb-carousel-stage {
-        flex: 1;
-        width: 100%;
-        min-height: 0;
-        display: grid;
-        place-items: center;
-    }
-
-    .lb-image-frame {
-        display: block;
-        position: relative;
-        width: 100%;
-        height: 100%;
-        max-width: 100%;
-        max-height: 100%;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        cursor: zoom-in;
-    }
-
-    .lb-image {
-        display: block;
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
-        will-change: transform;
-    }
-
-    /* Disable transition during active panning for 1:1 instant responsiveness */
-    :global(.lb-carousel-area.is-panning) .lb-image {
-        transition: none !important;
-    }
-
-    /* Right: text information panel - floats on the right over the image with true frosted glass */
-    .lb-text-panel {
-        position: absolute;
-        top: 86px;
-        right: clamp(16px, 2.5vw, 32px);
-        bottom: clamp(16px, 2.5vh, 32px);
-        width: clamp(340px, var(--noid-lightbox-panel-width, 34vw), 540px);
-        max-width: calc(100vw - 32px);
-        border-radius: 0 20px 20px 0;
-        corner-smoothing: 60%;
-        background: rgba(12, 12, 16, 0.45);
-        backdrop-filter: blur(32px) saturate(180%);
-        -webkit-backdrop-filter: blur(32px) saturate(180%);
-        border: none;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        z-index: 10;
-        pointer-events: auto;
-    }
-
-    .lb-panel-content {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        min-height: 0;
-        box-sizing: border-box;
-        padding: clamp(52px, 8vh, 88px) clamp(28px, 3.5vw, 60px) clamp(28px, 4vh, 48px);
-    }
-
-    /* Title */
-    .lb-cell-title {
-        font-family: var(--noid-display-font, "Italiana"), serif;
-        font-size: clamp(2.4rem, 3.6vw, 4.2rem);
-        font-weight: 400;
-        line-height: 1.0;
-        letter-spacing: -0.025em;
-        text-transform: lowercase;
-        color: #ffffff;
-        margin: 0 0 16px 0;
-        word-break: break-word;
-    }
-
-    /* Subtitle */
-    .lb-subtitle-wrap {
-        margin-bottom: 20px;
-    }
-
-    .lb-group-title {
-        font-family: var(--noid-display-font, "Italiana"), serif;
-        font-size: clamp(1.2rem, 1.8vw, 1.6rem);
-        font-weight: 400;
-        color: rgba(255, 255, 255, 0.72);
-        margin: 0;
-        text-transform: lowercase;
-        letter-spacing: 0.02em;
-    }
-
-    /* Detailed explanation with pill-based scrollbar */
-    .lb-desc-scroll {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-        overflow-x: hidden;
-        padding-right: 16px;
-        margin: 0 0 28px 0;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-    }
-
-    :global(.lb-desc-scroll::-webkit-scrollbar) {
-        width: 6px !important;
-        display: block !important;
-    }
-
-    :global(.lb-desc-scroll::-webkit-scrollbar-track) {
-        background: rgba(255, 255, 255, 0.08) !important;
-        border-radius: 9999px !important;
-    }
-
-    :global(.lb-desc-scroll::-webkit-scrollbar-thumb) {
-        background: rgba(255, 255, 255, 0.5) !important;
-        border-radius: 9999px !important;
-    }
-
-    :global(.lb-desc-scroll::-webkit-scrollbar-thumb:hover) {
-        background: rgba(255, 255, 255, 0.8) !important;
-    }
-
-    .lb-desc-text {
-        font-family: var(--noid-body-font, "Inter"), system-ui, sans-serif;
-        font-size: clamp(0.88rem, 1.05vw, 0.96rem);
-        line-height: 1.76;
-        color: rgba(255, 255, 255, 0.88);
-        margin: 0;
-        white-space: pre-line;
-    }
-
-    .lb-desc-secondary {
-        color: rgba(255, 255, 255, 0.52);
-        font-size: clamp(0.84rem, 1vw, 0.9rem);
-    }
-
-    /* Bottom right image thumbnails selection */
-    .lb-thumbnails {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-top: auto;
-        padding-top: 18px;
-        flex-wrap: wrap;
-    }
-
-    .lb-thumb-btn {
-        width: 48px;
-        height: 48px;
-        aspect-ratio: 1 / 1;
-        padding: 0;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 10px;
-        corner-smoothing: 60%;
-        background: rgba(0, 0, 0, 0.4);
-        cursor: pointer;
-        overflow: hidden;
-        position: relative;
-        opacity: 0.5;
-        box-shadow: 0 0 14px 2px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.5);
-        transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, filter 0.25s ease, border-color 0.25s ease;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .lb-thumb-img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-        transition: filter 0.25s ease, transform 0.25s ease;
-    }
-
-    /* Selected / active thumbnail is darkened, with 50% opacity and crisp white border */
-    .lb-thumb-btn.lb-thumb-active {
-        opacity: 0.5;
-        border-color: rgba(255, 255, 255, 0.45);
-        box-shadow: 0 0 18px 3px rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.7);
-        transform: scale(1.04);
-    }
-
-    .lb-thumb-btn.lb-thumb-active .lb-thumb-img {
-        filter: brightness(0.65) contrast(1.1);
-    }
-
-    /* Unselected thumbnails are a bit more visible (clean, not darkened) with 50% opacity */
-    .lb-thumb-btn:not(.lb-thumb-active) .lb-thumb-img {
-        filter: brightness(1.05) contrast(1.02);
-    }
-
-    .lb-thumb-btn:hover {
-        opacity: 0.85;
-        transform: translateY(-2px) scale(1.06);
-        box-shadow: 0 0 20px 4px rgba(255, 255, 255, 0.3), 0 6px 16px rgba(0, 0, 0, 0.6);
-        border-color: rgba(255, 255, 255, 0.6);
-    }
-
-    @media (max-width: 800px) {
-        .cell-lightbox-overlay {
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
-        }
-
-        .lb-top-back {
-            top: 16px;
-        }
-
-        .lb-carousel-area {
-            position: relative;
-            top: auto;
-            inset: auto;
-            height: min(var(--noid-lightbox-mobile-height, 50vh), 500px);
-            min-height: 250px;
-            flex: none;
-            margin: 72px 16px 0 16px;
-            padding: 24px 16px 16px;
-            padding-right: 16px;
-            border-radius: 20px;
-            corner-smoothing: 60%;
-            overflow: hidden;
-        }
-
-        .lb-image-frame { min-height: 0; }
-        .lb-image { width: 100%; height: 100%; }
-
-        .lb-text-panel {
-            position: relative;
-            top: auto;
-            right: auto;
-            bottom: auto;
-            width: auto;
-            max-width: none;
-            flex: 1;
-            height: auto;
-            margin: 16px;
-            border: none;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-        }
-
-        .lb-panel-content {
-            padding: 24px 20px 32px;
-            height: auto;
-        }
-
-        .lb-cell-title {
-            font-size: clamp(2rem, 8vw, 3rem);
-            margin-bottom: 12px;
-        }
-
-        .lb-desc-scroll {
-            max-height: 240px;
-            margin-bottom: 20px;
-        }
-    }
-
-    /* View transition: title morphs from navigator triangle to lightbox panel */
-    :global(::view-transition-group(noid-cell-title)) {
-        animation-duration: 0.55s;
-        animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
     /* ============ RESPONSIVE ============ */
     @media (max-width: 768px) {
         .page-header {
@@ -2168,10 +1472,6 @@
             width: 100px;
         }
 
-        .lightbox-image {
-            max-height: 90vh;
-            border-radius: 24px;
-        }
     }
 
     @media (max-width: 550px) {

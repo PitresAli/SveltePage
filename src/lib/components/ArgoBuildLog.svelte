@@ -1,13 +1,14 @@
 <script>
     import LiquidGlass from "$lib/components/LiquidGlass.svelte";
     import { buildLog } from "$lib/changelogEntries.svelte.js";
+    import { argoPageTitles } from "$lib/content/index.js";
     import { world, getGroup } from "$lib/argo/worldSettings.svelte.js";
 
     const glass = $derived(getGroup("glass"));
 
     let hoveredIndex = $state(-1);
 
-    const DEFAULT_IMAGE = "/images/gallery_1_thumb.webp";
+    const DEFAULT_IMAGE = "/images/gallery/gallery_1_thumb.webp";
 
     const lastUpdatedLabel = $derived(
         buildLog.lastUpdated
@@ -27,7 +28,7 @@
 {#if buildLog.entries.length > 0}
     <div class="log">
         <header class="log-head">
-            <h1>log</h1>
+            <h1>{(argoPageTitles.log ?? "Log").toLowerCase()}</h1>
             <span class="log-count">
                 {buildLog.iterationCount}
                 {buildLog.iterationCount === 1 ? "iteration" : "iterations"}

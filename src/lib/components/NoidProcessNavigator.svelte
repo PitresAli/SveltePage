@@ -143,26 +143,36 @@
     ];
 
     const cs = $derived(noidSettings.values);
-    const processSteps = $derived(baseSteps.map((step, i) => {
-        const customImage = cs.cells?.[i]?.image;
-        const images = customImage ? [customImage, ...step.images.slice(1)] : step.images;
-        return {
-            ...step,
-            title: cs.content.steps[i]?.title ?? step.title,
-            description: cs.content.steps[i]?.description ?? step.description,
-            images,
-            imageGroups: step.imageGroups.map((group, j) => ({
+    const processSteps = $derived((cs.content.steps?.length ? cs.content.steps : baseSteps).map((contentStep, i) => {
+        const fallback = baseSteps[i] ?? { ...baseSteps[0], id: i + 1 };
+        const customImage = cs.cells?.[i]?.image ?? contentStep.cell?.image;
+        const sourceGroups = Array.isArray(contentStep.groups) ? contentStep.groups : fallback.imageGroups;
+        const imageGroups = sourceGroups.map((group, j) => {
+            const fallbackGroup = fallback.imageGroups?.[j] ?? fallback.imageGroups?.[0] ?? { images: [] };
+            const groupImages = Array.isArray(group.images) ? group.images : fallbackGroup.images;
+            return {
+                ...fallbackGroup,
                 ...group,
-                title: cs.content.steps[i]?.groups[j]?.title ?? group.title,
-                description: cs.content.steps[i]?.groups[j]?.description ?? group.description,
-                images: (j === 0 && customImage) ? [customImage, ...group.images.slice(1)] : group.images
-            }))
+                images: j === 0 && customImage
+                    ? [customImage, ...groupImages.slice(1)]
+                    : groupImages,
+            };
+        });
+        const images = customImage ? [customImage, ...(fallback.images ?? []).slice(1)] : (fallback.images ?? []);
+        return {
+            ...fallback,
+            id: fallback.id ?? i + 1,
+            title: contentStep.title ?? fallback.title,
+            shortTitle: contentStep.shortTitle ?? fallback.shortTitle ?? contentStep.title ?? `step ${i + 1}`,
+            description: contentStep.description ?? fallback.description,
+            images,
+            imageGroups,
         };
     }));
-    const N = baseSteps.length;
+    const N = $derived(processSteps.length);
 
     // ── Interaction state ───────────────────────────────────────────────
-    let itemRefs = $state(Array(N).fill(null));
+    let itemRefs = $state([]);
     let selectedIdx = $state(-1);
     let hoveredIdx = $state(-1);
     let innerWidth = $state(0);
@@ -170,7 +180,7 @@
     let showBottomGradient = $state(false);
     let pendingOpenIdx = $state(-1);
     let parallaxY = $state(0);
-    let cellScaleYArr = $state(Array(N).fill(1));
+    let cellScaleYArr = $state([]);
     let scaleAnimRef = null;
     const SCROLL_MULTIPLIER = $derived(cs.navigator.scrollMultiplier);
 

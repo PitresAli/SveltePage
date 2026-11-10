@@ -6,6 +6,7 @@
     import { fontState } from "./+layout.svelte";
     import CornerButton from "$lib/components/CornerButton.svelte";
     import { eclipseState } from "$lib/state.svelte.js";
+    import { homeContent } from "$lib/content/index.js";
 
     let isImageLoaded = $state(false);
 
@@ -26,52 +27,7 @@
 
     // Configuration for the 4 corners
     const scale = 0.8;
-    const corners = [
-        {
-            id: "TL",
-            label: "projects",
-            route: "/projects",
-            src: "/images/NewFrontPage/Highlight_TL_trimmed_web.webp",
-            css: "bottom-1/2 right-1/2",
-            origin: "origin-bottom-right",
-            maskOrigin: "100% 100%",
-            dx: 0,
-            dy: 0,
-        },
-        {
-            id: "TR",
-            label: "about",
-            route: "/about",
-            src: "/images/NewFrontPage/Highlight_TR_trimmed_web.webp",
-            css: "bottom-1/2 left-1/2",
-            origin: "origin-bottom-left",
-            maskOrigin: "0% 100%",
-            dx: 1,
-            dy: 0,
-        },
-        {
-            id: "BL",
-            label: "gallery",
-            route: "/pictures",
-            src: "/images/NewFrontPage/Highlight_BL_trimmed_web.webp",
-            css: "top-1/2 right-1/2",
-            origin: "origin-top-right",
-            maskOrigin: "100% 0%",
-            dx: 0,
-            dy: 1,
-        },
-        {
-            id: "BR",
-            label: "contacts",
-            route: "/contact",
-            src: "/images/NewFrontPage/Highlight_BR_trimmed_web.webp",
-            css: "top-1/2 left-1/2",
-            origin: "origin-top-left",
-            maskOrigin: "0% 0%",
-            dx: 1,
-            dy: 1,
-        },
-    ];
+    const corners = homeContent.corners;
 
     // Store ImageData for hit detection - plain objects to avoid proxy overhead
     let hitMaps = {};
@@ -209,6 +165,17 @@
         hoveredCorner = null;
     });
 
+    function markHomeReady() {
+        isImageLoaded = true;
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (isMounted) {
+                    document.dispatchEvent(new CustomEvent("sveltepage:ready"));
+                }
+            });
+        });
+    }
+
     function handleMouseMove(e) {
         // Throttle mousemove to max ~60fps to prevent overloading
         if (isThrottled || isNavigating) return;
@@ -275,6 +242,7 @@
     class="relative w-full h-screen overflow-hidden bg-black {hoveredCorner
         ? 'cursor-pointer'
         : 'cursor-default'}"
+    data-navigation-ready={isImageLoaded ? "true" : "false"}
 >
 
     <!-- Center Elements -->
@@ -413,7 +381,7 @@
             <img
                 src={eclipseSrc}
                 alt="Eclipse"
-                onload={() => (isImageLoaded = true)}
+                onload={markHomeReady}
                 class="block h-[400px] max-h-[90vh] max-w-[90vw] object-contain"
             />
             <!-- Eclipse Glow -->

@@ -49,7 +49,7 @@ function loadInitial() {
 export const world = $state(loadInitial());
 
 export const uiState = $state({
-    editMode: "desktop",
+    editMode: null,
     screenIsMobile: false
 });
 
@@ -61,8 +61,12 @@ if (typeof window !== "undefined") {
     });
 }
 
+export function getEditProfile() {
+    return uiState.editMode ?? (uiState.screenIsMobile ? "mobile" : "desktop");
+}
+
 export function getGroup(groupName) {
-    const isMobile = uiState.screenIsMobile || uiState.editMode === "mobile";
+    const isMobile = getEditProfile() === "mobile";
     const base = world[groupName] || {};
     if (isMobile && world.mobile && world.mobile[groupName]) {
         return { ...base, ...world.mobile[groupName] };

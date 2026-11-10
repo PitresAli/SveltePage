@@ -1,0 +1,124 @@
+{
+  "items": [
+    {
+      "src": "/images/gallery/game_thumb.webp",
+      "fullSrc": "/images/gallery/game.jpeg",
+      "title": "Game Test",
+      "subtitle": "Testing",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_2_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_2.png",
+      "title": "Cyberpunk Night",
+      "subtitle": "Futuristic",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_3_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_3.png",
+      "title": "Vivid Parrot",
+      "subtitle": "Nature",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_4_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_4.png",
+      "title": "Molten Flow",
+      "subtitle": "Volcanic",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_5_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_5.png",
+      "title": "Coral Dream",
+      "subtitle": "Underwater",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_6_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_6.png",
+      "title": "Northern Lights",
+      "subtitle": "Celestial",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_7_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_7.png",
+      "title": "Color Explosion",
+      "subtitle": "Action",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_8_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_8.png",
+      "title": "Sunrise Ascent",
+      "subtitle": "Adventure",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_9_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_9.png",
+      "title": "Cosmic Nebula",
+      "subtitle": "Deep Space",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_10_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_10.png",
+      "title": "Neon Waves",
+      "subtitle": "Abstract",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_11_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_11.png",
+      "title": "Desert Bloom",
+      "subtitle": "Nature",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_12_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_12.png",
+      "title": "Crystal Cave",
+      "subtitle": "Interior",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_13_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_13.png",
+      "title": "Stellar Birth",
+      "subtitle": "Space",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_14_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_14.png",
+      "title": "Rainbow Fall",
+      "subtitle": "Action",
+      "description": "",
+      "secondaryDescription": ""
+    },
+    {
+      "src": "/images/gallery/gallery_15_thumb.webp",
+      "fullSrc": "/images/gallery/gallery_15.png",
+      "title": "Micro World",
+      "subtitle": "Scientific",
+      "description": "",
+      "secondaryDescription": ""
+    }
+  ]
+}

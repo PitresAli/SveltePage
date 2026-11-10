@@ -42,8 +42,8 @@
 >
     <!-- Container with aspect ratio of the SVG (221/152 ≈ 1.45) -->
     <div
-        class="relative w-[70px] h-[48px] flex items-center justify-center p-2"
-        style={viewTransitionName ? `view-transition-name: ${viewTransitionName};` : undefined}
+        class="relative flex items-center justify-center p-2"
+        style={`width: var(--common-navigation-width, 70px); height: var(--common-navigation-height, 48px); ${viewTransitionName ? "view-transition-name: " + viewTransitionName + ";" : ""}`}
     >
         <!-- The original back image (Now fully opaque) -->
         <img

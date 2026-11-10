@@ -1,0 +1,70 @@
+# Add a project or page with CMS support
+
+The CMS is the content editor for supported page structures; Svelte components
+remain responsible for layout and behavior. Include the CMS work in the same
+change that adds a project or page feature.
+
+## Add a standard project
+
+Use the **Projects** collection at `/admin/`:
+
+1. Add a record based on [`project-template.json`](../../src/lib/content/project-template.json).
+2. Set a unique lowercase `slug` using letters, numbers, and hyphens. It becomes
+   `/projects/<slug>`. Keep slugs unique. The built-in `noid`, `argo`, and
+   `interface` paths belong to their matching custom renderers. The content
+   adapter adds a numeric suffix as a safety net if duplicate or conflicting
+   slugs reach the site; fix the source record in the CMS so its published URL
+   matches the slug shown in the editor.
+3. Fill in the title, description, year, and at least one image. Add optional
+   cover videos only when the project cover has a supported video asset.
+4. Set `pageKind` to `generic`, keep `hasDetailPage` false, and choose
+   `visible`. The existing generic detail renderer works for the project slug;
+   `hasDetailPage` is reserved for the fixed custom routes. Reorder the record
+   in the list to change its position in both carousels.
+5. Preview `/projects/<slug>` locally. The existing
+   `src/routes/projects/[projectpage]/+page.svelte` route reads the shared
+   project record, so a standard detail page needs no new Svelte route.
+
+The editor uses the same generic detail route for standard project records.
+Hidden records stay addressable by slug.
+
+## Reuse an existing custom project page
+
+The current custom renderers are tied to `/projects/noid`, `/projects/argo`,
+and `/projects/interface`. Keep each matching slug when reusing one of those
+pages. Edit the corresponding page collection as well as the Projects record.
+If you intend to change a custom slug or add another project that needs the same
+special renderer, update its route/renderer and add an explicit route mapping;
+update the **Detail page template** options in `static/admin/config.yml` in the
+same change. The selector chooses among renderers that already exist; adding an
+option by itself does not create a Svelte route.
+
+## Add a new page kind or project-specific fields
+
+1. Define the route, renderer, content identity, and the page behavior in code.
+2. Create a JSON content model under `src/lib/content/` (for example,
+   `src/lib/content/projects/<slug>.json`) with required fields, safe defaults,
+   optional fields, allowed modes, and ordering rules.
+3. Add a matching singleton or list collection in `static/admin/config.yml`.
+   Use labels the editor can understand, fields that match the renderer, and
+   media fields only for media the renderer supports. Add the new template to
+   the Projects collection options when projects should select it.
+4. Add a starter record and migrate any existing hard-coded copy without
+   changing the current page output.
+5. Import the content through `src/lib/content/index.js` or a focused adapter;
+   normalize missing optional values before the page uses them.
+6. Preview the route with full, empty-optional, and newly added records in local
+   mode. Confirm the expected files and media appear in the Git diff before
+   publishing.
+
+Do not store Svelte, HTML, CSS, JavaScript, component names, or unbounded shader
+instructions in CMS content. A CMS field selects only from modes the renderer
+already implements.
+
+## Feature change acceptance
+
+When a feature uses editable content, finish the feature only after its matching
+CMS fields and content record are present. The feature change should include
+the renderer, schema, migration/default data, and local preview checks in the
+same change. See the
+[content interaction checklist](new-content-interaction-checklist.md).

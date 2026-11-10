@@ -1,9 +1,10 @@
 <script>
     import ArgoDesigns from "$lib/components/ArgoDesigns.svelte";
+    import { argoPageTitles } from "$lib/content/index.js";
 </script>
 
 <svelte:head>
-    <title>ARGO - designs</title>
+    <title>ARGO - {argoPageTitles.designs ?? "Designs"}</title>
 </svelte:head>
 
 <div class="page">

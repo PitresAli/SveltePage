@@ -1,0 +1,312 @@
+backend:
+  name: github
+  repo: PitresAli/SveltePage
+  branch: main
+
+# Keep the full static asset catalogue and map page uploads to their canonical folders.
+media_folder: /static
+public_folder: /
+
+collections:
+  - name: home
+    label: Home
+    media_folder: /static/images/NewFrontPage
+    public_folder: /images/NewFrontPage
+    files:
+    - name: home
+      label: Home page
+      file: src/lib/content/home.json
+      fields:
+      - name: corners
+        label: Home links
+        widget: list
+        min: 4
+        max: 4
+        summary: '{{label}}'
+        fields:
+        - { name: id, label: Position, widget: hidden }
+        - { name: label, label: Button label, widget: string }
+        - { name: route, label: Page route, widget: hidden }
+        - { name: src, label: Background image, widget: image }
+        - { name: css, label: Layout class, widget: hidden }
+        - { name: origin, label: Image origin, widget: hidden }
+        - { name: maskOrigin, label: Mask origin, widget: hidden }
+        - { name: dx, label: Horizontal position, widget: hidden }
+        - { name: dy, label: Vertical position, widget: hidden }
+
+  - name: about
+    label: About
+    files:
+    - name: about
+      label: About page
+      file: src/lib/content/about.json
+      fields:
+      - name: paragraphs
+        label: About sections
+        widget: list
+        min: 1
+        summary: '{{text}}'
+        fields:
+        - { name: text, label: Section text, widget: text }
+
+  - name: projects
+    label: Projects
+    media_folder: /static/images/projects
+    public_folder: /images/projects
+    files:
+    - name: projects
+      label: Project list
+      file: src/lib/content/projects.json
+      fields:
+      - name: items
+        label: Projects
+        widget: list
+        min: 1
+        summary: '{{title}}'
+        fields:
+        - { name: title, label: Title, widget: string }
+        - { name: slug, label: URL slug, widget: string, pattern: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'Use lowercase letters, numbers, and hyphens. Use each slug once; noid, argo, and interface belong to their matching custom pages.'] }
+        - { name: description, label: Description, widget: text }
+        - { name: year, label: Year, widget: string }
+        - name: pageKind
+          label: Detail page template
+          widget: select
+          options: [generic, noid, argo, interface]
+          default: generic
+          hint: Generic is for standard projects. A custom template only works when its Svelte route and CMS collection are implemented together.
+        - { name: visible, label: Show in project carousel, widget: boolean, default: true }
+        - name: images
+          label: Project images
+          widget: list
+          min: 1
+          field: { name: image, label: Image, widget: image }
+        - { name: videoSrc, label: Cover video, widget: file, required: false, media_folder: /static/videos, public_folder: /videos, hint: "Video files over 50 MiB are discouraged; GitHub blocks files at 100 MiB. Every upload remains in repository history." }
+        - { name: videoReverseSrc, label: Reverse cover video, widget: file, required: false, media_folder: /static/videos, public_folder: /videos }
+        - { name: lastFrameImage, label: Cover still, widget: image, required: false, media_folder: /static/videos, public_folder: /videos }
+        - { name: hueRotate, label: Hue rotation, widget: number, required: false }
+        - { name: glowColor, label: Glow color, widget: string, required: false }
+        - { name: hasDetailPage, label: Uses a custom page route, widget: boolean, default: false }
+
+  - name: gallery
+    label: Gallery
+    media_folder: /static/images/gallery
+    public_folder: /images/gallery
+    files:
+    - name: gallery
+      label: Gallery items
+      file: src/lib/content/gallery.json
+      fields:
+      - name: items
+        label: Gallery items
+        widget: list
+        summary: '{{title}}'
+        hint: Reorder items to change the order shown in the gallery and lightbox.
+        fields:
+        - { name: title, label: Title, widget: string }
+        - { name: subtitle, label: Lightbox subtitle, widget: string, required: false }
+        - { name: description, label: Lightbox description, widget: text, required: false }
+        - { name: secondaryDescription, label: Additional description, widget: text, required: false }
+        - { name: fullSrc, label: Full-size image, widget: image }
+        - { name: src, label: Thumbnail, widget: image, required: false }
+
+  - name: noid
+    label: NOID
+    media_folder: /static/images/projects/projects/noid
+    public_folder: /images/projects/projects/noid
+    files:
+    - name: noid
+      label: NOID page
+      file: src/lib/content/noid.json
+      fields:
+      - { name: intro, label: Intro, widget: text, required: false }
+      - { name: tagline, label: Tagline, widget: string }
+      - { name: description, label: Description, widget: text }
+      - { name: closingDescription, label: Closing description, widget: text }
+      - { name: footer, label: Footer, widget: text, required: false }
+      - name: steps
+        label: Process cells
+        widget: list
+        min: 2
+        summary: '{{title}}'
+        fields:
+        - { name: title, label: Cell title, widget: string }
+        - { name: shortTitle, label: Navigator label, widget: string }
+        - { name: description, label: Cell description, widget: text }
+        - name: groups
+          label: Groups
+          widget: list
+          min: 1
+          fields:
+          - { name: title, label: Group title, widget: string }
+          - { name: description, label: Group description, widget: text }
+          - name: images
+            label: Cell images
+            widget: list
+            min: 1
+            field: { name: image, label: Image, widget: image }
+        - name: cell
+          label: Display cell
+          widget: object
+          fields:
+          - { name: image, label: Image, widget: image }
+          - { name: vibrance, label: Vibrance, widget: number, default: 0, min: -1, max: 1, step: 0.02 }
+          - { name: saturation, label: Saturation, widget: number, default: 1, min: 0, max: 2.5, step: 0.02 }
+
+  - name: argo
+    label: ARGO
+    files:
+    - name: argo
+      label: ARGO navigation
+      file: src/lib/content/argo.json
+      fields:
+      - { name: title, label: Page title, widget: string }
+      - { name: statement, label: Project statement, widget: text }
+      - { name: displayCount, label: Challenge cells shown, widget: number, value_type: int, min: 6, max: 16, hint: "Set this to the number of challenge entries to show, up to 16." }
+      - name: sections
+        label: Page sections
+        widget: list
+        min: 3
+        max: 3
+        summary: '{{title}}'
+        fields:
+        - { name: href, label: Page route, widget: hidden }
+        - { name: title, label: Navigation label, widget: string }
+
+  - name: argo-challenges
+    label: ARGO challenges
+    media_folder: /static/uploads/argo/challenges
+    public_folder: /uploads/argo/challenges
+    files:
+    - name: argo-challenges
+      label: Challenge cells
+      file: src/lib/content/argo-challenges.json
+      fields:
+      - name: items
+        label: Challenges
+        widget: list
+        min: 6
+        max: 16
+        summary: '{{title}}'
+        fields:
+        - { name: id, label: Stable ID, widget: string }
+        - { name: title, label: Title, widget: string }
+        - { name: image, label: Cell image, widget: image }
+        - name: classKey
+          label: Challenge category
+          widget: select
+          options: [electronics, sealing, construction, propeller, buoyancy, software]
+        - { name: body, label: Description, widget: markdown }
+
+  - name: argo-designs
+    label: ARGO decisions and designs
+    media_folder: /static/uploads/argo/designs
+    public_folder: /uploads/argo/designs
+    files:
+    - name: argo-designs
+      label: Design decisions
+      file: src/lib/content/argo-designs.json
+      fields:
+      - name: items
+        label: Design entries
+        widget: list
+        min: 1
+        summary: '{{title}}'
+        fields:
+        - { name: id, label: Stable ID, widget: string }
+        - { name: title, label: Title, widget: string }
+        - { name: date, label: Date, widget: datetime, type: date, required: false }
+        - { name: image, label: Main image, widget: image }
+        - { name: classKey, label: Category, widget: string, required: false }
+        - { name: body, label: Description, widget: markdown }
+
+  - name: argo-log
+    label: ARGO log
+    media_folder: /static/uploads/argo/log
+    public_folder: /uploads/argo/log
+    files:
+    - name: argo-log
+      label: Build log entries
+      file: src/lib/content/argo-log.json
+      fields:
+      - name: items
+        label: Log entries
+        widget: list
+        summary: '{{title}}'
+        fields:
+        - { name: id, label: Stable ID, widget: string }
+        - { name: title, label: Title, widget: string }
+        - { name: date, label: Date, widget: datetime, type: date, required: false }
+        - { name: image, label: Image, widget: image, required: false }
+        - { name: body, label: Log entry, widget: markdown }
+
+  - name: interface
+    label: Interface
+    media_folder: /static/images/projects/interface
+    public_folder: /images/projects/interface
+    files:
+    - name: interface
+      label: Interface page
+      file: src/lib/content/interface.json
+      fields:
+      - { name: title, label: Page title, widget: string }
+      - { name: titleSize, label: Title size, widget: number, min: 2.5, max: 5.2, step: 0.1 }
+      - { name: titleWeight, label: Title weight, widget: number, min: 200, max: 800, step: 5 }
+      - { name: titleColor, label: Title color, widget: color }
+      - name: images
+        label: Hero and gallery media
+        widget: list
+        min: 1
+        field: { name: image, label: Image, widget: image }
+      - name: gridOptions
+        label: Gallery interaction settings
+        widget: object
+        fields:
+        - { name: seam, label: Seam blend, widget: number, min: 1, max: 16, step: 0.5 }
+        - { name: radius, label: Corner rounding, widget: number, min: 0, max: 40, step: 1 }
+        - { name: bevel, label: Bevel width, widget: number, min: 4, max: 40, step: 1 }
+        - { name: lift, label: Hover depth, widget: number, min: 0, max: 24, step: 1 }
+        - { name: shadow, label: Neighbor shadow, widget: number, min: 0, max: 0.5, step: 0.01 }
+
+  - name: contact
+    label: Contact
+    files:
+    - name: contact
+      label: Contact details
+      file: src/lib/content/contact.json
+      fields:
+      - name: profiles
+        label: Desktop and mobile
+        widget: object
+        fields:
+        - name: desktop
+          label: Desktop links
+          widget: list
+          min: 1
+          summary: '{{label}}'
+          hint: Add, remove, or reorder methods. Fill in Copy value to show a copy and open dialog; leave it empty to open the destination directly.
+          fields:
+          - { name: label, label: Label, widget: string }
+          - { name: text, label: Display text, widget: string }
+          - { name: href, label: Destination URL, widget: string, pattern: ['^(https?://|mailto:|tel:)', 'Use a secure web, email, or telephone link.'] }
+          - { name: copyValue, label: Optional text to copy first, widget: string, required: false }
+        - name: mobile
+          label: Mobile links
+          widget: list
+          min: 1
+          summary: '{{label}}'
+          hint: Add, remove, or reorder methods. Fill in Copy value to show a copy and open dialog; leave it empty to open the destination directly.
+          fields:
+          - { name: label, label: Label, widget: string }
+          - { name: text, label: Display text, widget: string }
+          - { name: href, label: Destination URL, widget: string, pattern: ['^(https?://|mailto:|tel:)', 'Use a secure web, email, or telephone link.'] }
+          - { name: copyValue, label: Optional text to copy first, widget: string, required: false }
+
+  - name: experimental-projects
+    label: Experimental projects
+    files:
+    - name: experimental
+      label: Page headings
+      file: src/lib/content/experimental-projects.json
+      fields:
+      - { name: title, label: Page title, widget: string }
+      - { name: scrollHint, label: Scroll hint, widget: string }

@@ -1,4 +1,4 @@
-image: /images/gallery_11_thumb.webp
+image: /images/gallery/gallery_11_thumb.webp
 class: software
 # Acoustic Telemetry
 

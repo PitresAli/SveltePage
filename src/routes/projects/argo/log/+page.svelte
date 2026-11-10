@@ -1,9 +1,10 @@
 <script>
     import ArgoBuildLog from "$lib/components/ArgoBuildLog.svelte";
+    import { argoPageTitles } from "$lib/content/index.js";
 </script>
 
 <svelte:head>
-    <title>ARGO - log</title>
+    <title>ARGO - {argoPageTitles.log ?? "Log"}</title>
 </svelte:head>
 
 <div class="page">

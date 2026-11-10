@@ -3,6 +3,8 @@ import { argoChallenges } from "$lib/argoContent.svelte.js";
 import { CAUSTIC_GLSL } from "$lib/webgl/argoSceneShaders.js";
 import { getGroup } from "$lib/argo/worldSettings.svelte.js";
 
+const MAX_CHALLENGES = 16;
+
 function smin(a, b, k) {
     if (k < 0.0001) return Math.min(a, b);
     const h = Math.max(k - Math.abs(a - b), 0.0) / k;
@@ -41,7 +43,7 @@ uniform vec3 uAccent;
 
 // Voronoi parameters in world units
 uniform vec2 uThisCenter;
-uniform vec2 uAllCenters[8];
+uniform vec2 uAllCenters[16];
 uniform int uCellCount;
 uniform int uThisCellIndex;
 uniform float uGap;
@@ -92,7 +94,7 @@ float sdOrganicVoronoi(vec2 p) {
     float distToOthers = 10000.0;
     bool foundOther = false;
 
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 16; i++) {
         if (i >= uCellCount) break;
         if (i == uThisCellIndex) continue;
 
@@ -192,12 +194,12 @@ export class SeaBedChallengesLayer {
         this.loader = new THREE.TextureLoader();
 
         this.hoveredIndex = -1;
-        this.hoverValues = [0, 0, 0, 0, 0, 0, 0, 0];
+        this.hoverValues = Array(MAX_CHALLENGES).fill(0);
         this.visibility = 0;
 
         // Centers in world space
         this.allCenters = [];
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < MAX_CHALLENGES; i++) {
             this.allCenters.push(new THREE.Vector2(0, 0));
         }
 
@@ -236,9 +238,9 @@ export class SeaBedChallengesLayer {
     }
 
     initCells() {
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < MAX_CHALLENGES; i++) {
             const challenge = argoChallenges[i];
-            const src = challenge?.image || `/images/gallery_${i + 5}_thumb.webp`;
+            const src = challenge?.image || `/images/gallery/gallery_${i + 5}_thumb.webp`;
 
             const tex = this.loader.load(src);
             tex.colorSpace = THREE.SRGBColorSpace;
@@ -334,7 +336,7 @@ export class SeaBedChallengesLayer {
         const worldW = (frustumHeight * aspect) / effectiveZoom;
 
         const isPortrait = aspect < 0.95;
-        const clampedCount = Math.min(8, Math.max(6, Math.round(count || 6)));
+        const clampedCount = Math.min(MAX_CHALLENGES, Math.max(6, Math.round(count || 6)));
         this.clampedCount = clampedCount;
 
         const availW = worldW * (isPortrait ? 0.88 : 0.84);
@@ -383,7 +385,7 @@ export class SeaBedChallengesLayer {
                     [-S, 0], [0, 0], [S, 0],
                     [-S * 0.5, -dy], [S * 0.5, -dy],
                 ];
-            } else {
+            } else if (clampedCount === 8) {
                 // 8 cells: 2 rows of 4
                 baseD = Math.min(availW / (3 * userSpacing + 1), availH / (userSpacing + 1));
                 const S = userSpacing * baseD;
@@ -392,6 +394,22 @@ export class SeaBedChallengesLayer {
                     [-1.5 * S, yRow], [-0.5 * S, yRow], [0.5 * S, yRow], [1.5 * S, yRow],
                     [-1.5 * S, -yRow], [-0.5 * S, -yRow], [0.5 * S, -yRow], [1.5 * S, -yRow],
                 ];
+            } else {
+                const columns = Math.ceil(Math.sqrt(clampedCount * availW / availH));
+                const rows = Math.ceil(clampedCount / columns);
+                baseD = Math.min(
+                    availW / (Math.max(1, columns - 1) * userSpacing + 1),
+                    availH / (Math.max(1, rows - 1) * userSpacing + 1),
+                );
+                const S = userSpacing * baseD;
+                coords = Array.from({ length: clampedCount }, (_, i) => {
+                    const row = Math.floor(i / columns);
+                    const column = i % columns;
+                    return [
+                        (column - (columns - 1) / 2) * S,
+                        ((rows - 1) / 2 - row) * S,
+                    ];
+                });
             }
         } else {
             // Portrait 2-axis symmetrical layouts
@@ -417,7 +435,7 @@ export class SeaBedChallengesLayer {
                     [-dx, -S * 0.5], [dx, -S * 0.5],
                     [0, -S],
                 ];
-            } else {
+            } else if (clampedCount === 8) {
                 // 8 cells: 4 rows of 2
                 baseD = Math.min(availW / (userSpacing + 1), availH / (3 * userSpacing + 1));
                 const S = userSpacing * baseD;
@@ -428,6 +446,22 @@ export class SeaBedChallengesLayer {
                     [-xCol, -0.5 * S], [xCol, -0.5 * S],
                     [-xCol, -1.5 * S], [xCol, -1.5 * S],
                 ];
+            } else {
+                const columns = Math.ceil(Math.sqrt(clampedCount * availW / availH));
+                const rows = Math.ceil(clampedCount / columns);
+                baseD = Math.min(
+                    availW / (Math.max(1, columns - 1) * userSpacing + 1),
+                    availH / (Math.max(1, rows - 1) * userSpacing + 1),
+                );
+                const S = userSpacing * baseD;
+                coords = Array.from({ length: clampedCount }, (_, i) => {
+                    const row = Math.floor(i / columns);
+                    const column = i % columns;
+                    return [
+                        (column - (columns - 1) / 2) * S,
+                        ((rows - 1) / 2 - row) * S,
+                    ];
+                });
             }
         }
 
@@ -489,7 +523,7 @@ export class SeaBedChallengesLayer {
         const hoverScaleFactor = ch.hoverScale ?? 1.04;
         const meshQuadSize = worldMaxRadius * 2.3;
 
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < MAX_CHALLENGES; i++) {
             const mesh = this.cellMeshes[i];
             if (i >= clampedCount || !coords[i]) {
                 mesh.visible = false;

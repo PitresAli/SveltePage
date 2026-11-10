@@ -1,42 +1,15 @@
 <script>
+    import ToolboxPanel from "./ToolboxPanel.svelte";
     import { noidSettings } from '$lib/noidSettings.svelte.js';
 
     let open = $state(false);
     let tab = $state('Page');
     let query = $state('');
     let saveState = $state('');
-    let sliderActive = $state(false);
     const cs = $derived(noidSettings.values);
 
-    const tabs = ['Page', 'Navigator', 'Glass', 'Lightbox', 'Text', 'Cells'];
+    const tabs = ['Page', 'Navigator', 'Glass', 'Lightbox', 'Content', 'Cells'];
     let selectedCellIdx = $state(0);
-
-    const availableImages = [
-        '/images/projects/projects/noid/1/step1.webp',
-        '/images/projects/projects/noid/1/RobotPoseFirst.webp',
-        '/images/projects/projects/noid/2/step2.webp',
-        '/images/projects/projects/noid/2/im-477105.avif',
-        '/images/projects/projects/noid/3/step3.webp',
-        '/images/projects/projects/noid/3/BackinterationBeforeLast.webp',
-        '/images/projects/projects/noid/4/step4.webp',
-        '/images/projects/projects/noid/4/RobotPoseFinal.webp',
-        '/images/projects/projects/noid/4/VariantyHlavRobota.webp',
-        '/images/projects/projects/noid/4/PrvniNactryHrudniku.webp',
-        '/images/projects/projects/noid/4/NacrtyHrudniku.webp',
-        '/images/projects/projects/noid/4/ChestinterationBeforeLast.webp',
-        '/images/projects/projects/noid/5/step5.webp',
-        '/images/projects/projects/noid/5/Screenshot 2025-01-26 160544.webp',
-        '/images/projects/projects/noid/6/step6.webp',
-        '/images/projects/projects/noid/6/Insideglassheadcover.webp',
-        '/images/projects/projects/noid/7/step7.webp',
-        '/images/projects/projects/noid/7/PlakatRobotaNoid_optimized.webp',
-        '/images/projects/projects/noid/8/step8.webp',
-        '/images/projects/projects/noid/8/HandPictureHD3.webp',
-        '/images/projects/projects/noid/8/Feet31.webp',
-        '/images/projects/projects/noid/hero.webp',
-        '/images/projects/projects/noid/hero2.webp',
-        '/images/projects/projects/noid/hero3.webp'
-    ];
 
     function resetCell(idx) {
         if (!cs.cells?.[idx]) return;
@@ -48,14 +21,6 @@
         cs.cells[idx].contrast = 1.0;
         cs.cells[idx].vibrance = 0.0;
         cs.cells[idx].saturation = 1.0;
-    }
-
-    function swapCells(i, j) {
-        if (!cs.cells?.[i] || !cs.cells?.[j]) return;
-        const temp = { ...cs.cells[i] };
-        cs.cells[i] = { ...cs.cells[j] };
-        cs.cells[j] = temp;
-        selectedCellIdx = j;
     }
 
     function copyGradingToAll(sourceIdx) {
@@ -189,17 +154,6 @@
     }
     async function save() { report(await noidSettings.save(), 'Saved locally', 'Save failed'); }
     async function saveRepo() { report(await noidSettings.saveToRepo(), 'Saved to repo', 'Repo save failed'); }
-    function stopSlider() {
-        sliderActive = false;
-        window.removeEventListener('pointerup', stopSlider);
-        window.removeEventListener('pointercancel', stopSlider);
-    }
-    function startSlider(event) {
-        if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'range') return;
-        sliderActive = true;
-        window.addEventListener('pointerup', stopSlider, { once: true });
-        window.addEventListener('pointercancel', stopSlider, { once: true });
-    }
 </script>
 
 {#snippet controlRow(group, section, control)}
@@ -221,8 +175,9 @@
 <button class="toolbox-trigger" class:active={open} type="button" aria-label="Open NOID toolbox" aria-expanded={open} onclick={(event) => { event.stopPropagation(); toggle(); }}>⚙</button>
 
 {#if open}
-    <aside class="toolbox" class:slider-active={sliderActive} aria-label="NOID toolbox"
-        onpointerdown={(event) => { event.stopPropagation(); startSlider(event); }}
+    <ToolboxPanel label="NOID toolbox">
+<aside class="toolbox toolbox-surface" aria-label="NOID toolbox"
+        onpointerdown={(event) => event.stopPropagation()}
         onpointermove={(event) => event.stopPropagation()}
         onclick={(event) => event.stopPropagation()}
         onwheel={(event) => event.stopPropagation()}>
@@ -252,25 +207,10 @@
             </nav>
             <input class="search" type="search" placeholder="Find a control in this section" aria-label="Find NOID controls" bind:value={query} />
 
-            {#if tab === 'Text'}
-                <section><h3>Page copy</h3>
-                    <label class="text-row">Intro label<input bind:value={cs.content.intro} /></label>
-                    <label class="text-row">Tagline<textarea rows="2" bind:value={cs.content.tagline}></textarea></label>
-                    <label class="text-row">Description<textarea rows="5" bind:value={cs.content.description}></textarea></label>
-                    <label class="text-row">Closing paragraph<textarea rows="5" bind:value={cs.content.closingDescription}></textarea></label>
-                    <label class="text-row">Footer<input bind:value={cs.content.footer} /></label>
-                </section>
-                {#each cs.content.steps as step, i}
-                    <section><h3>Step {i + 1}: {step.title}</h3>
-                        <label class="text-row">Title<input bind:value={step.title} /></label>
-                        <label class="text-row">Description<textarea rows="2" bind:value={step.description}></textarea></label>
-                        {#each step.groups as group, j}
-                            <label class="text-row">Gallery group {j + 1}<input bind:value={group.title} /></label>
-                            <label class="text-row">Group description<textarea rows="3" bind:value={group.description}></textarea></label>
-                        {/each}
-                    </section>
-                {/each}
+            {#if tab === 'Content'}
+                <section><h3>NOID page content</h3><p>Manage the page copy, process cells, image groups, display images, and cell order in the page content editor. Add or reorder cells there so the change is saved with the page.</p><a class="content-editor-link" href="/admin/">Open page content editor</a></section>
             {:else if tab === 'Cells'}
+                <section><h3>Cell images and order</h3><p>These are managed with the page content editor. The controls below adjust only this browser or repository's display settings.</p><a class="content-editor-link" href="/admin/">Edit cells in the page content editor</a></section>
                 <section>
                     <h3>Select Cell</h3>
                     <label class="control-row">
@@ -284,38 +224,9 @@
                         </select>
                     </label>
 
-                    <div class="cell-nav-actions">
-                        <button type="button" disabled={selectedCellIdx <= 0} onclick={() => swapCells(selectedCellIdx, selectedCellIdx - 1)}>
-                            ↑ Swap with Cell {selectedCellIdx}
-                        </button>
-                        <button type="button" disabled={selectedCellIdx >= (cs.cells?.length ?? 1) - 1} onclick={() => swapCells(selectedCellIdx, selectedCellIdx + 1)}>
-                            ↓ Swap with Cell {selectedCellIdx + 2}
-                        </button>
-                    </div>
                 </section>
 
                 {#if cs.cells && cs.cells[selectedCellIdx]}
-                    <section>
-                        <h3>Image File Location</h3>
-                        <label class="text-row">
-                            File location / path
-                            <input
-                                type="text"
-                                bind:value={cs.cells[selectedCellIdx].image}
-                                placeholder="/images/projects/projects/noid/..."
-                            />
-                        </label>
-                        <label class="control-row">
-                            <span>Pick project image</span>
-                            <select onchange={(e) => { if (e.currentTarget.value) { cs.cells[selectedCellIdx].image = e.currentTarget.value; e.currentTarget.value = ''; } }}>
-                                <option value="">-- Choose from NOID images --</option>
-                                {#each availableImages as img}
-                                    <option value={img}>{img.replace('/images/projects/projects/noid/', '')}</option>
-                                {/each}
-                            </select>
-                        </label>
-                    </section>
-
                     <section>
                         <h3>Transform</h3>
                         <label class="control-row">
@@ -374,13 +285,13 @@
             {/if}
         </fieldset>
     </aside>
+</ToolboxPanel>
 {/if}
 
 <style>
     .toolbox-trigger { position: fixed; top: 22px; right: 22px; z-index: 6500; width: 44px; height: 44px; border: 1px solid #ffffff40; border-radius: 50%; background: #111e; color: white; font-size: 20px; cursor: pointer; }
     .toolbox-trigger.active { transform: rotate(90deg); }
-    .toolbox { position: fixed; top: 76px; right: 22px; z-index: 6499; width: min(470px, calc(100vw - 32px)); max-height: calc(100svh - 94px); box-sizing: border-box; overflow: auto; padding: 18px; border: 1px solid #ffffff26; border-radius: 16px; background: #141317f2; color: #fff; box-shadow: 0 20px 60px #0007; font: 12px Inter, system-ui, sans-serif; opacity: 1; transition: opacity 140ms ease; }
-    .toolbox.slider-active { opacity: .35; }
+    .toolbox { z-index: 6499;    overflow: auto; padding: 18px;       opacity: 1; transition: opacity 140ms ease; }
     header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     h2 { margin: 0; font-size: 17px; }
     header button { border: 0; background: transparent; color: white; font-size: 26px; cursor: pointer; }
@@ -406,7 +317,8 @@
     select, .text-row input, textarea { box-sizing: border-box; display: block; width: 100%; margin-top: 5px; padding: 8px; border: 1px solid #ffffff36; border-radius: 6px; background: #222126; color: #fff; font: inherit; }
     textarea { resize: vertical; }
     .save-state { color: #bfe7c9; }
+    .content-editor-link { display: inline-block; margin-top: 10px; color: white; text-decoration: underline; text-underline-offset: 3px; }
     button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid #bfcfff; outline-offset: 2px; }
-    @media (max-width: 640px) { .toolbox-trigger { top: 14px; right: 14px; } .toolbox { top: 66px; right: 14px; max-height: calc(100svh - 80px); } }
+    @media (max-width: 640px) { .toolbox-trigger { top: 14px; right: 14px; }  }
     @media (prefers-reduced-motion: reduce) { .toolbox { transition: none; } }
 </style>

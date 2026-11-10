@@ -1,5 +1,6 @@
 import { browser } from '$app/environment';
 import defaults from './noidSettings.json';
+import { noidContent } from '$lib/content/index.js';
 
 const STORAGE_KEY = 'noid-settings-v1';
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -16,8 +17,34 @@ function normalize(value, base) {
     return typeof value === typeof base && value !== null ? value : base;
 }
 
+function applyCmsContent(sourceProfiles) {
+    const steps = Array.isArray(noidContent.steps) ? noidContent.steps : [];
+    for (const mode of ['desktop', 'mobile']) {
+        const profile = sourceProfiles[mode];
+        const existingContent = profile.content ?? {};
+        profile.content = {
+            ...existingContent,
+            intro: typeof noidContent.intro === 'string' ? noidContent.intro : existingContent.intro,
+            tagline: typeof noidContent.tagline === 'string' ? noidContent.tagline : existingContent.tagline,
+            description: typeof noidContent.description === 'string' ? noidContent.description : existingContent.description,
+            closingDescription: typeof noidContent.closingDescription === 'string' ? noidContent.closingDescription : existingContent.closingDescription,
+            footer: typeof noidContent.footer === 'string' ? noidContent.footer : existingContent.footer,
+            steps: steps.map((step, index) => ({
+                ...(existingContent.steps?.[index] ?? {}),
+                ...step,
+                groups: Array.isArray(step.groups) ? step.groups : [],
+            })),
+        };
+        profile.cells = steps.map((step, index) => ({
+            ...(profile.cells?.[index] ?? defaults.profiles[mode].cells?.[index] ?? {}),
+            ...(typeof step.cell?.image === 'string' ? { image: step.cell.image } : {}),
+        }));
+    }
+    return sourceProfiles;
+}
+
 function createNoidSettings() {
-    let profiles = $state(clone(defaults.profiles));
+    let profiles = $state(applyCmsContent(clone(defaults.profiles)));
     let screenProfile = $state('desktop');
     let previewProfile = $state(null);
     let loading = $state(browser);
@@ -43,7 +70,8 @@ function createNoidSettings() {
                 const local = localStorage.getItem(STORAGE_KEY);
                 saved = local ? JSON.parse(local) : null;
             } else throw new Error(`Settings request failed: ${response.status}`);
-            if (saved?.profiles) profiles = normalize(saved.profiles, defaults.profiles);
+            if (saved?.profiles) profiles = applyCmsContent(normalize(saved.profiles, defaults.profiles));
+            else profiles = applyCmsContent(clone(defaults.profiles));
         } catch (error) {
             loadError = 'Could not load NOID settings.';
             console.error(loadError, error);
@@ -93,10 +121,12 @@ function createNoidSettings() {
 
     function resetProfile(mode = previewProfile || screenProfile) {
         profiles[mode] = clone(defaults.profiles[mode]);
+        profiles = applyCmsContent(profiles);
     }
 
     function resetAll() {
         profiles = clone(defaults.profiles);
+        profiles = applyCmsContent(profiles);
     }
 
     return {

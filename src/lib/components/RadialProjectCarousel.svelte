@@ -329,21 +329,21 @@
             {#if viewportMode === "widescreen"}
                 <button
                     class="nav-button"
-                    class:disabled={!canGoPrev}
-                    type="button"
-                    aria-label="Previous project"
-                    disabled={!canGoPrev}
-                    onclick={() => stepSpotlight(-1)}
-                >
-                    <span class="material-symbols-rounded">keyboard_arrow_up</span>
-                </button>
-                <button
-                    class="nav-button"
                     class:disabled={!canGoNext}
                     type="button"
                     aria-label="Next project"
                     disabled={!canGoNext}
                     onclick={() => stepSpotlight(1)}
+                >
+                    <span class="material-symbols-rounded">keyboard_arrow_up</span>
+                </button>
+                <button
+                    class="nav-button"
+                    class:disabled={!canGoPrev}
+                    type="button"
+                    aria-label="Previous project"
+                    disabled={!canGoPrev}
+                    onclick={() => stepSpotlight(-1)}
                 >
                     <span class="material-symbols-rounded">keyboard_arrow_down</span>
                 </button>

@@ -1,4 +1,4 @@
-image: /images/gallery_12_thumb.webp
+image: /images/gallery/gallery_12_thumb.webp
 class: electronics
 # Power Distribution
 

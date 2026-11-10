@@ -25,7 +25,7 @@ export async function POST({ request }) {
 
     const root = path.resolve(
         path.dirname(fileURLToPath(import.meta.url)),
-        "../../../../",
+        "../../../../../",
     );
     const target = path.join(root, TARGET);
 

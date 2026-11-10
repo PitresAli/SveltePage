@@ -1,0 +1,28 @@
+{
+  "title": "better computer interface",
+  "titleSize": 5.2,
+  "titleWeight": 315,
+  "titleColor": "#111111",
+  "images": [
+    "/images/projects/interface/interface-01.png",
+    "/images/gallery/gallery_2.png",
+    "/images/gallery/gallery_3.png",
+    "/images/gallery/gallery_4.png",
+    "/images/gallery/gallery_5.png",
+    "/images/gallery/gallery_6.png",
+    "/images/gallery/gallery_7.png",
+    "/images/gallery/gallery_8.png",
+    "/images/gallery/gallery_9.png",
+    "/images/gallery/gallery_10.png",
+    "/images/gallery/gallery_11.png",
+    "/images/gallery/gallery_12.png",
+    "/images/gallery/gallery_13.png"
+  ],
+  "gridOptions": {
+    "seam": 3,
+    "radius": 14,
+    "bevel": 18,
+    "lift": 10,
+    "shadow": 0.2
+  }
+}

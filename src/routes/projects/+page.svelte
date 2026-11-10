@@ -2,7 +2,7 @@
     import { onMount } from "svelte";
     import { browser } from "$app/environment";
     import { beforeNavigate, afterNavigate } from "$app/navigation";
-    import { MyProjects } from "$lib/projects";
+    import { visibleProjects as MyProjects } from "$lib/content/index.js";
     import PageHeader from "$lib/components/PageHeader.svelte";
     import RadialProjectCarousel from "$lib/components/RadialProjectCarousel.svelte";
     import ProjectCoverControls from "$lib/components/ProjectCoverControls.svelte";
@@ -123,10 +123,6 @@
         const titleMaxWidth = Math.round(
             frameWidth * (activeLayout.titleMaxWidthRatio ?? 0.5),
         );
-        const descriptionMaxWidth = Math.round(
-            frameWidth * (activeLayout.descriptionMaxWidthRatio ?? 0.42),
-        );
-
         const focusY = activeLayout.focusY ?? 0.56;
 
         return `
@@ -136,7 +132,6 @@
             --focus-y: ${focusY};
             --title-scale: ${activeLayout.titleScale ?? 1};
             --title-max-width: ${titleMaxWidth}px;
-            --description-max-width: ${descriptionMaxWidth}px;
         `;
     });
 
@@ -150,7 +145,7 @@
     });
 
     // Create combined projects array with BGCD tiles flanking the real projects
-    // Layout: 7 BGCD left | 5 real projects | 7 BGCD right
+    // Layout: 7 BGCD left | visible projects | 7 BGCD right
     const bgcdLeft = Array(7)
         .fill(null)
         .map((_, i) => ({
@@ -175,20 +170,23 @@
             glowColor: "transparent",
         }));
 
-    // Real projects are at indices 7-11 (5 projects)
-    const realProjects = MyProjects.slice(0, 5);
+    // Real projects occupy the center range, with the CMS controlling count/order.
+    const realProjects = MyProjects;
     const allProjects = [...bgcdLeft, ...realProjects, ...bgcdRight];
 
-    // Spotlight limits: only indices 7-11 (the 5 real projects) can be spotlighted
+    // Only real project records can be spotlighted.
     const SPOTLIGHT_START = 7;
-    const SPOTLIGHT_LIMIT = 5;
+    const SPOTLIGHT_LIMIT = realProjects.length;
 
     // Adjust initial index to account for BGCD offset
     let adjustedInitialIndex = $derived(storedInitialIndex + SPOTLIGHT_START);
 
     // Freeze state when navigating TO a project detail page
     beforeNavigate(({ to }) => {
-        if (to?.route.id?.includes("[projectpage]")) {
+        if (
+            to?.route.id?.includes("[projectpage]") ||
+            to?.url.pathname === "/projects/interface"
+        ) {
             // Navigating to a project detail page - freeze current state
             isFrozen = true;
             // Store the current spotlight index for return
@@ -207,7 +205,9 @@
     // Restore state when navigating back
     afterNavigate(({ from, type }) => {
         // Check if returning from a project detail page
-        const wasFromDetail = from?.route.id?.includes("[projectpage]");
+        const wasFromDetail =
+            from?.route.id?.includes("[projectpage]") ||
+            from?.url.pathname === "/projects/interface";
         const wasFrozen =
             typeof sessionStorage !== "undefined" &&
             sessionStorage.getItem("projectFrozenState") === "true";
@@ -314,9 +314,6 @@
                         {spotlightProject.title}
                     </h2>
                     <p class="project-year">{spotlightProject.year}</p>
-                    <p class="project-description">
-                        {spotlightProject.description}
-                    </p>
                 </div>
             {/key}
         </aside>
@@ -453,28 +450,6 @@
         z-index: 150;
     }
 
-    .back-button-container {
-        position: absolute;
-        top: 48px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 200;
-    }
-
-    .page-header {
-        position: absolute;
-        top: 48px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 200;
-        pointer-events: none;
-        padding-top: 60px;
-    }
-
-    .page-header h1 {
-        margin: 0;
-    }
-
     .spotlight-info {
         position: absolute;
         right: var(--info-right, 20%);
@@ -532,24 +507,8 @@
         text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
     }
 
-    .project-description {
-        font-size: 1.1rem;
-        line-height: 1.5;
-        color: rgba(255, 255, 255, 0.7);
-        margin: 0;
-        width: 100%;
-        max-width: 480px;
-        text-align: right;
-        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
-    }
-
     .mode-widescreen .project-year {
         margin-bottom: 19px;
-    }
-
-    .mode-widescreen .project-description {
-        font-size: 1.11rem;
-        line-height: 1.36;
     }
 
     .mode-widescreen .projects-frame::before {
@@ -614,12 +573,6 @@
         margin-bottom: 18px;
     }
 
-    .mode-square .project-description {
-        font-size: 1.29rem;
-        line-height: 1.55;
-        max-width: 100%;
-    }
-
     .mode-mobile .project-title {
         font-size: clamp(2rem, 9.6vw, 3.2rem);
         max-width: 76vw;
@@ -630,17 +583,6 @@
     .mode-mobile .project-year {
         font-size: 1rem;
         margin-bottom: 10px;
-    }
-
-    .mode-mobile .project-description {
-        font-size: clamp(0.92rem, 3.4vw, 1.12rem);
-        line-height: 1.35;
-        max-width: 100%;
-        line-clamp: 4;
-        display: -webkit-box;
-        -webkit-line-clamp: 4;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
     }
 
     .settings-toggle {
@@ -669,10 +611,6 @@
 
     /* Mobile breakpoints */
     @media (max-width: 768px) {
-        .page-header {
-            top: 32px;
-        }
-
         .spotlight-info {
             animation: fadeInInfoMobile 0.3s ease-out forwards;
         }
@@ -695,16 +633,9 @@
             height: 40px;
         }
 
-        .back-button-container {
-            top: 32px;
-        }
     }
 
     @media (max-width: 480px) {
-        .page-header {
-            top: 24px;
-        }
-
         .mode-mobile .project-title {
             font-size: clamp(2.1rem, 11vw, 3.4rem);
             max-width: 80vw;
@@ -712,14 +643,6 @@
     }
 
     @media (max-width: 640px) {
-        .back-button-container {
-            top: 16px;
-        }
-
-        .page-header {
-            top: 16px;
-            padding-top: 30px;
-        }
     }
 
     .skeleton-container {

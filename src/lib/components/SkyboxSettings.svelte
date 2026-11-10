@@ -1,4 +1,5 @@
 <script>
+    import ToolboxPanel from "./ToolboxPanel.svelte";
  import ToolboxNavigation from "./ToolboxNavigation.svelte";
     /**
      * Compact inspector for the /about skybox.
@@ -67,7 +68,8 @@
     ];
 </script>
 
-<aside class="panel">
+<ToolboxPanel label="Skybox settings">
+<aside class="panel toolbox-surface">
     <header>
         <div>
             <strong>skybox</strong>
@@ -125,25 +127,15 @@
         {/if}
     </footer>
 </aside>
+</ToolboxPanel>
 
 <style>
-    .panel {
-        position: fixed;
-        top: 1rem;
-        right: 1rem;
-        z-index: 60;
-        width: 17rem;
-        max-width: calc(100vw - 2rem);
-        max-height: calc(100vh - 2rem);
+    .panel { z-index: 60;
+
+
+
         display: flex;
-        flex-direction: column;
-        background: rgba(10, 10, 12, 0.86);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 0.6rem;
-        backdrop-filter: blur(12px);
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 0.7rem;
-    }
+        flex-direction: column; }
 
     header {
         display: flex;

@@ -1,4 +1,4 @@
-image: /images/gallery_10_thumb.webp
+image: /images/gallery/gallery_10_thumb.webp
 class: software
 # Control loop
 
