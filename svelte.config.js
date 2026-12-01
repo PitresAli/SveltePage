@@ -1,4 +1,10 @@
 import adapter from '@sveltejs/adapter-auto';
+import { mediaOrigin } from './src/lib/media.js';
+
+const mediaSources = [...new Set([
+	mediaOrigin(process.env.PUBLIC_R2_MEDIA_ORIGIN),
+	mediaOrigin(process.env.PUBLIC_R2_BASELINE_ORIGIN)
+].filter(Boolean))];
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -16,7 +22,8 @@ const config = {
 				'script-src-attr': ['unsafe-inline'],
 				'style-src': ['self', 'unsafe-inline', 'https://fonts.googleapis.com'],
 				'font-src': ['self', 'https://fonts.gstatic.com'],
-				'img-src': ['self', 'data:', 'blob:'],
+				'img-src': ['self', 'data:', 'blob:', ...mediaSources],
+				'media-src': ['self', ...mediaSources],
 				'connect-src': ['self'],
 				'object-src': ['none'],
 				'base-uri': ['self'],

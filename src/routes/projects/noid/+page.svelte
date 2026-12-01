@@ -8,6 +8,7 @@
     import NoidProcessNavigator from "$lib/components/NoidProcessNavigator.svelte";
     import NoidSettingsPanel from "$lib/components/NoidSettingsPanel.svelte";
     import { noidSettings } from "$lib/noidSettings.svelte.js";
+    import { publishedMediaPath } from "$lib/content/index.js";
 
     const cs = $derived(noidSettings.values);
 
@@ -66,7 +67,7 @@
         "/images/projects/projects/noid/hero.webp",
         "/images/projects/projects/noid/hero2.webp",
         "/images/projects/projects/noid/hero3.webp",
-    ];
+    ].map(publishedMediaPath);
     let currentHeroIndex = $state(0);
     let hasReachedBottom = $state(false);
     let heroTransitioning = $state(false);
@@ -125,7 +126,7 @@
         title: "noid",
         subtitle: "robotic humanoid design",
         year: "2024",
-        videoSrc: "/videos/projects/noid/FinalRender.webm",
+        videoSrc: publishedMediaPath("/videos/projects/noid/FinalRender.webm"),
         logoSrc: "/assets/projects/noid/Logo.svg",
         intro: cs.content.intro,
         tagline: cs.content.tagline,

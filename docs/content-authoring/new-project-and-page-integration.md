@@ -10,6 +10,28 @@ with write access to this repository. Open **Content** for page records and
 **Assets** for uploads and deletions. The editor saves changes to `main`.
 Remove references to an asset before deleting its file.
 
+## Choose where media belongs
+
+- For local experiments, use `static/_scratch/` and reference files as
+  `/_scratch/<filename>` while running the dev server. Git ignores this folder.
+- Preview uses `sveltepage-media-preview`. A preview CMS with its own password
+  writes to its deployment branch. Preview can display approved published
+  media through the read-only production media URL.
+- Production uses `sveltepage-media-production`. Upload only assets approved
+  for the public site. The Cloudflare Worker serves public reads from the
+  bucket, with a five-minute cache and byte-range support for videos.
+
+The Worker configuration is in `infra/cloudflare-media/wrangler.jsonc`. Both
+Workers run on `workers.dev`, so the site's Vercel DNS stays in place. Vercel
+scopes the public media origins and bucket settings to their respective
+environments.
+
+To enable the R2 location in Sveltia's **Assets** tab, configure
+`CMS_R2_ACCESS_KEY_ID` in the relevant Vercel environment using a Cloudflare
+Object Read & Write token restricted to that environment's bucket. Enter the
+matching Secret Access Key directly in Sveltia. Allow the exact CMS origin in
+the bucket's CORS settings if it isn't already present.
+
 ## Add a standard project
 
 Use the **Projects** collection at `/admin/`:

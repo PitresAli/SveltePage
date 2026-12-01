@@ -1,3 +1,5 @@
+import { env } from "$env/dynamic/public";
+import { mediaOrigin, projectAssetPath } from "../media.js";
 import aboutData from "./about.json";
 import argoChallengesData from "./argo-challenges.json";
 import argoDesignsData from "./argo-designs.json";
@@ -15,10 +17,22 @@ const asText = (value, fallback = "") =>
     typeof value === "string" ? value : fallback;
 const inRange = (value, fallback, min, max) =>
     Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+const externalMedia = mediaOrigin(env.PUBLIC_R2_MEDIA_ORIGIN);
+const baselineMedia = mediaOrigin(env.PUBLIC_R2_BASELINE_ORIGIN);
+const publishedMedia = new Set([
+    '/images/projects/projects/noid/hero.webp',
+    '/videos/0001-0150-trans-opt.webm',
+    '/videos/0001-0150-r-trans-opt.webm',
+    '/videos/cover-lastframe.png',
+    '/videos/projects/noid/FinalRender.webm'
+]);
+export const publishedMediaPath = value =>
+    baselineMedia && publishedMedia.has(value) ? baselineMedia + value : value;
+
 const assetPath = (value, fallback = "") =>
-    typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-        ? value
-        : fallback;
+    publishedMediaPath(projectAssetPath(value, externalMedia, import.meta.env.DEV)) ||
+    (baselineMedia && projectAssetPath(value, baselineMedia, import.meta.env.DEV)) ||
+    fallback;
 
 export const homeContent = {
     corners: (Array.isArray(homeData.corners) ? homeData.corners : []).map((item) => ({

@@ -2,6 +2,7 @@
     import { onMount, onDestroy } from "svelte";
     import { projectCoverSettings } from "$lib/projectCoverSettings.svelte.js";
     import { ticker } from "$lib/ticker.js";
+    import { publishedMediaPath } from "$lib/content/index.js";
 
     let {
         project,
@@ -47,10 +48,10 @@
 
     // Extract project properties with defaults
     let videoSrc = $derived(
-        project?.videoSrc || "/videos/0001-0150-trans-opt.webm",
+        project?.videoSrc || publishedMediaPath("/videos/0001-0150-trans-opt.webm"),
     );
     let videoReverseSrc = $derived(
-        project?.videoReverseSrc || "/videos/0001-0150-r-trans-opt.webm",
+        project?.videoReverseSrc || publishedMediaPath("/videos/0001-0150-r-trans-opt.webm"),
     );
     let hueRotate = $derived(project?.hueRotate || 0);
     let glowColor = $derived(project?.glowColor || "rgba(139, 0, 0, 0.6)");
@@ -515,6 +516,7 @@
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                     bind:this={videoForward}
+                    crossorigin="anonymous"
                     src={videoSrc}
                     muted
                     playsinline
@@ -526,6 +528,7 @@
                 <!-- svelte-ignore a11y_media_has_caption -->
                 <video
                     bind:this={videoReverse}
+                    crossorigin="anonymous"
                     src={videoReverseSrc}
                     muted
                     playsinline
