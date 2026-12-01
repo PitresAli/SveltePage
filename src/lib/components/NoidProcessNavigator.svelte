@@ -466,7 +466,7 @@
     // Heights including a cell that has been opened up. Layout runs off these,
     // so opening a cell pushes the ones after it along instead of growing over
     // the top of them.
-    let Hexp = $derived(H.map((h, i) => h * cellScaleYArr[i]));
+    let Hexp = $derived(H.map((h, i) => h * (cellScaleYArr[i] ?? 1)));
 
     // Half the total growth, used to slide the whole stack back so the opening
     // is shared evenly: cells above move up, cells below move down, and the
