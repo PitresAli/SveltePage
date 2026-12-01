@@ -4,6 +4,12 @@ The CMS is the content editor for supported page structures; Svelte components
 remain responsible for layout and behavior. Include the CMS work in the same
 change that adds a project or page feature.
 
+On production, open `/admin` with username `editor` and the password stored
+in Vercel as `CMS_PASSWORD`. Then use Sveltia's GitHub access-token sign-in
+with write access to this repository. Open **Content** for page records and
+**Assets** for uploads and deletions. The editor saves changes to `main`.
+Remove references to an asset before deleting its file.
+
 ## Add a standard project
 
 Use the **Projects** collection at `/admin/`:
@@ -35,7 +41,7 @@ and `/projects/interface`. Keep each matching slug when reusing one of those
 pages. Edit the corresponding page collection as well as the Projects record.
 If you intend to change a custom slug or add another project that needs the same
 special renderer, update its route/renderer and add an explicit route mapping;
-update the **Detail page template** options in `static/admin/config.yml` in the
+update the **Detail page template** options in `src/lib/server/cms/config.yml` in the
 same change. The selector chooses among renderers that already exist; adding an
 option by itself does not create a Svelte route.
 
@@ -45,7 +51,7 @@ option by itself does not create a Svelte route.
 2. Create a JSON content model under `src/lib/content/` (for example,
    `src/lib/content/projects/<slug>.json`) with required fields, safe defaults,
    optional fields, allowed modes, and ordering rules.
-3. Add a matching singleton or list collection in `static/admin/config.yml`.
+3. Add a matching singleton or list collection in `src/lib/server/cms/config.yml`.
    Use labels the editor can understand, fields that match the renderer, and
    media fields only for media the renderer supports. Add the new template to
    the Projects collection options when projects should select it.
