@@ -4,6 +4,9 @@ backend:
   branch: main
   auth_methods: [token]
 
+publish_mode: preview
+site_url: https://www.pitresali.com
+
 # Keep the full static asset catalogue and map page uploads to their canonical folders.
 media_folder: /static
 public_folder: /
@@ -16,6 +19,7 @@ collections:
     files:
     - name: home
       label: Home page
+      preview_path: '/'
       file: src/lib/content/home.json
       fields:
       - name: corners
@@ -40,6 +44,7 @@ collections:
     files:
     - name: about
       label: About page
+      preview_path: about
       file: src/lib/content/about.json
       fields:
       - name: paragraphs
@@ -57,6 +62,7 @@ collections:
     files:
     - name: projects
       label: Project list
+      preview_path: projects
       file: src/lib/content/projects.json
       fields:
       - name: items
@@ -95,6 +101,7 @@ collections:
     files:
     - name: gallery
       label: Gallery items
+      preview_path: pictures
       file: src/lib/content/gallery.json
       fields:
       - name: items
@@ -117,6 +124,7 @@ collections:
     files:
     - name: noid
       label: NOID page
+      preview_path: projects/noid
       file: src/lib/content/noid.json
       fields:
       - { name: intro, label: Intro, widget: text, required: false }
@@ -158,6 +166,7 @@ collections:
     files:
     - name: argo
       label: ARGO navigation
+      preview_path: projects/argo
       file: src/lib/content/argo.json
       fields:
       - { name: title, label: Page title, widget: string }
@@ -180,6 +189,7 @@ collections:
     files:
     - name: argo-challenges
       label: Challenge cells
+      preview_path: projects/argo
       file: src/lib/content/argo-challenges.json
       fields:
       - name: items
@@ -205,6 +215,7 @@ collections:
     files:
     - name: argo-designs
       label: Design decisions
+      preview_path: projects/argo
       file: src/lib/content/argo-designs.json
       fields:
       - name: items
@@ -227,6 +238,7 @@ collections:
     files:
     - name: argo-log
       label: Build log entries
+      preview_path: projects/argo
       file: src/lib/content/argo-log.json
       fields:
       - name: items
@@ -247,6 +259,7 @@ collections:
     files:
     - name: interface
       label: Interface page
+      preview_path: projects/interface
       file: src/lib/content/interface.json
       fields:
       - { name: title, label: Page title, widget: string }
@@ -273,6 +286,7 @@ collections:
     files:
     - name: contact
       label: Contact details
+      preview_path: contact
       file: src/lib/content/contact.json
       fields:
       - name: profiles

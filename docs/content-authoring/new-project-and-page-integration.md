@@ -4,11 +4,22 @@ The CMS is the content editor for supported page structures; Svelte components
 remain responsible for layout and behavior. Include the CMS work in the same
 change that adds a project or page feature.
 
-On production, open `/admin` with username `editor` and the password stored
-in Vercel as `CMS_PASSWORD`. Then use Sveltia's GitHub access-token sign-in
-with write access to this repository. Open **Content** for page records and
-**Assets** for uploads and deletions. The editor saves changes to `main`.
-Remove references to an asset before deleting its file.
+On production, sign in at `/admin` with your Sveltia account. Open **Content**
+for page records. **Save** creates or updates a draft branch. **View Preview**
+opens the Vercel build when it's ready. **Publish** merges that draft into
+`main` and triggers the production build. Use the email verified on the GitHub
+account connected to Vercel so Vercel can authorize your deploys.
+
+Upload a small image from the entry's image field to include it in the draft's
+Git changes. For R2, upload the replacement under a new filename, select it in
+the draft, and keep the previous object until you've checked the published
+page. Replacing, moving, or deleting an existing R2 object in **Assets** takes
+effect separately from publishing the page.
+
+The site build checks CMS media references. For a missing image, upload it in
+the draft or choose an existing one, then save again and check the new preview.
+A failed build leaves the previous production deployment live. Pull the latest
+`main` before editing published content locally to pick up any CMS changes.
 
 ## Choose where media belongs
 

@@ -1,3 +1,11 @@
+export const mirroredMediaPaths = new Set([
+    '/images/projects/projects/noid/hero.webp',
+    '/videos/0001-0150-trans-opt.webm',
+    '/videos/0001-0150-r-trans-opt.webm',
+    '/videos/cover-lastframe.png',
+    '/videos/projects/noid/FinalRender.webm'
+]);
+
 export function mediaOrigin(value) {
     try {
         const url = new URL(value);

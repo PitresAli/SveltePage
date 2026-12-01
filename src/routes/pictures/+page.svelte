@@ -164,21 +164,9 @@
 </script>
 
 <svelte:head>
-    <!-- Preload only the most critical images (first 2) for initial render -->
-    <link
-        rel="preload"
-        as="image"
-        href="/images/gallery/game_thumb.webp"
-        fetchpriority="high"
-        crossorigin="anonymous"
-    />
-    <link
-        rel="preload"
-        as="image"
-        href="/images/gallery/gallery_2_thumb.webp"
-        fetchpriority="high"
-        crossorigin="anonymous"
-    />
+    {#each photos.slice(0, 2) as photo}
+        <link rel="preload" as="image" href={photo.src} fetchpriority="high" crossorigin="anonymous" />
+    {/each}
 </svelte:head>
 
 <!-- Content area -->

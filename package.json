@@ -5,7 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev --host 127.0.0.1",
-		"build": "vite build",
+		"build": "node scripts/check-cms-media.mjs && vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"share": "echo Public IP for password: && (curl -4 icanhazip.com || echo 'Could not fetch IP') && npx localtunnel --port 5173",
