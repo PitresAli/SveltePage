@@ -1,5 +1,5 @@
 <script>
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import * as THREE from 'three';
 
     let {
@@ -69,7 +69,7 @@
     let earthMesh, cloudsMesh, contactTextMesh, innerAtmoMesh, outerAtmoMesh;
     let directionalLight, ambientLightObj;
     let mounted = false;
-    let renderRequested = false;
+    let renderFrame = null;
     let revealProgress = $state(0);
     let scaleRevealProgress = $state(0);
     let revealStartedAt = 0;
@@ -88,12 +88,15 @@
     let contactMaskCanvas, contactMaskContext;
     let contactHitCanvas, contactHitContext;
     let contactMaskDirty = true;
+    let contactBoundsDirty = true;
+    let contactBounds = [];
     let contactMaskVersion = 0;
     const contactFontCache = new Map();
 
     let animatedRotationY = 0;
     let animatedCloudRotation = 0;
     let lastTime = 0;
+    let lastRealtimeMinute = null;
 
     const textureLoader = new THREE.TextureLoader();
     let textures = {};
@@ -435,6 +438,7 @@
     async function updateContactGeometry() {
         if (!contactTextMesh) return;
         const version = ++contactGeometryVersion;
+        contactBoundsDirty = true;
         disposeContactGeometry();
         contactTextMesh.visible = !!contactText?.enabled;
         if (!contactText?.enabled) {
@@ -489,6 +493,7 @@
                 contactTextMesh.add(lineGroup);
             });
             contactMaskDirty = true;
+            contactBoundsDirty = true;
             requestRender();
         } catch (error) {
             console.error(error);
@@ -500,6 +505,7 @@
         const hover = lineGroup.userData.hoverValue ?? 0;
         if (!material?.uniforms || hover <= 0.0001) return point;
         const scale = material.uniforms.uStretchScale.value;
+        if (scale.x === 1 && scale.y === 1) return point;
         const pivot = material.uniforms.uStretchPivot.value;
         const radius = point.length();
         let longitude = Math.atan2(point.x, point.z);
@@ -546,9 +552,8 @@
     }
 
     function requestRender() {
-        if (!renderRequested && mounted) {
-            renderRequested = true;
-            requestAnimationFrame(render);
+        if (renderFrame === null && mounted) {
+            renderFrame = requestAnimationFrame(render);
         }
     }
 
@@ -575,8 +580,10 @@
             lineGroup.userData.hoverTarget = target;
             const current = lineGroup.userData.hoverValue ?? 0;
             const next = current + (target - current) * hoverStep;
-            lineGroup.userData.hoverValue = Math.abs(target - next) < 0.002 ? target : next;
-            if (lineGroup.userData.hoverValue !== target) animating = true;
+            const hover = Math.abs(target - next) < 0.002 ? target : next;
+            lineGroup.userData.hoverValue = hover;
+            if (hover !== current && (contactHover?.stretchEnabled ?? true)) contactBoundsDirty = true;
+            if (hover !== target) animating = true;
             material.uniforms.uHover.value = lineGroup.userData.hoverValue;
             material.uniforms.uHoverIntensity.value = contactHover?.innerGlowOpacity ?? 0.72;
             material.uniforms.uShimmerEnabled.value = contactHover?.shimmerEnabled === false ? 0 : 1;
@@ -625,7 +632,7 @@
     }
 
     function render(time) {
-        renderRequested = false;
+        renderFrame = null;
         if (revealPending) {
             revealStartedAt = time;
             revealPending = false;
@@ -635,24 +642,25 @@
             const linearProgress = Math.min(1, (time - revealStartedAt) / Math.max(fadeDuration, 100));
             revealProgress = linearProgress * linearProgress * (3 - 2 * linearProgress);
         }
-        if (scaleRevealEnabled && revealStartedAt > 0 && scaleRevealProgress < 1) {
+        const scaleAnimating = scaleRevealEnabled && revealStartedAt > 0 && scaleRevealProgress < 1;
+        if (scaleAnimating) {
             const linearScaleProgress = Math.min(1, (time - revealStartedAt) / Math.max(scaleRevealDuration, 100));
             scaleRevealProgress = linearScaleProgress * linearScaleProgress * (3 - 2 * linearScaleProgress);
-            updateScene();
         }
 
         if (!lastTime) lastTime = time;
         const dt = time - lastTime;
         lastTime = time;
 
-        if (speedY !== 0) {
+        if (speedY !== 0 || cloudSpeed !== 0) {
             animatedRotationY += (speedY * 0.0001) * dt;
-            updateScene();
+            animatedCloudRotation += (cloudSpeed * 0.0001) * dt;
         }
 
-        if (cloudSpeed !== 0) {
-            animatedCloudRotation += (cloudSpeed * 0.0001) * dt;
+        if (scaleAnimating || (timeMode === "realtime" && Math.floor(Date.now() / 60000) !== lastRealtimeMinute)) {
             updateScene();
+        } else if (speedY !== 0 || cloudSpeed !== 0) {
+            updateSceneRotation();
         }
 
         const contactEffectsAnimating = updateContactMaterialUniforms(time, dt);
@@ -661,10 +669,15 @@
         if (renderer && scene && camera) {
             renderer.render(scene, camera);
             if (refractionEnabled && contactMaskDirty) renderContactMask();
+            // The globe and clouds rotate independently of the contact text.
+            if (contactBoundsDirty) {
+                contactBounds = projectContactBounds();
+                contactBoundsDirty = false;
+            }
             onupdate({
                 texturesLoaded,
                 revealProgress,
-                contactBounds: projectContactBounds(),
+                contactBounds,
                 contactMask: contactMaskCanvas,
                 contactHitMap: contactHitCanvas,
                 contactMaskVersion
@@ -702,8 +715,19 @@
         assign(materials.clouds?.userData?.shader);
     }
 
+    function updateSceneRotation() {
+        const earthRotation = THREE.MathUtils.degToRad(rotationY) + animatedRotationY;
+        const cloudOffset = THREE.MathUtils.degToRad(cloudRotation) + animatedCloudRotation;
+        if (earthMesh) earthMesh.rotation.y = earthRotation;
+        if (cloudsMesh) cloudsMesh.rotation.y = earthRotation + cloudOffset;
+        const earthShader = materials.earth?.userData.shader;
+        if (earthShader) earthShader.uniforms.uCloudRotation.value = cloudOffset;
+    }
+
     function updateScene() {
         if (!mounted || !scene) return;
+        contactBoundsDirty = true;
+        if (refractionEnabled) contactMaskDirty = true;
 
         const aspect = window.innerWidth / window.innerHeight;
 
@@ -748,11 +772,8 @@
             tiltGroup.rotation.z = tiltZ * Math.PI / 180;
         }
 
-        if (earthMesh) earthMesh.rotation.y = (rotationY * Math.PI / 180) + animatedRotationY;
-        if (cloudsMesh) {
-            cloudsMesh.rotation.y = (rotationY * Math.PI / 180) + animatedRotationY + (cloudRotation * Math.PI / 180) + animatedCloudRotation;
-            cloudsMesh.scale.setScalar(cloudSize);
-        }
+        updateSceneRotation();
+        if (cloudsMesh) cloudsMesh.scale.setScalar(cloudSize);
 
         // Lighting
         ambientLightObj.intensity = ambientLight;
@@ -762,6 +783,7 @@
         let hour = manualHour;
         if (timeMode === "realtime") {
             const now = new Date();
+            lastRealtimeMinute = Math.floor(now.getTime() / 60000);
             hour = now.getHours() + now.getMinutes() / 60;
         }
 
@@ -781,7 +803,6 @@
             s.uniforms.uNightContrast.value = nightContrast;
             s.uniforms.uNightVibrancy.value = nightVibrancy;
             s.uniforms.uNightHue.value = nightHue;
-            s.uniforms.uCloudRotation.value = (cloudRotation * Math.PI / 180) + animatedCloudRotation;
         }
 
         if (materials.earth) {
@@ -867,6 +888,7 @@
 
         const loadingManager = new THREE.LoadingManager();
         loadingManager.onLoad = () => {
+            if (!mounted) return;
             texturesLoaded = true;
             applyTextures();
             scheduleReveal();
@@ -983,15 +1005,28 @@
                         for (int i = 0; i < 4; i++) { value += amplitude * liquidNoise(p * frequency); frequency *= 2.0; amplitude *= 0.5; }
                         return value;
                      }
+                     // The day, cloud-shadow and city-light maps share sphere UVs.
+                     // Cache the field within this fragment; each map keeps its own influence.
+                     bool liquidFieldReady = false;
+                     vec2 liquidFieldUv;
+                     vec3 liquidFieldDirection;
+                     vec3 liquidFieldWarp;
+
                      vec2 liquidTextureUv(vec2 uv, float influence) {
                         if (uLiquidTextureEnabled < 0.5 || influence <= 0.0001) return uv;
                         const float PI = 3.14159265359;
-                        vec3 rd = vec3(cos((uv.y - .5) * PI) * cos((uv.x - .5) * 2.0 * PI), sin((uv.y - .5) * PI), cos((uv.y - .5) * PI) * sin((uv.x - .5) * 2.0 * PI));
-                        vec3 samplePoint = rd * max(uLiquidTextureFrequency, .05);
-                        float t = uLiquidTextureTime * uLiquidTextureSpeed;
-                        vec3 warp = vec3(liquidFbm(samplePoint + t * .5), liquidFbm(samplePoint - t * .3 + vec3(100.)), liquidFbm(samplePoint + t * .2 + vec3(-50.))) * 2.0 - 1.0;
-                        if (uLiquidTextureComplexity > 1.0) warp += (vec3(liquidFbm(samplePoint + warp * uLiquidTextureComplexity), liquidFbm(samplePoint - warp * uLiquidTextureComplexity + vec3(100.)), liquidFbm(samplePoint + warp * uLiquidTextureComplexity + vec3(-50.))) * 2.0 - 1.0);
-                        rd = normalize(rd + warp * uLiquidTextureAmount * influence * .5);
+                        if (!liquidFieldReady || any(notEqual(uv, liquidFieldUv))) {
+                            vec3 rd = vec3(cos((uv.y - .5) * PI) * cos((uv.x - .5) * 2.0 * PI), sin((uv.y - .5) * PI), cos((uv.y - .5) * PI) * sin((uv.x - .5) * 2.0 * PI));
+                            vec3 samplePoint = rd * max(uLiquidTextureFrequency, .05);
+                            float t = uLiquidTextureTime * uLiquidTextureSpeed;
+                            vec3 warp = vec3(liquidFbm(samplePoint + t * .5), liquidFbm(samplePoint - t * .3 + vec3(100.)), liquidFbm(samplePoint + t * .2 + vec3(-50.))) * 2.0 - 1.0;
+                            if (uLiquidTextureComplexity > 1.0) warp += (vec3(liquidFbm(samplePoint + warp * uLiquidTextureComplexity), liquidFbm(samplePoint - warp * uLiquidTextureComplexity + vec3(100.)), liquidFbm(samplePoint + warp * uLiquidTextureComplexity + vec3(-50.))) * 2.0 - 1.0);
+                            liquidFieldReady = true;
+                            liquidFieldUv = uv;
+                            liquidFieldDirection = rd;
+                            liquidFieldWarp = warp;
+                        }
+                        vec3 rd = normalize(liquidFieldDirection + liquidFieldWarp * uLiquidTextureAmount * influence * .5);
                         return vec2(atan(rd.z, rd.x) / (2.0 * PI) + .5, asin(clamp(rd.y, -1., 1.)) / PI + .5);
                      }
                     ` + shader.fragmentShader;
@@ -1362,6 +1397,8 @@
         }, 60000);
 
         return () => {
+            mounted = false;
+            if (renderFrame !== null) cancelAnimationFrame(renderFrame);
             if (resizeFrame) cancelAnimationFrame(resizeFrame);
             clearInterval(timeInterval);
             clearTimeout(revealTimer);
@@ -1370,6 +1407,11 @@
             if (renderer) {
                 contactGeometryVersion++;
                 disposeContactGeometry();
+                earthMesh.geometry.dispose();
+                cloudsMesh.geometry.dispose();
+                innerAtmoMesh.geometry.dispose();
+                for (const material of Object.values(materials)) material.dispose();
+                for (const texture of Object.values(textures)) texture.dispose();
                 renderer.dispose();
                 container?.removeChild(renderer.domElement);
             }
@@ -1412,15 +1454,16 @@
             liquidTextureEnabled, liquidTextureAmount, liquidTextureFrequency, liquidTextureSpeed, liquidTextureDirection, liquidTextureComplexity,
             liquidDayAmount, liquidNightAmount, liquidCloudAmount,
             revealDelay, fadeDuration, scaleRevealEnabled, scaleRevealFrom,
-            scaleRevealTo, scaleRevealDuration, scaleRevealProgress
+            scaleRevealTo, scaleRevealDuration
         ];
-        if (refractionEnabled) contactMaskDirty = true;
-        updateScene();
+        // The render loop handles scale progress; this effect handles settings.
+        untrack(updateScene);
     });
 
     $effect(() => {
         const _ = [contactHoverIndex, JSON.stringify(contactSun), JSON.stringify(contactHover)];
         if (mounted) {
+            contactBoundsDirty = true;
             updateContactMaterialUniforms(performance.now(), 0, false);
             requestRender();
         }

@@ -20,6 +20,7 @@
     let canvas = $state();
     let width, height, pixelRatio = 1;
     let stars = [];
+    let context, gradient;
     let animationFrame;
     let mounted = false;
     let readySent = false;
@@ -47,10 +48,11 @@
         const rotated = rgb.map((v, i) => v * co + (rgb[(i + 2) % 3] - rgb[(i + 1) % 3]) * si + mean * (1 - co));
         const luma = rotated[0] * .2126 + rotated[1] * .7152 + rotated[2] * .0722;
         const [r,g,b] = rotated.map(v => Math.round(Math.max(0, Math.min(255, luma + (v - luma) * saturation))));
-        return {r,g,b};
+        return `rgba(${r}, ${g}, ${b}, `;
     }
 
     function generateStars() {
+        const palette = colors.map(gradeStar);
         stars = Array.from({ length: Math.max(0, Math.round(density)) }, (_, index) => {
             const colorIdx = random(index, 4) < colorVariation
                 ? Math.floor(random(index, 5) * colors.length)
@@ -63,7 +65,7 @@
                 size,
                 speedFactor,
                 baseOpacity: minBrightness + random(index, 3) * (maxBrightness - minBrightness),
-                color: gradeStar(colors[colorIdx]),
+                color: palette[colorIdx],
                 phase: random(index, 6) * Math.PI * 2,
                 frequencyFactor: random(index, 7) * 0.5 + 0.5
             };
@@ -71,7 +73,7 @@
     }
 
     function resizeCanvas() {
-        if (!canvas) return;
+        if (!canvas || !context) return;
         width = window.innerWidth;
         height = window.innerHeight;
         pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -79,6 +81,13 @@
         canvas.height = Math.round(height * pixelRatio);
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        gradient = context.createRadialGradient(
+            width / 2, height / 2, 0,
+            width / 2, height / 2, Math.max(width, height) * 0.8
+        );
+        gradient.addColorStop(0, "#060609");
+        gradient.addColorStop(1, "#000000");
         onupdate();
         if (!(active && ((twinkleIntensity > 0 && twinkleSpeed > 0) || Math.abs(speedX) > 0.00001))) draw();
     }
@@ -93,30 +102,21 @@
 
     function drawStar(ctx, x, y, star, opacity) {
         if (star.size > 1.2) {
-            ctx.fillStyle = `rgba(${star.color.r}, ${star.color.g}, ${star.color.b}, ${opacity * 0.35})`;
+            ctx.fillStyle = `${star.color}${opacity * 0.35})`;
             ctx.beginPath();
             ctx.arc(x, y, star.size * 2.2, 0, Math.PI * 2);
             ctx.fill();
         }
-        ctx.fillStyle = `rgba(${star.color.r}, ${star.color.g}, ${star.color.b}, ${opacity})`;
+        ctx.fillStyle = `${star.color}${opacity})`;
         ctx.beginPath();
         ctx.arc(x, y, star.size, 0, Math.PI * 2);
         ctx.fill();
     }
 
     function draw() {
-        if (!canvas) return;
-        const ctx = canvas.getContext("2d", { alpha: false });
-        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-        
-        // Draw gradient background
-        const grad = ctx.createRadialGradient(
-            width / 2, height / 2, 0,
-            width / 2, height / 2, Math.max(width, height) * 0.8
-        );
-        grad.addColorStop(0, "#060609");
-        grad.addColorStop(1, "#000000");
-        ctx.fillStyle = grad;
+        const ctx = context;
+        if (!ctx || !gradient) return;
+        ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, width, height);
 
         const time = Date.now() * 0.001;
@@ -153,6 +153,8 @@
 
     onMount(() => {
         mounted = true;
+        context = canvas.getContext("2d", { alpha: false });
+        if (!context) return;
         init();
         window.addEventListener("resize", resizeCanvas);
         return () => {
