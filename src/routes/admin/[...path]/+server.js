@@ -16,8 +16,13 @@ const headers = {
 
 const digest = value => createHash('sha256').update(value).digest();
 
-function cmsConfig(branch) {
-    const yaml = config.replace(/^  branch: main$/m, () => `  branch: ${JSON.stringify(branch)}`);
+function cmsConfig(branch, additionsOrigin) {
+    let yaml = config.replace(/^  branch: main$/m, () => `  branch: ${JSON.stringify(branch)}`);
+    if (additionsOrigin) {
+        yaml = yaml.replace(/^  auth_methods: \[token\]$/m, () =>
+            `  auth_type: additions\n  base_url: ${JSON.stringify(additionsOrigin)}`
+        );
+    }
     const { CMS_R2_ACCOUNT_ID, CMS_R2_BUCKET, CMS_R2_ACCESS_KEY_ID } = env;
     const publicUrl = mediaOrigin(publicEnv.PUBLIC_R2_MEDIA_ORIGIN);
     if (!CMS_R2_ACCOUNT_ID || !CMS_R2_BUCKET || !CMS_R2_ACCESS_KEY_ID || !publicUrl) return yaml;
@@ -33,13 +38,33 @@ function cmsConfig(branch) {
 
 export function GET({ request, params }) {
     const file = params.path;
-    if (file !== 'index.html' && file !== 'config.yml') {
+    const setup = file === 'setup.html' || file === 'setup-config.yml';
+    const isIndex = file === 'index.html' || file === 'setup.html';
+    if (!isIndex && file !== 'config.yml' && file !== 'setup-config.yml') {
+        return new Response('Not found', { status: 404, headers });
+    }
+
+    const preview = env.VERCEL_ENV === 'preview';
+    const branch = preview ? env.VERCEL_GIT_COMMIT_REF : 'main';
+    const additionsOrigin = preview ? '' : mediaOrigin(env.CMS_ADDITIONS_ORIGIN);
+    const additionsActive = additionsOrigin && env.CMS_ADDITIONS_ACTIVE === 'true';
+    if (setup && (!additionsOrigin || additionsActive)) {
         return new Response('Not found', { status: 404, headers });
     }
 
     const password = env.CMS_PASSWORD;
-    const preview = env.VERCEL_ENV === 'preview';
-    const branch = preview ? env.VERCEL_GIT_COMMIT_REF : 'main';
+    if (!additionsActive) {
+        const denied = checkPassword(request, password, branch, preview);
+        if (denied) return denied;
+    }
+
+    const html = setup ? index.replace('/admin/config.yml', '/admin/setup-config.yml') : index;
+    return new Response(isIndex ? html : cmsConfig(branch, setup || additionsActive ? additionsOrigin : ''), {
+        headers: { ...headers, 'Content-Type': isIndex ? 'text/html; charset=utf-8' : 'application/yaml; charset=utf-8' }
+    });
+}
+
+function checkPassword(request, password, branch, preview) {
     if (!password || !branch || (preview && branch === 'main')) {
         return new Response('The content editor is unavailable.', { status: 503, headers });
     }
@@ -52,9 +77,4 @@ export function GET({ request, params }) {
             headers: { ...headers, 'WWW-Authenticate': 'Basic realm="SveltePage CMS", charset="UTF-8"' }
         });
     }
-
-    const isIndex = file === 'index.html';
-    return new Response(isIndex ? index : cmsConfig(branch), {
-        headers: { ...headers, 'Content-Type': isIndex ? 'text/html; charset=utf-8' : 'application/yaml; charset=utf-8' }
-    });
 }
