@@ -36,6 +36,11 @@ function normalize(settings, base) {
 }
 
 function migrateProfile(settings) {
+ settings.bloom ??= {};
+ for (const layer of ["stars", "planet", "clouds", "atmosphere", "text"]) {
+  const amount = settings.bloom[layer];
+  settings.bloom[layer] = Number.isFinite(amount) ? Math.min(2, Math.max(0, amount)) : 0;
+ }
  const planet=settings.planet;
  planet.scaleRevealVersion=1;
  planet.scaleRevealEnabled ??= true;

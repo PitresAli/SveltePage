@@ -1,6 +1,7 @@
 <script>
     import { onMount, untrack } from "svelte";
     import * as THREE from 'three';
+    import { createContactBloom } from '$lib/contactBloom.js';
 
     let {
         enabled = true,
@@ -58,12 +59,14 @@
         contactSun = null,
         contactHover = null,
         refractionEnabled = false,
+        bloom = null,
         onupdate = () => {}
     } = $props();
 
     let container = $state();
     let texturesLoaded = $state(false);
     let renderer, scene, camera;
+    let bloomPass, bloomLayers;
     let perspCam, orthoCam;
     let tiltGroup;
     let earthMesh, cloudsMesh, contactTextMesh, innerAtmoMesh, outerAtmoMesh;
@@ -668,6 +671,10 @@
 
         if (renderer && scene && camera) {
             renderer.render(scene, camera);
+            if (bloom && bloomLayers.some(({ key, object }) => bloom[key] > 0 && object.visible)) {
+                bloomPass ??= createContactBloom(renderer);
+                bloomPass.render(scene, camera, bloomLayers, bloom);
+            }
             if (refractionEnabled && contactMaskDirty) renderContactMask();
             // The globe and clouds rotate independently of the contact text.
             if (contactBoundsDirty) {
@@ -848,7 +855,7 @@
         perspCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
         orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
 
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: refractionEnabled });
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: refractionEnabled });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -955,6 +962,14 @@
                 shader.uniforms.uLiquidNightAmount = { value: liquidNightAmount };
                 shader.uniforms.uLiquidCloudAmount = { value: liquidCloudAmount };
 
+                // The canvas and bloom target compile separate variants. Share the
+                // custom values so both variants follow the same live scene settings.
+                const previousShader = materials.earth.userData.shader;
+                if (previousShader) {
+                    for (const [key, uniform] of Object.entries(previousShader.uniforms)) {
+                        if (/^u[A-Z]/.test(key) || key === 'tClouds') shader.uniforms[key] = uniform;
+                    }
+                }
                 materials.earth.userData.shader = shader;
 
                 // Prepend uniforms to fragment shader
@@ -1039,31 +1054,28 @@
                         vec2 dayUv = liquidTextureUv(vMapUv, uLiquidDayAmount);
                         vec4 sampledDiffuseColor = texture2D(map, dayUv);
                         diffuseColor *= sampledDiffuseColor;
-                        // Sample cloud texture to create shadows on the surface
-                        vec2 cloudUv = liquidTextureUv(vMapUv, uLiquidCloudAmount);
-                        cloudUv.x -= uCloudRotation / (2.0 * 3.14159265);
-                        float cloudShadow = texture2D(tClouds, cloudUv).r;
-
-                        // Fake parallax offset based on sun direction
-                        vec3 wNorm = normalize((viewMatrix * vec4(vNormal, 0.0)).xyz * -1.0); // Rough approximation for world normal
-                        float sDot = dot(wNorm, normalize(uSunDirection));
-
-                        // Darken diffuse where clouds are (only on sunlit side)
-                        float shadowIntensity = cloudShadow * smoothstep(-0.2, 0.2, sDot) * 0.6;
-                        diffuseColor.rgb *= 1.0 - shadowIntensity;
-
-                        // Apply Day Vibrancy
-                        float dayLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-                        diffuseColor.rgb = mix(vec3(dayLuma), diffuseColor.rgb, uDayVibrancy);
-
-                        // Apply Day Contrast (centered around 0.5)
-                        diffuseColor.rgb = ((diffuseColor.rgb - 0.5) * max(uContrast, 0.0)) + 0.5;
-
-                        // Apply Day Brightness
-                        diffuseColor.rgb *= uBrightness;
-
-                        // Clamp to prevent negative diffuse colors (which cause magenta/cyan lighting glitches)
-                        diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.0);
+                        if (uBrightness == 0.0) {
+                            diffuseColor.rgb = vec3(0.0);
+                        } else {
+                            float dayContrast = max(uContrast, 0.0);
+                            if (dayContrast == 0.0) {
+                                diffuseColor.rgb = vec3(0.5);
+                            } else {
+                                // Cloud shadows only contribute on the lit side.
+                                vec3 wNorm = normalize((viewMatrix * vec4(vNormal, 0.0)).xyz * -1.0);
+                                float shadowWeight = smoothstep(-0.2, 0.2, dot(wNorm, normalize(uSunDirection)));
+                                if (shadowWeight > 0.0) {
+                                    vec2 cloudUv = liquidTextureUv(vMapUv, uLiquidCloudAmount);
+                                    cloudUv.x -= uCloudRotation / (2.0 * 3.14159265);
+                                    float cloudShadow = texture2D(tClouds, cloudUv).r;
+                                    diffuseColor.rgb *= 1.0 - cloudShadow * shadowWeight * 0.6;
+                                }
+                                float dayLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+                                diffuseColor.rgb = mix(vec3(dayLuma), diffuseColor.rgb, uDayVibrancy);
+                                diffuseColor.rgb = ((diffuseColor.rgb - 0.5) * dayContrast) + 0.5;
+                            }
+                            diffuseColor.rgb = clamp(diffuseColor.rgb * uBrightness, 0.0, 1.0);
+                        }
                     #endif
                     `
                 );
@@ -1087,17 +1099,6 @@
                     '#include <emissivemap_fragment>',
                     `
                     #ifdef USE_EMISSIVEMAP
-                        vec4 emissiveColor = texture2D(emissiveMap, liquidTextureUv(vEmissiveMapUv, uLiquidNightAmount));
-
-                        // Apply Night Vibrancy
-                        emissiveColor.rgb = textureHue(emissiveColor.rgb, uNightHue);
-                        float nightLuma = dot(emissiveColor.rgb, vec3(0.299, 0.587, 0.114));
-                        emissiveColor.rgb = mix(vec3(nightLuma), emissiveColor.rgb, uNightVibrancy);
-
-                        // Apply Night Contrast
-                        emissiveColor.rgb = ((emissiveColor.rgb - 0.5) * max(uNightContrast, 0.0)) + 0.5;
-                        emissiveColor.rgb = max(emissiveColor.rgb, vec3(0.0));
-
                         // We can use the normal calculated in normal_fragment_begin here
                         vec3 wNormal2 = normalize(inverseTransformDirection(normal, viewMatrix));
                         float sunDot2 = dot(wNormal2, normalize(uSunDirection));
@@ -1110,11 +1111,20 @@
                             sunDot2
                         );
 
-                        // Combine: city lights appear in twilight, full brightness in night
-                        float nightMix = directCutoff;
+                        vec3 cityLights = vec3(0.0);
+                        if (directCutoff > 0.0 && uNightIntensity != 0.0) {
+                            vec4 emissiveColor = texture2D(emissiveMap, liquidTextureUv(vEmissiveMapUv, uLiquidNightAmount));
 
-                        // Boost city lights
-                        vec3 cityLights = emissiveColor.rgb * emissive * uNightIntensity * nightMix;
+                            // Apply Night Vibrancy
+                            emissiveColor.rgb = textureHue(emissiveColor.rgb, uNightHue);
+                            float nightLuma = dot(emissiveColor.rgb, vec3(0.299, 0.587, 0.114));
+                            emissiveColor.rgb = mix(vec3(nightLuma), emissiveColor.rgb, uNightVibrancy);
+
+                            // Apply Night Contrast
+                            emissiveColor.rgb = ((emissiveColor.rgb - 0.5) * max(uNightContrast, 0.0)) + 0.5;
+                            emissiveColor.rgb = max(emissiveColor.rgb, vec3(0.0));
+                            cityLights = emissiveColor.rgb * emissive * uNightIntensity * directCutoff;
+                        }
 
                         // Add a subtle blue ambient scatter to the dark side
                         float deepNight = 1.0 - smoothstep(-0.6, 0.1, sunDot2);
@@ -1163,6 +1173,14 @@
                 shader.uniforms.uLiquidDayAmount = { value: liquidDayAmount };
                 shader.uniforms.uLiquidNightAmount = { value: liquidNightAmount };
                 shader.uniforms.uLiquidCloudAmount = { value: liquidCloudAmount };
+                // The canvas and bloom target compile separate variants. Share the
+                // custom values so both variants follow the same live scene settings.
+                const previousShader = materials.clouds.userData.shader;
+                if (previousShader) {
+                    for (const [key, uniform] of Object.entries(previousShader.uniforms)) {
+                        if (/^u[A-Z]/.test(key) || key === 'tClouds') shader.uniforms[key] = uniform;
+                    }
+                }
                 materials.clouds.userData.shader = shader;
 
                 shader.fragmentShader =
@@ -1209,6 +1227,7 @@
                     `
                     #ifdef USE_ALPHAMAP
                         diffuseColor.a *= texture2D(alphaMap, liquidTextureUv(vAlphaMapUv, uLiquidCloudAmount)).g;
+                        if (diffuseColor.a == 0.0) discard;
                     #endif
                     `
                 );
@@ -1375,6 +1394,12 @@
         );
         innerAtmoMesh.scale.setScalar(1.0 + (atmosphereSize * 0.15)); 
         tiltGroup.add(innerAtmoMesh);
+        bloomLayers = [
+            { key: 'planet', object: earthMesh },
+            { key: 'clouds', object: cloudsMesh },
+            { key: 'atmosphere', object: innerAtmoMesh },
+            { key: 'text', object: contactTextMesh }
+        ];
 
         updateScene();
 
@@ -1412,6 +1437,7 @@
                 innerAtmoMesh.geometry.dispose();
                 for (const material of Object.values(materials)) material.dispose();
                 for (const texture of Object.values(textures)) texture.dispose();
+                bloomPass?.dispose();
                 renderer.dispose();
                 container?.removeChild(renderer.domElement);
             }
@@ -1458,6 +1484,11 @@
         ];
         // The render loop handles scale progress; this effect handles settings.
         untrack(updateScene);
+    });
+
+    $effect(() => {
+        if (bloom) for (const key of ['planet', 'clouds', 'atmosphere', 'text']) void bloom[key];
+        requestRender();
     });
 
     $effect(() => {

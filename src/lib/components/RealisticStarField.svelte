@@ -14,7 +14,8 @@
         opacity = 1,
         zIndex = 0,
         onupdate = () => {},
-        onready = () => {}
+        onready = () => {},
+        bloomFilter = null
     } = $props();
     
     let canvas = $state();
@@ -186,4 +187,5 @@
     bind:this={canvas}
     class="star-field-canvas fixed inset-0 pointer-events-none transition-opacity duration-1000 ease-in-out"
     style="opacity: {opacity}; z-index: {zIndex};"
+    style:filter={bloomFilter}
 ></canvas>

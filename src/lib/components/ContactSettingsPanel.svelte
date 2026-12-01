@@ -22,9 +22,10 @@
  const gradeTone=[['Lift / black point','lift',-.25,.25,.005],['Gamma','gamma',.25,3,.01],['Gain / white point','gain',.25,3,.01],['Fade / matte','fade',0,1,.01]];
  const gradeChannels=[['Red gain','redGain',.25,2,.01],['Green gain','greenGain',.25,2,.01],['Blue gain','blueGain',.25,2,.01],['Temperature','temperature',-1,1,.01],['Green / magenta tint','tint',-1,1,.01]];
  const shadowGrade=[['Amount','shadowAmount',0,1,.01],['Red','shadowR',0,255,1],['Green','shadowG',0,255,1],['Blue','shadowB',0,255,1]],highlightGrade=[['Amount','highlightAmount',0,1,.01],['Red','highlightR',0,255,1],['Green','highlightG',0,255,1],['Blue','highlightB',0,255,1]];
+ const bloomControls=[['Stars bloom','stars',0,2,.05],['Planet bloom','planet',0,2,.05],['Clouds bloom','clouds',0,2,.05],['Atmosphere bloom','atmosphere',0,2,.05],['Text bloom','text',0,2,.05]];
  const gradeFinish=[['Vignette','vignette',0,1,.01],['Vignette size','vignetteSize',.1,1,.01],['Vignette softness','vignetteSoftness',.05,1,.01],['Film grain','grain',0,1,.01],['Grain size','grainSize',.5,4,.1]];
 </script>
-{#snippet Sliders(group,controls)}{#each controls as c (c[1])}{@const [label,key,min,max,step]=c}<label class="range"><span>{label}<output>{Number(group[key]??0).toFixed(digits(step))}</output></span><input type="range" {min} {max} {step} bind:value={group[key]}/></label>{/each}{/snippet}
+{#snippet Sliders(group,controls)}{#each controls as c (c[1])}{@const [label,key,min,max,step]=c}<label class="range"><span>{label}<output>{Number(group[key]??0).toFixed(digits(step))}</output></span><input type="range" aria-label={label} {min} {max} {step} bind:value={group[key]}/></label>{/each}{/snippet}
 <button class="settings-trigger" type="button" class:active={open} aria-label="Contact settings" aria-expanded={open} onclick={toggleOpen}>⚙</button>
 {#if open}
 <ToolboxPanel label="Contact settings">
@@ -48,6 +49,7 @@
         <section class="text-section"><h3>Font and text</h3><label>Font family<select bind:value={cs.text.fontFamily}><option value="NeueMetana">Neue Metana</option><option value="NeueMetanaNext">Neue Metana Next</option><option value="ClashDisplay">Clash Display</option><option value="Panchang">Panchang</option></select></label>{@render Sliders(cs.text,fontWithLightWeights)}</section>
         <section class="text-section"><h3>Text layout</h3><label>Alignment<select bind:value={cs.layout.alignment}><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></label>{@render Sliders(cs.layout,layout)}<label class="check"><input type="checkbox" bind:checked={cs.layout.wrapEnabled}/> Map contact lines onto globe</label>{@render Sliders(cs.layout,wrap)}</section>
     {:else if activeTab==='effects'}
+        <section><h3>Layer bloom</h3>{@render Sliders(cs.bloom,bloomControls)}</section>
         <section><h3>Vector material</h3>{@render Sliders(cs.text,appearance)}</section>
         <section><h3>Vector highlight</h3><label class="check"><input type="checkbox" bind:checked={cs.text.highlightEnabled}/> Enabled</label>{@render Sliders(cs.text,highlightFx)}</section>
         <section><h3>Vector shadow</h3><label class="check"><input type="checkbox" bind:checked={cs.text.shadowEnabled}/> Enabled</label>{@render Sliders(cs.text,shadowFx)}</section>
