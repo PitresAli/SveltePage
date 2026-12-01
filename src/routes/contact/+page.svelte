@@ -35,6 +35,7 @@
   if (persistentText.width !== w || persistentText.height !== h) { persistentText.width = w; persistentText.height = h; }
   const tx = persistentText.getContext('2d');
   tx.clearRect(0, 0, w, h);
+  tx.globalCompositeOperation = 'source-over';
   const vertical = tx.createLinearGradient(0, 0, 0, h), grey = v(cs.text, 'bottomGrey', 188);
   vertical.addColorStop(0, `rgba(255,255,255,${v(cs.text, 'topOpacity', 1)})`);
   vertical.addColorStop(1, `rgba(${grey},${grey},${grey},${v(cs.text, 'bottomOpacity', 0.68)})`);
