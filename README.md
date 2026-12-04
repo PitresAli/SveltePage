@@ -1,55 +1,72 @@
-# SveltePage
+# Ali Pitres — portfolio
 
-An interactive SvelteKit portfolio/site with custom Three.js and WebGL experiences. The main project areas are ARGO, Contacts, and NOID.
+Personal portfolio: NOID (humanoid robot concept), ARGO (underwater ROV), an essay and a bench gallery.
+Built with Next.js (App Router), TypeScript, Tailwind CSS and three.js.
 
-## For Codex agents
+## Run it
 
-- This is the Git checkout: `C:\Users\alipi\Desktop\SveltePage\sveltepage`. `Pitres` is only a parent workspace, not this repository.
-- Start every task with `git status --short` and preserve unrelated changes. Do not reset, clean, or stage all files blindly.
-- Read the relevant route and its settings/state files before changing visual behavior. Many features are coupled across a route, toolbox, settings store, and shader/renderer.
-- Validate visual/WebGL changes in a browser as well as with `npm run build`. A successful build alone is not sufficient.
-- There is no `npm run check` script. Use `npm run build`, then test the affected route and browser console.
-
-## Project map
-
-| Area | Main route | Key implementation notes |
-| --- | --- | --- |
-| ARGO | `src/routes/projects/argo/+page.svelte` | Uses the established `LiquidGlass.svelte` WebGL renderer. World settings live in `src/lib/argo/world.default.json` and `src/lib/argo/worldSettings.svelte.js`; the toolbox exposes live controls. Preserve the real shader/texture pipeline rather than replacing it with CSS approximations. |
-| Contacts | `src/routes/contact/+page.svelte` | Animated globe and settings panel. The page-wide LiquidGlass overlay was intentionally removed; retain texture-only distortion on the Earth. Shared settings use `src/routes/api/contact-settings/+server.ts` (`GET`/`PUT`) and `src/lib/contactSettings.svelte.js`. |
-| NOID | project-page NOID route/components | `CylinderGlassStack.svelte` deliberately uses one shared canvas rather than one WebGL canvas per cell. Its persisted controls are in `src/lib/noidNavigatorSettings.svelte.js`. |
-| Interface | `src/routes/projects/interface/+page.svelte` | `SoftImageGrid.svelte` uses one atlas canvas via `MosaicGlassRenderer.js` for neighboring-image seam blends and rounded hover bevels. Its surface controls and image list persist with the page toolbox. |
-| Navigation | `src/routes/+layout.svelte` | Owns the shared navigation fade/black-hold/fade sequence. `PageNavigationLoader.svelte` is the loader; `PageHeader.svelte` owns shared child-page chrome. |
-
-## Local development
-
-```powershell
-npm install
-npm run dev
+```bash
+pnpm install
+pnpm dev          # http://localhost:3000
 ```
 
-The normal local address is `http://127.0.0.1:5173`.
+Production build, the way it will be served:
 
-## Content admin
-
-Open `http://127.0.0.1:5173/admin/` in Chromium to edit page-specific content
-locally. To publish through GitHub, open `/admin/` on the deployed site and use
-the GitHub backend configured for the `main` branch. The local and live
-workflows, media limits, and new-project integration steps are documented in
-[`docs/superpowers/content-admin-usage.md`](docs/superpowers/content-admin-usage.md)
-and [`docs/content-authoring/new-project-and-page-integration.md`](docs/content-authoring/new-project-and-page-integration.md).
-
-Build before handing off work:
-
-```powershell
-npm run build
+```bash
+pnpm build
+pnpm start
 ```
 
-For WebGL or interaction changes, also directly load the affected page, inspect the browser console, and exercise pointer/touch behavior where relevant.
+`pnpm lint` and `pnpm typecheck` should both pass before you push.
 
-## Useful conventions
+## Where things are
 
-- Keep direct-manipulation controls tactile: when a settings slider is active, the complete toolbox fades and restores on release or cancellation, including touch.
-- Treat `Save settings` (shared saved record) and `Save to repo` (source defaults) as distinct Contacts actions.
-- For reactive SVG/data-URL WebGL textures, validate image dimensions, ignore stale loads, and rasterize to an RGBA canvas before upload.
-- `CommonLightbox.svelte` is the shared image viewer used by Interface, NOID, Pictures, and ARGO Challenges. Pass image metadata, a bound index, and a close callback; wheel input zooms, while arrows, thumbnails, and touch swipes change images.
-- Prefer focused commits: stage the intended files explicitly and run `git diff --cached --check` before committing.
+| What | Where |
+| --- | --- |
+| All text and image lists | `src/content/*.ts` |
+| Images used by pages | `src/assets/` (imported, so a missing file fails the build) |
+| Videos, the hull model, logos | `public/media`, `public/models`, `public/logos` |
+| Pages | `src/app/` |
+| Shared pieces (header, footer, lightbox, players) | `src/components/` |
+| Colours, type and layout tokens | `src/app/globals.css` |
+| Home eclipse (WebGL shader) | `src/components/eclipse.tsx` |
+| ARGO hull inspector (three.js) | `src/lib/hull-scene.ts`, `src/components/hull-viewer.tsx` |
+
+Each page picks one of three surfaces with `<Page theme="site | noid | argo">`. The header, rules and
+focus rings read the same colour variables, so a new page only has to choose a theme.
+
+## Editing content
+
+Everything a visitor reads lives in `src/content`. Edit the file, save, done.
+
+- **Gallery entry**: drop the photo in `src/assets/gallery/`, import it in `src/content/gallery.ts` and add
+  an entry at the top of the list. Set `project: "argo"` to also show it on the ARGO page.
+- **ARGO challenge or design pass**: add an object to `challenges` or `designs` in `src/content/argo.ts`.
+- **NOID image**: import it in `src/content/noid.ts` and add a plate (`image`, `alt`, optional `caption`
+  and `span`) to a chapter.
+- **New project**: add it to `src/content/projects.ts`. Use `kind: "study"` until there is something to
+  show; it is listed on the home page without a link. A full case study needs its own page in
+  `src/app/projects/<slug>/page.tsx` (copy the ARGO or NOID page as a start).
+- **Contact**: the address is in `src/content/site.ts`.
+
+## Updating the ARGO hull
+
+The viewer loads `public/models/argo-hull.glb`. To replace it with a new CAD export (binary STL):
+
+```bash
+pnpm convert-model path/to/V0P6.stl public/models/argo-hull.glb
+```
+
+The script welds, simplifies and compresses the mesh (the 5 MB v0.5 STL becomes about 200 KB). Then update
+`hull.version` and `hull.size` in `src/content/argo.ts`. The still used on the home page and while the
+model loads is `src/assets/argo/hull.webp` / `hull-cover.webp`; re-capture them if the shape changes a lot.
+
+## Deploying
+
+Any Next.js host works. On Vercel, import the repository and deploy; no configuration is needed.
+
+## Notes
+
+- The previous SvelteKit version of this site, with all of its source renders and experiments, is in the
+  git history before the `nextjs-rewrite` branch.
+- Neue Metana (`src/fonts/`) is a licensed typeface. Check that your licence covers web use.
