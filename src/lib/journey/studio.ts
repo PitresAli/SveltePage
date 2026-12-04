@@ -86,6 +86,7 @@ export function createStudio({ invalidate }: WorldContext): World {
 
   // The film, looping silently on a screen. It plays only while the screen is showing:
   // this layer is the one on display, the tab is in front, and the film has not faded out yet.
+  // With reduced motion it does not play, so the screen never appears.
   const video = document.createElement("video");
   video.src = "/journey/noid-loop.mp4";
   video.muted = true;
@@ -105,16 +106,18 @@ export function createStudio({ invalidate }: WorldContext): World {
   film.visible = false;
   let filmStarted = false;
   let onDisplay = false;
-  let filmPlaying = false;
+  let filmWanted = false;
   function onFilmStart() {
     filmStarted = true;
     invalidate();
   }
   video.addEventListener("playing", onFilmStart, { once: true });
+  // One attempt each time the screen comes into use. If the browser refuses to
+  // play, the screen simply stays hidden until the next time.
   function playFilm(wanted: boolean) {
-    if (wanted === filmPlaying) return;
-    filmPlaying = wanted;
-    if (wanted) void video.play().catch(() => (filmPlaying = false));
+    if (wanted === filmWanted) return;
+    filmWanted = wanted;
+    if (wanted) void video.play().catch(() => {});
     else video.pause();
   }
   scene.add(film);
@@ -122,7 +125,7 @@ export function createStudio({ invalidate }: WorldContext): World {
   return {
     scene,
     camera,
-    update({ t, time, pointer, aspect }) {
+    update({ t, time, pointer, aspect, still }) {
       // Whole figure first, then in close at the feet, then up the body to the head.
       const narrow = aspect < 1 ? 1.9 : 1; // phones stand further back so the side panels stay in view
       const height = track(t, [[0, 3], [0.14, 3], [0.3, 1.1], [0.92, 5.35], [1, 5.35]]);
@@ -144,7 +147,7 @@ export function createStudio({ invalidate }: WorldContext): World {
       }
       filmMaterial.opacity = 1 - smoothstep(0.17, 0.27, t);
       film.visible = filmStarted && filmMaterial.opacity > 0.001;
-      playFilm(onDisplay && filmMaterial.opacity > 0.001);
+      playFilm(onDisplay && !still && filmMaterial.opacity > 0.001);
       film.position.y = 3.5 + Math.sin(time * 0.4) * 0.04;
       film.rotation.y = -0.34 + pointer.x * 0.06;
     },

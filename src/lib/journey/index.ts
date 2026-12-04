@@ -20,9 +20,10 @@ import { createStudio } from "./studio";
 
 /**
  * Where the visitor is: which layer, how far through it, how far through the
- * whole page, and whether a handover veil is currently covering most of the screen.
+ * whole page, and whether a handover veil is on screen (the fixed chrome needs
+ * its own backing then, because what is behind it is changing).
  */
-export type JourneyState = { station: number; t: number; progress: number; veil: "pale" | "water" | null };
+export type JourneyState = { station: number; t: number; progress: number; veiled: boolean };
 
 type Options = {
   /** One element per layer, in page order: orbit, sky, studio, abyss. Their heights set each layer's length. */
@@ -41,7 +42,7 @@ type Options = {
 const HANDOVERS = [
   { colour: new Color("#dfeaf6"), water: false },
   { colour: new Color("#ffffff"), water: false },
-  { colour: new Color("#2f9fc6"), water: true },
+  { colour: new Color("#176d9e"), water: true }, // the abyss's surface colour, see WATER in abyss.ts
 ] as const;
 
 /** Pressing an element with this attribute does what a click on the scene does (the sonar ping). */
@@ -163,9 +164,10 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
 
   let scroll = window.scrollY;
   let speed = 0;
-  // Ambient clock. With reduced motion it never advances, so it starts past every opening animation.
-  let time = reducedMotion ? 60 : 0;
-  let veiled: JourneyState["veil"] = null;
+  // Ambient clock. It does not advance while the visitor prefers reduced motion.
+  let time = 0;
+  // An interact button was pressed for a layer the eased scroll has not reached yet (-1: none).
+  let queuedInteract = -1;
   let active = -1;
   let frame = 0;
   let lastFrame = performance.now();
@@ -185,7 +187,8 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
     // Touch screens have no resting pointer, so there the scene steers itself in a slow
     // figure of eight. That is ambient motion: it does not count as the visitor moving things.
     const selfSteering = coarsePointer && !reducedMotion;
-    const steered = !selfSteering && pointer.distanceTo(pointerTarget) > 0.002;
+    // (With reduced motion the pointer does not steer anything, so it never counts either.)
+    const steered = !selfSteering && !reducedMotion && pointer.distanceTo(pointerTarget) > 0.002;
     const moving = Math.abs(target - scroll) > 0.5 || steered || now - lastInput < 250;
     // Nothing is being steered: tick over at 30 fps, or rest entirely with reduced motion.
     if (!moving && now - lastFrame < AMBIENT_FRAME_MS) {
@@ -216,6 +219,11 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
 
     const world = worldAt(station);
     world.update({ t, time, delta: elapsed, pointer, speed, aspect, still: reducedMotion });
+    // After the update, so the world has seen the current time before it reacts.
+    if (queuedInteract === station) {
+      queuedInteract = -1;
+      world.interact?.(reducedMotion);
+    }
     renderer.render(world.scene, world.camera);
 
     // Veil: fully drawn at the seam between two sections, gone half a screen either side.
@@ -224,8 +232,8 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
     const leaving = -seamAhead < seamBehind;
     const handover = HANDOVERS[leaving ? station : station - 1];
     const distance = leaving ? seamAhead : seamBehind; // negative before the seam, positive after
-    veiled = null;
-    if (handover && Math.abs(distance) < 0.5) {
+    const veiled = Boolean(handover) && Math.abs(distance) < 0.5;
+    if (handover && veiled) {
       const near = smoothstep(0, 1, 1 - Math.abs(distance) / 0.5);
       veil.uniforms.uColour.value.copy(handover.colour);
       veil.uniforms.uTime.value = time;
@@ -236,11 +244,10 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
       renderer.autoClear = false;
       renderer.render(veil.scene, veil.camera);
       renderer.autoClear = true;
-      if (near > 0.45) veiled = handover.water ? "water" : "pale";
     }
 
     const extent = document.documentElement.scrollHeight - viewport;
-    onFrame({ station, t, progress: extent > 0 ? clamp(scroll / extent) : 0, veil: veiled });
+    onFrame({ station, t, progress: extent > 0 ? clamp(scroll / extent) : 0, veiled });
 
     running = !reducedMotion || moving;
     if (running) requestFrame();
@@ -264,8 +271,14 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
   }
   function onClick(event: MouseEvent) {
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("a, button, summary, video") && !target.closest(INTERACT_SELECTOR)) return;
-    worlds[active]?.interact?.();
+    const control = target?.closest(INTERACT_SELECTOR);
+    if (control) {
+      // A button belongs to the layer it sits in. After a jump the eased scroll may not
+      // be there yet, so the press waits for that layer's next frame.
+      queuedInteract = sections.findIndex((section) => section.contains(control));
+    } else if (!target?.closest("a, button, summary, video")) {
+      worlds[active]?.interact?.(reducedMotion);
+    }
     onInput();
   }
   function onVisibilityChange() {
@@ -306,9 +319,15 @@ export function createJourney(canvas: HTMLCanvasElement, { sections, onFrame, on
     if (index === active || document.hidden) return;
     const world = worldAt(index);
     world.update({ t: 0, time, delta: 0, pointer, speed: 0, aspect, still: reducedMotion });
+    // Shaders are compiled for the canvas (its output differs from a render target's);
+    // the off-screen draw is what uploads the textures.
+    renderer.compile(world.scene, world.camera);
     renderer.setRenderTarget(scratch);
-    renderer.render(world.scene, world.camera);
-    renderer.setRenderTarget(null);
+    try {
+      renderer.render(world.scene, world.camera);
+    } finally {
+      renderer.setRenderTarget(null);
+    }
   }
   factories.forEach((_, index) => {
     later(300 * (index + 1), () => worldAt(index));

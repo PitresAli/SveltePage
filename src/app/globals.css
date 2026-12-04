@@ -152,6 +152,11 @@ body {
   .journey:not([data-state="failed"]) .still {
     display: none;
   }
+  /* The fixed header, gauge and rail, when they need a surface of their own (see journey.tsx). */
+  .chrome[data-backed="true"] .chrome-surface {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(12px);
+  }
   /* Controls that drive the scene are only there while it is running. */
   .journey:not([data-state="running"]) [data-journey-interact] {
     display: none;

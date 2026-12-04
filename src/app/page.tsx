@@ -172,7 +172,7 @@ export default function Home() {
             </div>
 
             <div className="flex min-h-[150svh] flex-col items-center justify-end pb-[14svh] text-center">
-              <div id="contact" className="drift scroll-mt-[55svh]">
+              <div id="contact" className="drift scroll-mt-[calc(50svh-9rem)]">
                 <h2 className="display text-[0.8rem] text-mute">contact</h2>
                 <a
                   href={`mailto:${site.email}`}

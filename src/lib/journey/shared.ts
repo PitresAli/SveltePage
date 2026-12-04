@@ -16,7 +16,7 @@ import {
 export type Frame = {
   /** Progress through this world's section of the page, 0 to 1. */
   t: number;
-  /** Seconds since the journey started. Frozen (at a late value) when the visitor prefers reduced motion. */
+  /** Seconds of ambient time. It does not advance while the visitor prefers reduced motion. */
   time: number;
   /** Pointer position, eased, from -1 to 1 on both axes (y up). */
   pointer: Vector2;
@@ -44,8 +44,8 @@ export type World = {
   scene: Scene;
   camera: PerspectiveCamera;
   update(frame: Frame): void;
-  /** A click or tap that did not land on a link or button. */
-  interact?(): void;
+  /** A click or tap on the scene, or a press of the layer's interact button. `still`: reduced motion is on. */
+  interact?(still: boolean): void;
   /** Told when this world becomes, or stops being, the one on screen. */
   setActive?(active: boolean): void;
   dispose(): void;

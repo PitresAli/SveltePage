@@ -34,7 +34,7 @@ import {
 
 /** Water colour by depth: sunlit turquoise at the surface, black at the bottom. */
 const WATER = [
-  [0, new Color("#2f9fc6")],
+  [0, new Color("#176d9e")], // also the colour of the waterline veil in index.ts
   [0.1, new Color("#0f6291")],
   [0.28, new Color("#062c4f")],
   [0.5, new Color("#020d1c")],
@@ -128,7 +128,7 @@ function createPingMaterial() {
 export function createAbyss({ environment, pixelRatio, invalidate }: WorldContext): World {
   const scene = new Scene();
   const water = new Color();
-  const fog = new FogExp2(water, 0.03); // keeps its own copy of the colour, updated every frame
+  const fog = new FogExp2(water, 0.02); // keeps its own copy of the colour, updated every frame
   scene.background = water;
   scene.fog = fog;
   scene.environment = environment;
@@ -140,11 +140,11 @@ export function createAbyss({ environment, pixelRatio, invalidate }: WorldContex
   const sun = new DirectionalLight(new Color("#e8fbff"), 2);
   sun.position.set(1.5, 8, 2);
   // The dive lamp travels with the camera and points where the pointer is.
-  const lamp = new SpotLight(new Color("#e2f6ff"), 0, 40, 0.2, 0.55, 1.1);
+  const lamp = new SpotLight(new Color("#e2f6ff"), 0, 40, 0.25, 0.6, 1.1);
   lamp.position.set(0.4, 0.3, 0.2);
   camera.add(lamp, lamp.target);
   // A faint cold edge so the hull keeps a silhouette when everything else is black.
-  const edge = new DirectionalLight(new Color("#3fb4e6"), 0.9);
+  const edge = new DirectionalLight(new Color("#3fb4e6"), 2.2);
   edge.position.set(-3, 2, -5);
   scene.add(daylight, sun, edge);
 
@@ -255,6 +255,11 @@ export function createAbyss({ environment, pixelRatio, invalidate }: WorldContex
     camera,
     update({ t, time, pointer, aspect, still }) {
       now = time;
+      // If the motion preference changes mid-dive, start clean: no half-finished ping, no leftover reveal.
+      if (still !== motionless) {
+        pingStart = -Infinity;
+        revealed = false;
+      }
       motionless = still;
       const depth = Math.min(t / FLOOR, 1);
       const floor = smoothstep(FLOOR, 0.97, t);
@@ -274,11 +279,11 @@ export function createAbyss({ environment, pixelRatio, invalidate }: WorldContex
 
       // Daylight dies with depth and the lamp takes over.
       const dark = smoothstep(0.12, 0.5, depth);
-      daylight.intensity = lerp(1.25, 0.03, dark);
+      daylight.intensity = lerp(1.25, 0.14, dark);
       sun.intensity = lerp(2.2, 0, smoothstep(0, 0.4, depth));
       // (The reflections come back at the floor to light the chrome star.)
-      scene.environmentIntensity = lerp(lerp(0.5, 0.03, dark), 0.8, floor);
-      lamp.intensity = dark * 150 * (1 - floor);
+      scene.environmentIntensity = lerp(lerp(0.5, 0.1, dark), 0.8, floor);
+      lamp.intensity = dark * 230 * (1 - floor);
       // With the pointer at rest the lamp rests on the hull, wherever the layout puts it.
       lamp.target.position.set(pointer.x * 6 + (aspect < 1 ? 0 : 2), pointer.y * 3.6 + (aspect < 1 ? 1.1 : 0), -8);
 
@@ -314,8 +319,8 @@ export function createAbyss({ environment, pixelRatio, invalidate }: WorldContex
       eclipse.scale.setScalar(aspect < 1 ? 0.62 : 1);
       eclipse.position.y = lerp(-3.5, aspect < 1 ? 2.2 : 1.5, floor);
     },
-    interact() {
-      if (motionless) revealed = !revealed;
+    interact(still) {
+      if (still) revealed = !revealed;
       else pingStart = now;
     },
     dispose() {

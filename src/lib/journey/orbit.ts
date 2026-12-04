@@ -99,9 +99,13 @@ function createStreaks() {
       uniform float uShift;
       varying float vHead;
       void main() {
-        vHead = aTail > 0.0 ? 0.0 : 1.0;
+        // Both ends of a streak share one phase, so it wraps as a whole; it fades out
+        // before the wrap and back in after it instead of popping.
+        float phase = mod(aBase + uShift, ${STREAK_DEPTH.toFixed(1)}) / ${STREAK_DEPTH.toFixed(1)};
+        float fade = smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.88, 1.0, phase));
+        vHead = (aTail > 0.0 ? 0.0 : 1.0) * fade;
         vec3 p = position;
-        p.z = mod(aBase + uShift, ${STREAK_DEPTH.toFixed(1)}) - ${STREAK_DEPTH.toFixed(1)} - aTail;
+        p.z = (phase - 1.0) * ${STREAK_DEPTH.toFixed(1)} - aTail;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -194,7 +198,7 @@ export function createOrbit({ environment, pixelRatio, invalidate }: WorldContex
   return {
     scene,
     camera,
-    update({ t, time, pointer, aspect }) {
+    update({ t, time, pointer, aspect, still }) {
       const dive = smoothstep(0, 1, t);
       // Phones stand further back so the whole eclipse fits across the screen.
       const back = aspect < 1 ? 1.75 : 1;
@@ -205,13 +209,14 @@ export function createOrbit({ environment, pixelRatio, invalidate }: WorldContex
       stars.rotation.y = time * 0.004;
       earth.rotation.y = 4.2 + time * 0.012;
 
-      // Opening: the eclipse lights up and the star spins in from nothing.
-      const arrival = smoothstep(0, 1.6, time);
+      // Opening: the eclipse lights up and the star spins in from nothing. With reduced
+      // motion it is simply there, face on.
+      const arrival = still ? 1 : smoothstep(0, 1.6, time);
       coronaMaterial.uniforms.uGlow.value = arrival;
       star.scale.setScalar(1.15 * arrival);
 
       // The star turns like a coin and leans after the pointer; the light comes from where the pointer is.
-      star.rotation.y = time * 0.55 + pointer.x * 0.8 + (1 - arrival) * 5;
+      star.rotation.y = (still ? 0 : time * 0.55) + pointer.x * 0.8 + (1 - arrival) * 5;
       star.rotation.x = -pointer.y * 0.35;
       star.position.y = Math.sin(time * 0.7) * 0.05;
       key.position.set(pointer.x * 4, pointer.y * 4 + 1, 5);

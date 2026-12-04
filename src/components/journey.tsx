@@ -22,9 +22,6 @@ const ABYSS_DEPTH = 473.5;
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
 const metres = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
-/** The chrome's theme while a handover veil covers the screen: dark ink on the pale ones, light ink on water. */
-const VEIL_THEME = { pale: "noid", water: "argo" } as const;
-
 /** The altimeter reading for a point in the descent. */
 function readout({ station, t }: Pick<JourneyState, "station" | "t">) {
   if (station === 0) return { altitude: `${metres.format(408 * (90 / 408) ** t)} km`, note: "above the Earth" };
@@ -42,6 +39,10 @@ function readout({ station, t }: Pick<JourneyState, "station" | "t">) {
  * Until WebGL is running the sections keep their own solid backgrounds. If it
  * never starts (`data-state="failed"`), anything marked `.still` is shown in
  * its place, so the page reads fine without it.
+ *
+ * The header, gauge and rail take the theme of the layer on screen. Whenever
+ * what is behind them is not that layer's own scene (a handover veil, or no
+ * WebGL at all) they are `data-backed` and sit on that theme's surface colour.
  */
 export function Journey({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -67,7 +68,9 @@ export function Journey({ children }: { children: ReactNode }) {
       const { altitude, note } = readout(state);
       altitudeRef.current.textContent = altitude;
       noteRef.current.textContent = note;
-      chrome.dataset.theme = state.veil ? VEIL_THEME[state.veil] : LAYERS[state.station].theme;
+      chrome.dataset.theme = LAYERS[state.station].theme;
+      // While one layer hands over to the next, the chrome sits on its own surface.
+      chrome.dataset.backed = String(state.veiled);
       // The rail has five stops: the four layers and the floor at the bottom of the abyss.
       const along = state.station < 3 ? state.station + state.t : 3 + Math.min(state.t / FLOOR, 1);
       markerRef.current.style.top = `${(along / LAYERS.length) * 100}%`;
@@ -100,11 +103,8 @@ export function Journey({ children }: { children: ReactNode }) {
     <div ref={rootRef} data-state={state} className="journey">
       <canvas ref={canvasRef} aria-hidden="true" className="fixed inset-0 -z-10 h-lvh w-full" />
 
-      <div ref={chromeRef} data-theme="site" className="pointer-events-none fixed inset-0 z-40 text-ink transition-colors duration-500">
-        {/* Without the scene behind it the header crosses every section's surface, so it carries its own. */}
-        <header
-          className={`pointer-events-auto ${running ? "" : "border-b border-line bg-surface/85 backdrop-blur-md"}`}
-        >
+      <div ref={chromeRef} data-theme="site" data-backed={!running} className="chrome pointer-events-none fixed inset-0 z-40 text-ink">
+        <header className="chrome-surface pointer-events-auto">
           <div className="wrap flex h-14 items-center justify-between gap-6">
           <Link href="/" className="flex items-center gap-3" aria-label={`${site.name}, home`}>
             <StarMark className="h-5 w-auto" />
@@ -127,7 +127,7 @@ export function Journey({ children }: { children: ReactNode }) {
         {running && (
           <>
             <p
-              className="absolute bottom-4 right-[clamp(1.25rem,4vw,3.5rem)] flex flex-col items-end text-right max-md:rounded-lg max-md:bg-surface/55 max-md:px-3 max-md:py-2 max-md:backdrop-blur-md"
+              className="chrome-surface absolute bottom-4 right-[clamp(1.25rem,4vw,3.5rem)] flex flex-col items-end rounded-lg px-3 py-2 text-right max-md:bg-surface/55 max-md:backdrop-blur-md"
               aria-hidden="true"
             >
               <span ref={altitudeRef} className="display num text-[clamp(1rem,2vw,1.6rem)]" />
@@ -136,7 +136,7 @@ export function Journey({ children }: { children: ReactNode }) {
 
             <nav
               aria-label="Layers"
-              className="pointer-events-auto absolute right-[clamp(1.25rem,4vw,3.5rem)] top-1/2 hidden h-[46svh] -translate-y-1/2 md:block"
+              className="chrome-surface pointer-events-auto absolute right-[clamp(0.5rem,calc(4vw-0.75rem),2.75rem)] top-1/2 hidden h-[46svh] -translate-y-1/2 rounded-lg border-y-[1rem] border-transparent px-3 md:block"
             >
               <span className="absolute inset-y-0 right-[3px] w-px bg-current opacity-25" />
               <span ref={markerRef} className="absolute right-0 size-[7px] -translate-y-1/2 rounded-full bg-accent" />
