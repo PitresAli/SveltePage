@@ -14,23 +14,25 @@ import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 const [input, output] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const ratio = Number(process.argv.find((arg) => arg.startsWith("--ratio="))?.split("=")[1] ?? 0.5);
 
-if (!input || !output) {
+if (!input || !output || !(ratio > 0 && ratio <= 1)) {
   console.error("usage: node scripts/convert-model.mjs <input.stl> <output.glb> [--ratio=0.5]");
+  console.error("--ratio is the share of triangles to keep, above 0 and up to 1.");
   process.exit(1);
 }
 
 /** Binary STL: 80-byte header, uint32 triangle count, then 50 bytes per triangle. */
 function readStlPositions(buffer) {
   const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-  const triangles = view.getUint32(80, true);
-  if (84 + triangles * 50 !== buffer.byteLength) {
-    throw new Error("Not a binary STL (ASCII STL is not supported, re-export as binary).");
+  const triangles = buffer.byteLength >= 84 ? view.getUint32(80, true) : 0;
+  if (triangles === 0 || 84 + triangles * 50 !== buffer.byteLength) {
+    throw new Error("Not a binary STL with triangles in it (ASCII STL is not supported, re-export as binary).");
   }
   const positions = new Float32Array(triangles * 9);
   for (let tri = 0; tri < triangles; tri++) {
     const offset = 84 + tri * 50 + 12; // skip the facet normal
     for (let i = 0; i < 9; i++) positions[tri * 9 + i] = view.getFloat32(offset + i * 4, true);
   }
+  if (!positions.every(Number.isFinite)) throw new Error("The STL contains coordinates that are not numbers.");
   return positions;
 }
 
@@ -44,6 +46,7 @@ function normalise(positions) {
     max[axis] = Math.max(max[axis], positions[i]);
   }
   const size = max.map((value, axis) => value - min[axis]);
+  if (Math.max(...size) === 0) throw new Error("The STL has no extent: every vertex is in the same place.");
   const scale = 2 / Math.max(...size);
   for (let i = 0; i < positions.length; i++) {
     const axis = i % 3;
@@ -102,12 +105,15 @@ await document.transform(
   meshopt({ encoder: MeshoptEncoder, level: "high" }),
 );
 
+// Check the result before touching the output file, so a bad export never replaces a good model.
+const triangles = (mesh.listPrimitives()[0]?.getIndices()?.getCount() ?? 0) / 3;
+if (triangles === 0) throw new Error("Nothing was left after simplifying. Try a higher --ratio.");
+
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 await io.write(output, document);
 
-const triangles = mesh.listPrimitives()[0].getIndices().getCount() / 3;
 console.log(
   `${output}: ${triangles.toLocaleString()} triangles, source size ${size.map((v) => v.toFixed(1)).join(" × ")}`,
 );

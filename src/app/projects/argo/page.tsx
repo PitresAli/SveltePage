@@ -100,7 +100,7 @@ export default function ArgoPage() {
                   src={entry.image}
                   alt={entry.alt}
                   fill
-                  sizes="(min-width: 768px) 58vw, 100vw"
+                  sizes="(min-width: 1408px) 750px, (min-width: 768px) 58vw, 100vw"
                   className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 />
               </div>

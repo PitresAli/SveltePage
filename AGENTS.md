@@ -2,7 +2,8 @@
 
 A small, static Next.js portfolio. Keep it small.
 
-- Content lives in `src/content/*.ts` and is the only place copy should be written. Pages read from it.
+- Portfolio content (project text, the essay, image lists, contact) lives in `src/content/*.ts`; pages
+  read from it. Only short interface labels belong in components.
 - Images go in `src/assets/` and are imported, never referenced by string path. Always write real `alt` text.
 - Use the theme tokens (`bg-surface`, `text-ink`, `text-mute`, `border-line`, `text-accent`) instead of
   hard-coded colours, so a component works on all three surfaces (`site`, `noid`, `argo`).

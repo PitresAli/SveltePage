@@ -36,7 +36,7 @@ export default function Home() {
                   src={project.cover}
                   alt={project.coverAlt}
                   fill
-                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  sizes="(min-width: 1408px) 636px, (min-width: 1024px) 50vw, 100vw"
                   className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 />
               </div>
@@ -68,7 +68,7 @@ export default function Home() {
               src={latestNote.image}
               alt={latestNote.alt}
               fill
-              sizes="(min-width: 768px) 58vw, 100vw"
+              sizes="(min-width: 1408px) 750px, (min-width: 768px) 58vw, 100vw"
               className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
             />
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { type StaticImageData } from "next/image";
-import { createContext, use, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 export type LightboxImage = { image: StaticImageData; alt: string; caption?: string };
 
@@ -14,12 +14,21 @@ const OpenLightbox = createContext<(image: LightboxImage) => void>(() => {});
  */
 export function Lightbox({ images, children }: { images: readonly LightboxImage[]; children: ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const current = index === null ? null : images[index];
 
+  // Open only once the image and controls are rendered, so focus has somewhere to land.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (index === null || !dialog || dialog.open) return;
+    dialog.showModal();
+    closeRef.current?.focus();
+  }, [index]);
+
   function open(image: LightboxImage) {
-    setIndex(images.indexOf(image));
-    dialogRef.current?.showModal();
+    const position = images.indexOf(image);
+    if (position >= 0) setIndex(position);
   }
 
   function step(delta: number) {
@@ -32,7 +41,7 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
       <dialog
         ref={dialogRef}
         aria-label="Image viewer"
-        className="m-0 h-dvh max-h-none w-dvw max-w-none bg-transparent text-white"
+        className="m-0 h-dvh max-h-none w-dvw max-w-none bg-transparent text-white [--accent:#fff]"
         onClose={() => setIndex(null)}
         onClick={(event) => event.target === event.currentTarget && dialogRef.current?.close()}
         onKeyDown={(event) => {
@@ -56,13 +65,16 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
             </div>
             <figcaption className="small pointer-events-auto flex min-h-11 items-center justify-between gap-4 pt-4">
               <span className="text-white/70">{current.caption}</span>
+              <span className="sr-only" aria-live="polite">
+                Image {(index ?? 0) + 1} of {images.length}. {current.alt}
+              </span>
               <span className="flex shrink-0 items-center gap-2">
                 {images.length > 1 && (
                   <>
                     <LightboxButton label="Previous image" onClick={() => step(-1)}>
                       <path d="M15 5l-7 7 7 7" />
                     </LightboxButton>
-                    <span className="num w-14 text-center text-white/70">
+                    <span className="num w-14 text-center text-white/70" aria-hidden="true">
                       {(index ?? 0) + 1} / {images.length}
                     </span>
                     <LightboxButton label="Next image" onClick={() => step(1)}>
@@ -70,7 +82,7 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
                     </LightboxButton>
                   </>
                 )}
-                <LightboxButton label="Close" onClick={() => dialogRef.current?.close()}>
+                <LightboxButton ref={closeRef} label="Close" onClick={() => dialogRef.current?.close()}>
                   <path d="M6 6l12 12M18 6L6 18" />
                 </LightboxButton>
               </span>
@@ -82,9 +94,12 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
   );
 }
 
-function LightboxButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+type LightboxButtonProps = { label: string; onClick: () => void; children: ReactNode; ref?: Ref<HTMLButtonElement> };
+
+function LightboxButton({ label, onClick, children, ref }: LightboxButtonProps) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
       onClick={onClick}

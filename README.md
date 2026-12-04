@@ -23,7 +23,7 @@ pnpm start
 
 | What | Where |
 | --- | --- |
-| All text and image lists | `src/content/*.ts` |
+| Project text, the essay, image lists | `src/content/*.ts` |
 | Images used by pages | `src/assets/` (imported, so a missing file fails the build) |
 | Videos, the hull model, logos | `public/media`, `public/models`, `public/logos` |
 | Pages | `src/app/` |
@@ -37,7 +37,9 @@ focus rings read the same colour variables, so a new page only has to choose a t
 
 ## Editing content
 
-Everything a visitor reads lives in `src/content`. Edit the file, save, done.
+The portfolio's content (project text, image lists, the essay, the contact address) lives in
+`src/content`. Edit the file, save, done. Short interface labels such as link text sit in the page or
+component that uses them.
 
 - **Gallery entry**: drop the photo in `src/assets/gallery/`, import it in `src/content/gallery.ts` and add
   an entry at the top of the list. Set `project: "argo"` to also show it on the ARGO page.

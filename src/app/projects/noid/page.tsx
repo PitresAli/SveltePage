@@ -44,7 +44,7 @@ export default function NoidPage() {
               src={noid.hero.image}
               alt={noid.hero.alt}
               preload
-              sizes="(min-width: 1024px) 32vw, 100vw"
+              sizes="(min-width: 1408px) 420px, (min-width: 1024px) 32vw, 100vw"
               className="mx-auto h-auto max-h-[86svh] w-auto"
             />
           </div>

@@ -67,27 +67,35 @@ void main() {
 
 const REST_LIGHT: readonly [number, number] = [-0.62, -0.42];
 
+/** Compiles and links the shader pair. Returns null, with nothing left allocated, if that fails. */
 function createProgram(gl: WebGLRenderingContext) {
   const program = gl.createProgram();
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
+  const sources = [
+    { type: gl.VERTEX_SHADER, source: VERTEX },
+    { type: gl.FRAGMENT_SHADER, source: FRAGMENT },
+  ];
+  const shaders = sources.map(({ type, source }) => {
     const shader = gl.createShader(type);
-    if (!shader) return null;
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
-    gl.attachShader(program, shader);
-  }
+    if (shader) {
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    return shader;
+  });
   gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
+  // Once linked, the program keeps what it needs; the shader objects can go.
+  for (const shader of shaders) gl.deleteShader(shader);
+  if (gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
+  gl.deleteProgram(program);
+  return null;
 }
 
 /**
  * Home hero. Renders only when something changes (pointer, resize, the opening
- * ramp), then goes idle, so it costs nothing while the visitor reads.
- * Falls back to Ali's original render when WebGL is unavailable.
+ * ramp), then goes idle, so it costs nothing while the visitor reads or once the
+ * hero has scrolled away. Falls back to Ali's original render when WebGL is
+ * unavailable or the browser takes the context away.
  */
 export function Eclipse({ className }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -104,7 +112,8 @@ export function Eclipse({ className }: { className?: string }) {
     }
 
     gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const position = gl.getAttribLocation(program, "position");
     gl.enableVertexAttribArray(position);
@@ -120,13 +129,18 @@ export function Eclipse({ className }: { className?: string }) {
     const target = [...REST_LIGHT];
     const start = performance.now();
     let open = reducedMotion ? 1 : 0;
+    let visible = true;
     let frame = 0;
     let lastFrame = start;
     let running = false; // true while one frame leads straight into the next
 
     function draw(now: number) {
       frame = 0;
-      if (!gl) return;
+      // Off screen there is nothing to show. A frame is requested when the hero returns.
+      if (!gl || !visible) {
+        running = false;
+        return;
+      }
       if (open < 1) {
         const t = Math.min((now - start) / 1400, 1);
         open = 1 - (1 - t) ** 3;
@@ -161,9 +175,15 @@ export function Eclipse({ className }: { className?: string }) {
     });
     resize.observe(canvas);
 
+    const visibility = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) requestDraw();
+    });
+    visibility.observe(canvas);
+
     // The light sits where the pointer is, relative to the centre of the lens.
     function onPointerMove(event: PointerEvent) {
-      if (!canvas) return;
+      if (!canvas || !visible) return;
       const box = canvas.getBoundingClientRect();
       const x = (event.clientX - (box.left + box.width / 2)) / (box.width / 2);
       const y = -(event.clientY - (box.top + box.height / 2)) / (box.width / 2);
@@ -174,15 +194,25 @@ export function Eclipse({ className }: { className?: string }) {
     }
     if (!reducedMotion) window.addEventListener("pointermove", onPointerMove, { passive: true });
 
+    function stop() {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      visibility.disconnect();
+      window.removeEventListener("pointermove", onPointerMove);
+      canvas?.removeEventListener("webglcontextlost", onContextLost);
+    }
+
     // If the browser takes the context away, show the still instead of a blank canvas.
-    const onContextLost = () => setFailed(true);
+    function onContextLost() {
+      stop();
+      setFailed(true);
+    }
     canvas.addEventListener("webglcontextlost", onContextLost);
 
     return () => {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      window.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("webglcontextlost", onContextLost);
+      stop();
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
     };
   }, []);
 

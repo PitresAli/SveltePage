@@ -24,7 +24,7 @@ export default function GalleryPage() {
                     src={entry.image}
                     alt={entry.alt}
                     preload={entry === gallery[0]}
-                    sizes="(min-width: 1024px) 58vw, 100vw"
+                    sizes="(min-width: 1408px) 750px, (min-width: 1024px) 58vw, 100vw"
                     className="h-auto w-full"
                   />
                 </ZoomButton>

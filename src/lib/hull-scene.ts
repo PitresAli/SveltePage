@@ -36,22 +36,31 @@ const TURNTABLE_FRAME_MS = 1000 / 30;
 /**
  * The ARGO hull inspector. Owns the WebGL scene on `canvas` and returns the few
  * controls the UI needs. It renders only while something is moving: a drag, a
- * preset tween, or the slow idle turntable (which stops for good on first input,
- * and pauses whenever the canvas is off screen or the tab is hidden).
+ * preset tween, or the slow idle turntable (which stops for good on first input).
+ * Nothing is drawn while the canvas is off screen or the tab is hidden.
+ *
+ * Rejects if WebGL is unavailable or the model fails to load, before any GPU
+ * resources exist. `onContextLost` fires if the browser later takes the context
+ * away; the scene stops drawing and the caller should show its still instead.
  */
-export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: string) {
-  // Ask for the context ourselves so a missing WebGL fails quietly (the poster stays)
-  // instead of three.js logging errors.
+export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: string, onContextLost: () => void) {
+  // Ask for the context ourselves so a missing WebGL fails quietly instead of three.js logging errors.
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
   if (!context) throw new Error("WebGL 2 is not available");
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl);
+
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = ACESFilmicToneMapping;
 
+  // Soft studio reflections, baked once from a throwaway room.
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = environment;
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  pmrem.dispose();
+  scene.environment = environment.texture;
   scene.environmentIntensity = 0.55;
 
   scene.add(new HemisphereLight(new Color("#9fd4ff"), new Color("#01060d"), 1.1));
@@ -71,7 +80,6 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
   });
   const wire = new MeshBasicMaterial({ color: new Color("#7cc7e8"), wireframe: true, transparent: true, opacity: 0.45 });
 
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl);
   const hull = new Group();
   hull.add(gltf.scene);
   hull.rotation.x = -Math.PI / 2; // CAD is Z-up, three.js is Y-up
@@ -86,25 +94,30 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
 
   const camera = new PerspectiveCamera(24, 1, 0.1, 50);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let [azimuth, polar] = HULL_VIEWS.iso as readonly [number, number];
+  let [azimuth, polar]: readonly [number, number] = HULL_VIEWS.iso;
   let [targetAzimuth, targetPolar] = [azimuth, polar];
   let turntable = !reducedMotion;
   let visible = true;
+  let lost = false;
   let frame = 0;
   let lastFrame = performance.now();
   let running = false; // true while one frame leads straight into the next
 
   function render(now: number) {
     frame = 0;
-    const idle = turntable && visible && !document.hidden;
+    // Off screen or in a background tab there is nothing to show. A frame is requested on return.
+    if (lost || !visible || document.hidden) {
+      running = false;
+      return;
+    }
     // The turntable is ambient, so it runs at 30 fps rather than the display rate.
-    if (idle && now - lastFrame < TURNTABLE_FRAME_MS) {
+    if (turntable && now - lastFrame < TURNTABLE_FRAME_MS) {
       running = true;
       return requestRender();
     }
     const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
     lastFrame = now;
-    if (idle) targetAzimuth += TURNTABLE_SPEED * elapsed;
+    if (turntable) targetAzimuth += TURNTABLE_SPEED * elapsed;
     // Time-based easing, so the motion feels the same at 60 Hz and 144 Hz.
     const ease = reducedMotion ? 1 : 1 - Math.exp(-EASE_RATE * elapsed);
     azimuth += (targetAzimuth - azimuth) * ease;
@@ -121,7 +134,7 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
     renderer.render(scene, camera);
 
     const settling = Math.abs(targetAzimuth - azimuth) + Math.abs(targetPolar - polar) > 0.0005;
-    running = idle || settling;
+    running = turntable || settling;
     if (running) requestRender();
   }
 
@@ -145,10 +158,13 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
     if (visible) requestRender();
   });
   visibility.observe(canvas);
-  const onVisibilityChange = () => requestRender();
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  // three.js rebuilds its state when a lost context comes back; it only needs a new frame.
-  canvas.addEventListener("webglcontextrestored", requestRender);
+  document.addEventListener("visibilitychange", requestRender);
+
+  function onLost() {
+    lost = true;
+    onContextLost();
+  }
+  canvas.addEventListener("webglcontextlost", onLost);
 
   function rotate(deltaAzimuth: number, deltaPolar: number) {
     turntable = false;
@@ -157,9 +173,11 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
     requestRender();
   }
 
-  // Drag to orbit. `touch-action: pan-y` on the canvas keeps vertical swipes scrolling the page.
+  // Drag to orbit, one pointer at a time. `touch-action: pan-y` on the canvas keeps
+  // vertical swipes scrolling the page.
   let dragging: { id: number; x: number; y: number } | null = null;
   function onPointerDown(event: PointerEvent) {
+    if (dragging || !event.isPrimary) return;
     dragging = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }
@@ -168,7 +186,7 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
     rotate(-(event.clientX - dragging.x) * 0.008, -(event.clientY - dragging.y) * 0.008);
     dragging = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }
-  function onPointerUp(event: PointerEvent) {
+  function onPointerEnd(event: PointerEvent) {
     if (dragging?.id === event.pointerId) dragging = null;
   }
   function onKeyDown(event: KeyboardEvent) {
@@ -184,22 +202,22 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
     event.preventDefault();
     rotate(...move);
   }
+  const pointerEnds = ["pointerup", "pointercancel", "lostpointercapture"] as const;
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
-  canvas.addEventListener("pointerup", onPointerUp);
-  canvas.addEventListener("pointercancel", onPointerUp);
+  for (const type of pointerEnds) canvas.addEventListener(type, onPointerEnd);
   canvas.addEventListener("keydown", onKeyDown);
 
   requestRender();
 
   return {
-    /** Tween to a preset, taking the short way round. */
+    /** Tween to a preset, taking the short way round from wherever the camera is now. */
     setView(view: HullView) {
       const [nextAzimuth, nextPolar] = HULL_VIEWS[view];
       turntable = false;
       const turn = Math.PI * 2;
-      const delta = ((((nextAzimuth - targetAzimuth) % turn) + turn + Math.PI) % turn) - Math.PI;
-      targetAzimuth += delta;
+      const delta = ((((nextAzimuth - azimuth) % turn) + turn + Math.PI) % turn) - Math.PI;
+      targetAzimuth = azimuth + delta;
       targetPolar = nextPolar;
       requestRender();
     },
@@ -211,18 +229,16 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
       cancelAnimationFrame(frame);
       resize.disconnect();
       visibility.disconnect();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      canvas.removeEventListener("webglcontextrestored", requestRender);
+      document.removeEventListener("visibilitychange", requestRender);
+      canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerUp);
+      for (const type of pointerEnds) canvas.removeEventListener(type, onPointerEnd);
       canvas.removeEventListener("keydown", onKeyDown);
       for (const mesh of meshes) mesh.geometry.dispose();
       shaded.dispose();
       wire.dispose();
       environment.dispose();
-      pmrem.dispose();
       renderer.dispose();
     },
   };

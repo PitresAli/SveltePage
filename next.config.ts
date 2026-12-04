@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/projects", destination: "/#work", permanent: false },
+      { source: "/projects/interface", destination: "/#work", permanent: false },
+      { source: "/projects/argo/challenges", destination: "/projects/argo#challenges", permanent: false },
+      { source: "/projects/argo/designs", destination: "/projects/argo#design", permanent: false },
+      { source: "/projects/argo/log", destination: "/projects/argo", permanent: false },
       { source: "/pictures", destination: "/gallery", permanent: false },
       { source: "/contact", destination: "/#contact", permanent: false },
     ];

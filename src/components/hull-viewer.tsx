@@ -23,7 +23,8 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HullScene | null>(null);
   const [ready, setReady] = useState(false);
-  const [view, setView] = useState<HullView | null>("iso");
+  // No preset is selected at first: the hull starts on its slow turntable.
+  const [view, setView] = useState<HullView | null>(null);
   const [wireframe, setWireframe] = useState(false);
 
   useEffect(() => {
@@ -33,14 +34,14 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
     import("@/lib/hull-scene")
       // Checked before any WebGL work, so a cancelled mount (React strict mode
       // mounts twice in development) never touches the canvas.
-      .then(({ createHullScene }) => (cancelled ? null : createHullScene(canvas, model)))
+      .then(({ createHullScene }) => (cancelled ? null : createHullScene(canvas, model, () => setReady(false))))
       .then((scene) => {
         if (!scene) return;
         if (cancelled) return scene.dispose();
         sceneRef.current = scene;
         setReady(true);
       })
-      // No WebGL, or the model failed to load: the poster stays.
+      // No WebGL, or the model failed to load: the poster stays. A context lost later brings it back.
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -56,7 +57,7 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
         alt={ready ? "" : label}
         fill
         preload
-        sizes="100vw"
+        sizes="(min-width: 1024px) 920px, 100vw"
         className={`object-contain transition-opacity duration-500 ${ready ? "opacity-0" : "opacity-100"}`}
       />
       <canvas
@@ -66,7 +67,7 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
         tabIndex={ready ? 0 : -1}
         onPointerDown={() => setView(null)}
         onKeyDown={(event) => event.key.startsWith("Arrow") && setView(null)}
-        className={`absolute inset-0 h-full w-full cursor-grab touch-pan-y transition-opacity duration-500 active:cursor-grabbing ${ready ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 h-full w-full cursor-grab touch-pan-y transition-opacity duration-500 active:cursor-grabbing ${ready ? "opacity-100" : "pointer-events-none opacity-0"}`}
       />
       {ready && (
         <div className="small absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 pb-5">
