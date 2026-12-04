@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+/*
+ * Three surfaces, one chassis. Every page sets `data-theme` on its root
+ * (see components/page.tsx); everything else reads these variables, so the
+ * header, rules and focus rings follow the surface without per-page CSS.
+ */
+:root,
+[data-theme="site"] {
+  --surface: #000000;
+  --raised: #0d0d0f;
+  --ink: #eef0f2;
+  --mute: #8b9098;
+  --line: rgb(255 255 255 / 0.14);
+  --accent: #e23a2b;
+}
+
+[data-theme="noid"] {
+  --surface: #f1f2f3;
+  --raised: #ffffff;
+  --ink: #131416;
+  --mute: #666a71;
+  --line: rgb(19 20 22 / 0.14);
+  --accent: #131416;
+}
+
+/* Text over the cloud layer of the home page descent. */
+[data-theme="sky"] {
+  /* Only seen without WebGL; dark enough for white text to pass contrast. */
+  --surface: #2a62ad;
+  --raised: #245596;
+  --ink: #ffffff;
+  --mute: rgb(255 255 255 / 0.86);
+  --line: rgb(255 255 255 / 0.4);
+  --accent: #ffffff;
+}
+
+[data-theme="argo"] {
+  --surface: #030a14;
+  --raised: #071424;
+  --ink: #e6eef6;
+  --mute: #8aa0b6;
+  --line: rgb(170 205 240 / 0.16);
+  --accent: #7cc7e8;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-text), sans-serif;
+}
+
+/* The overscroll area should match whichever surface the page is on. */
+html {
+  background: #000000;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+html:has([data-theme="noid"]) {
+  background: #f1f2f3;
+}
+html:has([data-theme="argo"]) {
+  background: #030a14;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  font-stretch: 92%;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@layer components {
+  /* Neue Metana is extremely wide: keep it to short lowercase words. */
+  .display {
+    font-family: var(--font-display);
+    font-stretch: normal;
+    text-transform: lowercase;
+    font-weight: 400;
+    line-height: 0.95;
+    letter-spacing: 0.01em;
+  }
+
+  /* Shared page gutter and 12-column grid. */
+  .wrap {
+    width: 100%;
+    max-width: 88rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
+  }
+  .grid-12 {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(1rem, 2vw, 1.5rem);
+  }
+
+  .rule {
+    border-top: 1px solid var(--line);
+  }
+
+  .small {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Home page descent (components/journey.tsx). Each layer is a tall section whose
+ * text scrolls over the fixed WebGL canvas. Until the canvas is running, and if
+ * it never does, a layer keeps its own solid surface.
+ */
+@layer components {
+  .layer {
+    position: relative;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .journey[data-state="running"] .layer {
+    background: transparent;
+  }
+  .journey[data-state="running"] [data-theme="sky"] {
+    text-shadow: 0 1px 22px rgb(8 36 84 / 0.6);
+  }
+  /* Stand-ins for the 3D scene, shown only when WebGL could not start
+     (and, through a <noscript> rule in page.tsx, when scripts never run). */
+  .journey:not([data-state="failed"]) .still {
+    display: none;
+  }
+  /* The fixed header, gauge and rail, when they need a surface of their own (see journey.tsx). */
+  .chrome[data-backed="true"] .chrome-surface {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  /* Controls that drive the scene are only there while it is running. */
+  .journey:not([data-state="running"]) [data-journey-interact] {
+    display: none;
+  }
+
+  /* A block of text that needs a calm patch behind it to stay readable over the scene. */
+  .card {
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    backdrop-filter: blur(14px);
+    padding: clamp(1.25rem, 2.4vw, 2rem);
+  }
+}
+
+/* Text drifts in as it enters the viewport and out as it leaves. Browsers without
+   scroll-driven animations simply show it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .drift {
+      animation: drift-in linear both, drift-out linear both;
+      animation-timeline: view(), view();
+      animation-range: entry 5% entry 55%, exit 45% exit 95%;
+    }
+  }
+}
+@keyframes drift-in {
+  from {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+}
+@keyframes drift-out {
+  to {
+    opacity: 0;
+    translate: 0 -2.5rem;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.92);
+}
