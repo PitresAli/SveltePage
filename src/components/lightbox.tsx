@@ -50,6 +50,7 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
                 fill
                 sizes="100vw"
                 quality={90}
+                placeholder="blur"
                 className="object-contain"
               />
             </div>

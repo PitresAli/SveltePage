@@ -147,6 +147,8 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
   visibility.observe(canvas);
   const onVisibilityChange = () => requestRender();
   document.addEventListener("visibilitychange", onVisibilityChange);
+  // three.js rebuilds its state when a lost context comes back; it only needs a new frame.
+  canvas.addEventListener("webglcontextrestored", requestRender);
 
   function rotate(deltaAzimuth: number, deltaPolar: number) {
     turntable = false;
@@ -210,6 +212,7 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
       resize.disconnect();
       visibility.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      canvas.removeEventListener("webglcontextrestored", requestRender);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);

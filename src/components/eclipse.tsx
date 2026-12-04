@@ -174,10 +174,15 @@ export function Eclipse({ className }: { className?: string }) {
     }
     if (!reducedMotion) window.addEventListener("pointermove", onPointerMove, { passive: true });
 
+    // If the browser takes the context away, show the still instead of a blank canvas.
+    const onContextLost = () => setFailed(true);
+    canvas.addEventListener("webglcontextlost", onContextLost);
+
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
     };
   }, []);
 

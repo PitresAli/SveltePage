@@ -64,6 +64,7 @@ model loads is `src/assets/argo/hull.webp` / `hull-cover.webp`; re-capture them 
 ## Deploying
 
 Any Next.js host works. On Vercel, import the repository and deploy; no configuration is needed.
+Elsewhere, set `SITE_URL` (for example `https://example.com`) so link previews point at the live address.
 
 ## Notes
 

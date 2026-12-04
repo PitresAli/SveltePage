@@ -31,8 +31,11 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
     if (!canvas) return;
     let cancelled = false;
     import("@/lib/hull-scene")
-      .then(({ createHullScene }) => createHullScene(canvas, model))
+      // Checked before any WebGL work, so a cancelled mount (React strict mode
+      // mounts twice in development) never touches the canvas.
+      .then(({ createHullScene }) => (cancelled ? null : createHullScene(canvas, model)))
       .then((scene) => {
+        if (!scene) return;
         if (cancelled) return scene.dispose();
         sceneRef.current = scene;
         setReady(true);

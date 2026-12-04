@@ -20,7 +20,16 @@ const display = localFont({
   variable: "--font-display-face",
 });
 
+// Link previews need absolute URLs. Set SITE_URL to the live address; on Vercel
+// the production domain is picked up automatically.
+const siteUrl =
+  process.env.SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: { default: site.name, template: `%s — ${site.name}` },
   description: `${site.role}. Selected work: NOID, a humanoid robot concept, and ARGO, an underwater ROV.`,
 };
