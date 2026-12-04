@@ -10,7 +10,7 @@ import {
   type Texture,
   VideoTexture,
 } from "three";
-import { loadTexture, smoothstep, track, type World } from "./shared";
+import { loadTexture, smoothstep, track, type World, type WorldContext } from "./shared";
 
 const ROBOT_HEIGHT = 6;
 const ROBOT_ASPECT = 1536 / 2673;
@@ -44,7 +44,7 @@ function fit(mesh: Mesh, size: number, texture: Texture) {
  * pulls the camera in at the feet and scans up to the head, past the sketches
  * and renders that led there, with the film playing on a screen to one side.
  */
-export function createStudio(): World {
+export function createStudio({ invalidate }: WorldContext): World {
   const scene = new Scene();
   scene.background = new Color("#ffffff");
   const camera = new PerspectiveCamera(30, 1, 0.1, 100);
@@ -53,7 +53,7 @@ export function createStudio(): World {
   const textures: Texture[] = [];
   const materials: MeshBasicMaterial[] = [];
 
-  const robotTexture = loadTexture("/journey/noid.webp");
+  const robotTexture = loadTexture("/journey/noid.webp", invalidate);
   textures.push(robotTexture);
   const robotMaterial = new MeshBasicMaterial({ map: robotTexture, toneMapped: false });
   materials.push(robotMaterial);
@@ -75,6 +75,7 @@ export function createStudio(): World {
     const texture = loadTexture(panel.url, (loaded) => {
       fit(mesh, panel.size, loaded);
       mesh.visible = true;
+      invalidate();
     });
     material.map = texture;
     textures.push(texture);
@@ -83,7 +84,8 @@ export function createStudio(): World {
     return { mesh, ...panel };
   });
 
-  // The film, looping silently on a screen. It only plays while this layer is on screen.
+  // The film, looping silently on a screen. It plays only while the screen is showing:
+  // this layer is the one on display, the tab is in front, and the film has not faded out yet.
   const video = document.createElement("video");
   video.src = "/journey/noid-loop.mp4";
   video.muted = true;
@@ -102,7 +104,19 @@ export function createStudio(): World {
   film.rotation.y = -0.34;
   film.visible = false;
   let filmStarted = false;
-  video.addEventListener("playing", () => (filmStarted = true), { once: true });
+  let onDisplay = false;
+  let filmPlaying = false;
+  function onFilmStart() {
+    filmStarted = true;
+    invalidate();
+  }
+  video.addEventListener("playing", onFilmStart, { once: true });
+  function playFilm(wanted: boolean) {
+    if (wanted === filmPlaying) return;
+    filmPlaying = wanted;
+    if (wanted) void video.play().catch(() => (filmPlaying = false));
+    else video.pause();
+  }
   scene.add(film);
 
   return {
@@ -130,14 +144,16 @@ export function createStudio(): World {
       }
       filmMaterial.opacity = 1 - smoothstep(0.17, 0.27, t);
       film.visible = filmStarted && filmMaterial.opacity > 0.001;
+      playFilm(onDisplay && filmMaterial.opacity > 0.001);
       film.position.y = 3.5 + Math.sin(time * 0.4) * 0.04;
       film.rotation.y = -0.34 + pointer.x * 0.06;
     },
     setActive(active) {
-      if (active) void video.play().catch(() => {});
-      else video.pause();
+      onDisplay = active;
+      if (!active) playFilm(false);
     },
     dispose() {
+      video.removeEventListener("playing", onFilmStart);
       video.pause();
       video.removeAttribute("src");
       video.load();

@@ -16,14 +16,27 @@ import {
 export type Frame = {
   /** Progress through this world's section of the page, 0 to 1. */
   t: number;
-  /** Seconds of ambient time. Frozen when the visitor prefers reduced motion. */
+  /** Seconds since the journey started. Frozen (at a late value) when the visitor prefers reduced motion. */
   time: number;
   /** Pointer position, eased, from -1 to 1 on both axes (y up). */
   pointer: Vector2;
+  /** Seconds since the previous frame. */
+  delta: number;
   /** How fast the page is scrolling, eased, in viewport heights per second. */
   speed: number;
   /** Width over height of the canvas. */
   aspect: number;
+  /** The visitor prefers reduced motion: nothing should move unless they move it. */
+  still: boolean;
+};
+
+/** What the journey gives a world when it builds it. */
+export type WorldContext = {
+  /** Reflections for metal and glossy surfaces. */
+  environment: Texture;
+  pixelRatio: number;
+  /** Ask for a new frame, for when something arrives after the scene has come to rest. */
+  invalidate(): void;
 };
 
 /** One layer of the descent. The journey renders whichever world the page is scrolled to. */
@@ -178,7 +191,7 @@ export function createPointsMaterial(pixelRatio: number, colour: [number, number
       varying float vLit;
       void main() {
         float d = length(gl_PointCoord - 0.5);
-        float alpha = smoothstep(0.5, 0.0, d);
+        float alpha = 1.0 - smoothstep(0.0, 0.5, d);
         gl_FragColor = vec4(vec3(${colour.map((c) => c.toFixed(3)).join(", ")}) * alpha * alpha * vTwinkle * uOpacity * vLit, 1.0);
       }`,
   });

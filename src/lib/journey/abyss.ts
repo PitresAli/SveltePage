@@ -17,12 +17,20 @@ import {
   Scene,
   ShaderMaterial,
   SpotLight,
-  type Texture,
   Vector3,
 } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { createCoronaMaterial, createPointsMaterial, createStarGeometry, lerp, smoothstep, track, type World } from "./shared";
+import {
+  createCoronaMaterial,
+  createPointsMaterial,
+  createStarGeometry,
+  lerp,
+  smoothstep,
+  track,
+  type World,
+  type WorldContext,
+} from "./shared";
 
 /** Water colour by depth: sunlit turquoise at the surface, black at the bottom. */
 const WATER = [
@@ -72,7 +80,7 @@ function createRayMaterial() {
       uniform float uTime;
       uniform float uSeed;
       void main() {
-        float across = smoothstep(0.5, 0.0, abs(vUv.x - 0.5));
+        float across = 1.0 - smoothstep(0.0, 0.5, abs(vUv.x - 0.5));
         float along = smoothstep(0.0, 0.9, vUv.y);
         float shimmer = 0.7 + 0.3 * sin(uTime * 0.6 + uSeed * 9.0 + vUv.y * 3.0);
         gl_FragColor = vec4(vec3(0.6, 0.9, 1.0) * across * across * along * shimmer * uOpacity * 0.22, 1.0);
@@ -87,7 +95,7 @@ function createPingMaterial() {
     transparent: true,
     depthWrite: false,
     depthTest: false,
-    uniforms: { uRadius: { value: -1 }, uStrength: { value: 0 } },
+    uniforms: { uRadius: { value: -1 }, uStrength: { value: 0 }, uReveal: { value: 0 } },
     vertexShader: /* glsl */ `
       varying float vDistance;
       void main() {
@@ -98,11 +106,13 @@ function createPingMaterial() {
       varying float vDistance;
       uniform float uRadius;
       uniform float uStrength;
+      uniform float uReveal;
       void main() {
-        // A bright ring at the wavefront and a fading wake behind it.
+        // A bright ring at the wavefront and a fading wake behind it. uReveal shows the
+        // whole mesh at once instead, for visitors who prefer reduced motion.
         float ring = 1.0 - smoothstep(0.0, 0.2, abs(vDistance - uRadius));
         float wake = (1.0 - smoothstep(0.0, 0.9, uRadius - vDistance)) * step(vDistance, uRadius);
-        float alpha = (ring * 0.5 + wake * 0.12) * uStrength;
+        float alpha = (ring * 0.5 + wake * 0.12) * uStrength + uReveal * 0.16;
         gl_FragColor = vec4(mix(vec3(0.2, 0.75, 1.0), vec3(0.8, 1.0, 1.0), ring), alpha);
       }`,
   });
@@ -111,14 +121,16 @@ function createPingMaterial() {
 /**
  * Layer four: the abyss. You sink beside the ARGO hull while the water goes
  * from turquoise to black. In the dark the pointer aims a dive lamp, and a
- * click sends a sonar ring through the hull that shows its mesh. At the very
- * bottom the hull is gone and the eclipse is waiting.
+ * click sends a sonar ring through the hull that shows its mesh (with reduced
+ * motion the click shows or hides the whole mesh instead). At the very bottom
+ * the hull is gone and the eclipse is waiting.
  */
-export function createAbyss(environment: Texture, pixelRatio: number): World {
+export function createAbyss({ environment, pixelRatio, invalidate }: WorldContext): World {
   const scene = new Scene();
   const water = new Color();
+  const fog = new FogExp2(water, 0.03); // keeps its own copy of the colour, updated every frame
   scene.background = water;
-  scene.fog = new FogExp2(water, 0.03);
+  scene.fog = fog;
   scene.environment = environment;
   scene.environmentIntensity = 0.5;
   const camera = new PerspectiveCamera(40, 1, 0.1, 120);
@@ -138,6 +150,10 @@ export function createAbyss(environment: Texture, pixelRatio: number): World {
 
   // Hull, plus a copy that only shows its mesh where the sonar ring is.
   const hull = new Group();
+  const cad = new Group();
+  cad.rotation.x = -Math.PI / 2; // CAD is Z-up
+  hull.add(cad);
+  let meshLines: Group | null = null;
   const shell = new MeshPhysicalMaterial({
     color: new Color("#31526f"),
     metalness: 0.55,
@@ -153,17 +169,28 @@ export function createAbyss(environment: Texture, pixelRatio: number): World {
     .setMeshoptDecoder(MeshoptDecoder)
     .loadAsync("/models/argo-hull.glb")
     .then((gltf) => {
-      gltf.scene.traverse((object) => {
+      // Two copies of the model sharing its geometry, each keeping the file's own node
+      // transforms: the shell, and the mesh lines the sonar shows.
+      const body = gltf.scene;
+      const lines = body.clone();
+      body.traverse((object) => {
         if (!(object instanceof Mesh)) return;
         const geometry: BufferGeometry = object.geometry;
-        if (disposed) return geometry.dispose();
         hullGeometries.push(geometry);
-        const body = new Mesh(geometry, shell);
-        const lines = new Mesh(geometry, pingMaterial);
-        lines.renderOrder = 2;
-        for (const mesh of [body, lines]) mesh.rotation.x = -Math.PI / 2; // CAD is Z-up
-        hull.add(body, lines);
+        object.material = shell;
       });
+      if (disposed) {
+        for (const geometry of hullGeometries) geometry.dispose();
+        return;
+      }
+      lines.traverse((object) => {
+        if (!(object instanceof Mesh)) return;
+        object.material = pingMaterial;
+        object.renderOrder = 2;
+      });
+      cad.add(body, lines);
+      meshLines = lines;
+      invalidate();
     })
     // Without the model the dive still works; there is just no hull in it.
     .catch(() => {});
@@ -219,16 +246,19 @@ export function createAbyss(environment: Texture, pixelRatio: number): World {
   const lampDirection = new Vector3();
   const lampOrigin = new Vector3();
   let pingStart = -Infinity;
+  let revealed = false;
   let now = 0;
+  let motionless = false;
 
   return {
     scene,
     camera,
-    update({ t, time, pointer, aspect }) {
+    update({ t, time, pointer, aspect, still }) {
       now = time;
+      motionless = still;
       const depth = Math.min(t / FLOOR, 1);
       const floor = smoothstep(FLOOR, 0.97, t);
-      waterColour(depth, water);
+      fog.color.copy(waterColour(depth, water));
 
       // Circle the hull on the way down. On wide screens it sits to the right, leaving room for text.
       const angle = lerp(-0.7, 2.5, depth);
@@ -269,8 +299,11 @@ export function createAbyss(environment: Texture, pixelRatio: number): World {
       }
 
       const ping = (time - pingStart) / PING_SECONDS;
+      const pinging = !still && ping >= 0 && ping <= 1.4;
       pingMaterial.uniforms.uRadius.value = ping * PING_REACH;
-      pingMaterial.uniforms.uStrength.value = ping >= 0 && ping <= 1.4 ? track(ping, [[0, 1], [1, 0.9], [1.4, 0]]) : 0;
+      pingMaterial.uniforms.uStrength.value = pinging ? track(ping, [[0, 1], [1, 0.9], [1.4, 0]]) : 0;
+      pingMaterial.uniforms.uReveal.value = still && revealed ? 1 : 0;
+      if (meshLines) meshLines.visible = pinging || (still && revealed);
 
       eclipse.visible = floor > 0.001;
       coronaMaterial.uniforms.uGlow.value = floor;
@@ -282,7 +315,8 @@ export function createAbyss(environment: Texture, pixelRatio: number): World {
       eclipse.position.y = lerp(-3.5, aspect < 1 ? 2.2 : 1.5, floor);
     },
     interact() {
-      pingStart = now;
+      if (motionless) revealed = !revealed;
+      else pingStart = now;
     },
     dispose() {
       disposed = true;

@@ -36,8 +36,10 @@ pnpm start
 | Textures and the film loop for the descent | `public/journey/` |
 | ARGO hull inspector (three.js) | `src/lib/hull-scene.ts`, `src/components/hull-viewer.tsx` |
 
-Each page picks one of three surfaces with `<Page theme="site | noid | argo">`. The header, rules and
-focus rings read the same colour variables, so a new page only has to choose a theme.
+Each case-study page picks one surface with `<Page theme="site | noid | argo">`. The header, rules and
+focus rings read the same colour variables, so a new page only has to choose a theme. The home page is
+different: each of its sections sets its own `data-theme`, and the fixed header and gauge follow whichever
+layer is on screen.
 
 ### How the descent works
 
@@ -63,9 +65,10 @@ component that uses them.
 - **ARGO challenge or design pass**: add an object to `challenges` or `designs` in `src/content/argo.ts`.
 - **NOID image**: import it in `src/content/noid.ts` and add a plate (`image`, `alt`, optional `caption`
   and `span`) to a chapter.
-- **New project**: add it to `src/content/projects.ts`. Use `kind: "study"` until there is something to
-  show; it is listed on the home page without a link. A full case study needs its own page in
-  `src/app/projects/<slug>/page.tsx` (copy the ARGO or NOID page as a start).
+- **New project**: until there is something to show, add it to `studies` in `src/content/projects.ts`; it
+  is listed in the studio layer of the home page. A full case study needs its own page in
+  `src/app/projects/<slug>/page.tsx` (copy the ARGO or NOID page as a start) and a link to it from
+  `src/app/page.tsx`.
 - **Contact**: the address is in `src/content/site.ts`.
 
 ## Updating the ARGO hull
@@ -77,8 +80,9 @@ pnpm convert-model path/to/V0P6.stl public/models/argo-hull.glb
 ```
 
 The script welds, simplifies and compresses the mesh (the 5 MB v0.5 STL becomes about 200 KB). Then update
-`hull.version` and `hull.size` in `src/content/argo.ts`. The still used on the home page and while the
-model loads is `src/assets/argo/hull.webp` / `hull-cover.webp`; re-capture them if the shape changes a lot.
+`hull.version` and `hull.size` in `src/content/argo.ts`. The same model is used in the home page's abyss
+layer. The still shown on the ARGO page while the model loads is `src/assets/argo/hull.webp`; re-capture
+it if the shape changes a lot.
 
 ## Deploying
 

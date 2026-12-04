@@ -1,5 +1,5 @@
 import { BackSide, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry } from "three";
-import { clamp, lerp, loadTexture, smoothstep, type World } from "./shared";
+import { clamp, lerp, loadTexture, smoothstep, type World, type WorldContext } from "./shared";
 
 const WISPS = 16;
 const FALL_SPAN = 44; // vertical range the wisps wrap within
@@ -36,7 +36,7 @@ function createWispMaterial(seed: number) {
       void main() {
         vec2 p = vUv - 0.5;
         float body = fbm(vUv * 3.2 + uSeed * 17.0 + vec2(uTime * 0.03, 0.0));
-        float alpha = smoothstep(0.42, 0.78, body) * smoothstep(0.5, 0.12, length(p));
+        float alpha = smoothstep(0.42, 0.78, body) * (1.0 - smoothstep(0.12, 0.5, length(p)));
         gl_FragColor = vec4(vec3(1.0), alpha * uOpacity);
       }`,
   });
@@ -47,12 +47,12 @@ function createWispMaterial(seed: number) {
  * through a wide lens that widens further the faster you fall, with puffs of
  * cloud streaming upward past you.
  */
-export function createSky(): World {
+export function createSky({ invalidate }: WorldContext): World {
   const scene = new Scene();
   const camera = new PerspectiveCamera(80, 1, 0.1, 200);
   camera.rotation.order = "YXZ";
 
-  const skyTexture = loadTexture("/journey/sky.webp");
+  const skyTexture = loadTexture("/journey/sky.webp", invalidate);
   const domeGeometry = new SphereGeometry(90, 64, 32);
   const domeMaterial = new MeshBasicMaterial({ map: skyTexture, side: BackSide, toneMapped: false });
   scene.add(new Mesh(domeGeometry, domeMaterial));
@@ -73,13 +73,15 @@ export function createSky(): World {
   return {
     scene,
     camera,
-    update({ t, time, pointer, speed }) {
+    update({ t, time, delta, pointer, speed, still }) {
       // Start looking up into the blue, end looking down into the cloud bank.
       const fall = smoothstep(0, 1, t);
       camera.rotation.y = pointer.x * -0.3 + time * 0.012 + t * 0.9;
       camera.rotation.x = lerp(0.42, -0.72, fall) + pointer.y * 0.12;
       camera.rotation.z = pointer.x * -0.05;
-      camera.fov = lerp(camera.fov, 78 + clamp(speed, 0, 3) * 11, 0.08);
+      // The lens widens with falling speed, eased by time. With reduced motion it stays put.
+      const lens = still ? 78 : 78 + clamp(speed, 0, 3) * 11;
+      camera.fov = still ? lens : lerp(camera.fov, lens, 1 - Math.exp(-5 * delta));
       camera.updateProjectionMatrix();
 
       for (const wisp of wisps) {

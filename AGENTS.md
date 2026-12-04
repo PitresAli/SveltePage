@@ -8,7 +8,7 @@ A small, static Next.js portfolio. Keep it small.
 - Use the theme tokens (`bg-surface`, `text-ink`, `text-mute`, `border-line`, `text-accent`) instead of
   hard-coded colours, so a component works on all three surfaces (`site`, `noid`, `argo`).
 - The display face (`.display`, Neue Metana) is very wide: lowercase, short words only.
-- No placeholder or stock imagery. A project without real material is a `kind: "study"` entry in
+- No placeholder or stock imagery. A project without real material is an entry in `studies` in
   `src/content/projects.ts`, listed without a page.
 - The home page is a scroll-driven 3D descent (`src/lib/journey/`, one file per layer; see the README).
   Text stays in real HTML in `src/app/page.tsx`; the canvas only draws the scene behind it.

@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   Group,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -15,9 +16,17 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
-  type Texture,
 } from "three";
-import { createCoronaMaterial, createPointsMaterial, createStarGeometry, lerp, loadTexture, smoothstep, type World } from "./shared";
+import {
+  createCoronaMaterial,
+  createPointsMaterial,
+  createStarGeometry,
+  lerp,
+  loadTexture,
+  smoothstep,
+  type World,
+  type WorldContext,
+} from "./shared";
 
 const EARTH_RADIUS = 12;
 
@@ -55,12 +64,64 @@ function createAtmosphereMaterial(inner: boolean) {
   });
 }
 
+const STREAKS = 150;
+const STREAK_DEPTH = 34;
+
+/**
+ * Re-entry: hot streaks tearing past the camera. Each is a line along the view
+ * axis; the shader slides them towards the viewer and wraps them round.
+ */
+function createStreaks() {
+  const positions = new Float32Array(STREAKS * 6);
+  const bases = new Float32Array(STREAKS * 2);
+  const tails = new Float32Array(STREAKS * 2);
+  for (let i = 0; i < STREAKS; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 1.1 + Math.random() * 5;
+    const [x, y] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+    positions.set([x, y, 0, x, y, 0], i * 6);
+    bases.fill(Math.random() * STREAK_DEPTH, i * 2, i * 2 + 2);
+    tails.set([0, 2 + Math.random() * 5], i * 2); // the second vertex trails behind the first
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(positions, 3));
+  geometry.setAttribute("aBase", new BufferAttribute(bases, 1));
+  geometry.setAttribute("aTail", new BufferAttribute(tails, 1));
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    blending: AdditiveBlending,
+    uniforms: { uShift: { value: 0 }, uOpacity: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute float aBase;
+      attribute float aTail;
+      uniform float uShift;
+      varying float vHead;
+      void main() {
+        vHead = aTail > 0.0 ? 0.0 : 1.0;
+        vec3 p = position;
+        p.z = mod(aBase + uShift, ${STREAK_DEPTH.toFixed(1)}) - ${STREAK_DEPTH.toFixed(1)} - aTail;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      varying float vHead;
+      void main() {
+        gl_FragColor = vec4(mix(vec3(1.0, 0.35, 0.12), vec3(1.0, 0.92, 0.8), vHead) * vHead * uOpacity, 1.0);
+      }`,
+  });
+  const lines = new LineSegments(geometry, material);
+  lines.frustumCulled = false; // the shader moves the vertices
+  return { lines, geometry, material };
+}
+
 /**
  * Layer one: orbit. Night-side Earth below, stars all round, and Ali's eclipse
  * with a chrome four-point star turning in front of it. Scrolling tips the
- * camera over and dives at the planet.
+ * camera over and dives at the planet, with re-entry streaks as it gets close.
  */
-export function createOrbit(environment: Texture, pixelRatio: number): World {
+export function createOrbit({ environment, pixelRatio, invalidate }: WorldContext): World {
   const scene = new Scene();
   scene.background = new Color("#000000");
   scene.environment = environment;
@@ -89,7 +150,7 @@ export function createOrbit(environment: Texture, pixelRatio: number): World {
   scene.add(stars);
 
   // Earth: city lights only, with a blue rim.
-  const earthTexture = loadTexture("/journey/earth-night.webp");
+  const earthTexture = loadTexture("/journey/earth-night.webp", invalidate);
   const earthGeometry = new SphereGeometry(EARTH_RADIUS, 96, 64);
   // The texture is only city lights, so it is pushed well past white to read from orbit.
   const earthMaterial = new MeshBasicMaterial({ map: earthTexture, color: new Color().setRGB(2.6, 2.8, 3.6) });
@@ -120,6 +181,11 @@ export function createOrbit(environment: Texture, pixelRatio: number): World {
   eclipse.position.set(0, 1.55, -3);
   scene.add(eclipse);
 
+  // Streaks ride with the camera, so they always rush straight past the viewer.
+  const streaks = createStreaks();
+  camera.add(streaks.lines);
+  scene.add(camera);
+
   const key = new DirectionalLight(new Color("#ffffff"), 1.5);
   const ember = new DirectionalLight(new Color("#ff3a22"), 6);
   ember.position.set(0, 0.5, -4);
@@ -139,17 +205,29 @@ export function createOrbit(environment: Texture, pixelRatio: number): World {
       stars.rotation.y = time * 0.004;
       earth.rotation.y = 4.2 + time * 0.012;
 
+      // Opening: the eclipse lights up and the star spins in from nothing.
+      const arrival = smoothstep(0, 1.6, time);
+      coronaMaterial.uniforms.uGlow.value = arrival;
+      star.scale.setScalar(1.15 * arrival);
+
       // The star turns like a coin and leans after the pointer; the light comes from where the pointer is.
-      star.rotation.y = time * 0.55 + pointer.x * 0.8;
+      star.rotation.y = time * 0.55 + pointer.x * 0.8 + (1 - arrival) * 5;
       star.rotation.x = -pointer.y * 0.35;
       star.position.y = Math.sin(time * 0.7) * 0.05;
       key.position.set(pointer.x * 4, pointer.y * 4 + 1, 5);
       coronaMaterial.uniforms.uLight.value.set(pointer.x || -0.6, pointer.y || -0.4);
       eclipse.position.y = lerp(1.55, 4.2, dive);
+
+      const heat = smoothstep(0.4, 0.95, t);
+      streaks.lines.visible = heat > 0.001;
+      streaks.material.uniforms.uOpacity.value = heat * 0.9;
+      streaks.material.uniforms.uShift.value = t * 260 + time * 22;
     },
     dispose() {
-      for (const geometry of [starField, earthGeometry, coronaGeometry, starGeometry]) geometry.dispose();
-      for (const material of [starMaterial, earthMaterial, hazeMaterial, haloMaterial, coronaMaterial, chrome]) material.dispose();
+      for (const geometry of [starField, earthGeometry, coronaGeometry, starGeometry, streaks.geometry]) geometry.dispose();
+      for (const material of [starMaterial, earthMaterial, hazeMaterial, haloMaterial, coronaMaterial, chrome, streaks.material]) {
+        material.dispose();
+      }
       earthTexture.dispose();
     },
   };

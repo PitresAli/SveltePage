@@ -22,8 +22,11 @@ const ABYSS_DEPTH = 473.5;
 const lerp = (from: number, to: number, amount: number) => from + (to - from) * amount;
 const metres = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
+/** The chrome's theme while a handover veil covers the screen: dark ink on the pale ones, light ink on water. */
+const VEIL_THEME = { pale: "noid", water: "argo" } as const;
+
 /** The altimeter reading for a point in the descent. */
-function readout({ station, t }: JourneyState) {
+function readout({ station, t }: Pick<JourneyState, "station" | "t">) {
   if (station === 0) return { altitude: `${metres.format(408 * (90 / 408) ** t)} km`, note: "above the Earth" };
   if (station === 1) return { altitude: `${metres.format(Math.round(lerp(12000, 400, t) / 10) * 10)} m`, note: "and falling" };
   if (station === 2) return { altitude: "237 m", note: "Brno, ground level" };
@@ -64,7 +67,7 @@ export function Journey({ children }: { children: ReactNode }) {
       const { altitude, note } = readout(state);
       altitudeRef.current.textContent = altitude;
       noteRef.current.textContent = note;
-      chrome.dataset.theme = LAYERS[state.station].theme;
+      chrome.dataset.theme = state.veil ? VEIL_THEME[state.veil] : LAYERS[state.station].theme;
       // The rail has five stops: the four layers and the floor at the bottom of the abyss.
       const along = state.station < 3 ? state.station + state.t : 3 + Math.min(state.t / FLOOR, 1);
       markerRef.current.style.top = `${(along / LAYERS.length) * 100}%`;
@@ -98,7 +101,11 @@ export function Journey({ children }: { children: ReactNode }) {
       <canvas ref={canvasRef} aria-hidden="true" className="fixed inset-0 -z-10 h-lvh w-full" />
 
       <div ref={chromeRef} data-theme="site" className="pointer-events-none fixed inset-0 z-40 text-ink transition-colors duration-500">
-        <header className="wrap pointer-events-auto flex h-14 items-center justify-between gap-6">
+        {/* Without the scene behind it the header crosses every section's surface, so it carries its own. */}
+        <header
+          className={`pointer-events-auto ${running ? "" : "border-b border-line bg-surface/85 backdrop-blur-md"}`}
+        >
+          <div className="wrap flex h-14 items-center justify-between gap-6">
           <Link href="/" className="flex items-center gap-3" aria-label={`${site.name}, home`}>
             <StarMark className="h-5 w-auto" />
             <span className="display text-[0.8rem] max-sm:hidden">{site.name}</span>
@@ -114,6 +121,7 @@ export function Journey({ children }: { children: ReactNode }) {
               ))}
             </ul>
           </nav>
+          </div>
         </header>
 
         {running && (

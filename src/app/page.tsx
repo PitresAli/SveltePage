@@ -21,6 +21,10 @@ export default function Home() {
 
   return (
     <Journey>
+      {/* Without scripts the scene never starts, so show its stand-ins. */}
+      <noscript>
+        <style>{".journey .still { display: block !important; }"}</style>
+      </noscript>
       <main>
         <section id="orbit" data-layer data-theme="site" className="layer h-[190svh]">
           <div className="wrap sticky top-0 flex h-svh flex-col justify-end pb-20">
@@ -38,6 +42,7 @@ export default function Home() {
 
         <section id="about" data-layer data-theme="sky" className="layer">
           <div className="wrap">
+            <h2 className="sr-only">About</h2>
             <p className="drift mx-auto grid min-h-[110svh] max-w-[46rem] place-items-center text-center text-[clamp(1.35rem,2.6vw,2.2rem)] leading-[1.2] tracking-tight">
               {lead}
             </p>
@@ -124,7 +129,13 @@ export default function Home() {
                   />
                 </h2>
                 <p className="mt-8 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-snug tracking-tight">{argo.lead}</p>
-                <p className="small mt-6 text-mute">Click anywhere to ping the hull</p>
+                <button
+                  type="button"
+                  data-journey-interact
+                  className="small mt-6 rounded-full border border-line px-4 py-2 text-mute transition-colors hover:border-ink hover:text-ink"
+                >
+                  Ping the hull, or click anywhere
+                </button>
               </div>
             </div>
 
@@ -160,8 +171,8 @@ export default function Home() {
               </Link>
             </div>
 
-            <div id="contact" className="flex min-h-[150svh] flex-col items-center justify-end pb-[14svh] text-center">
-              <div className="drift">
+            <div className="flex min-h-[150svh] flex-col items-center justify-end pb-[14svh] text-center">
+              <div id="contact" className="drift scroll-mt-[55svh]">
                 <h2 className="display text-[0.8rem] text-mute">contact</h2>
                 <a
                   href={`mailto:${site.email}`}

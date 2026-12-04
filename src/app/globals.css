@@ -26,8 +26,9 @@
 
 /* Text over the cloud layer of the home page descent. */
 [data-theme="sky"] {
-  --surface: #5f95d6;
-  --raised: #4a7fc4;
+  /* Only seen without WebGL; dark enough for white text to pass contrast. */
+  --surface: #2a62ad;
+  --raised: #245596;
   --ink: #ffffff;
   --mute: rgb(255 255 255 / 0.86);
   --line: rgb(255 255 255 / 0.4);
@@ -146,8 +147,13 @@ body {
   .journey[data-state="running"] [data-theme="sky"] {
     text-shadow: 0 1px 22px rgb(8 36 84 / 0.6);
   }
-  /* Stand-ins for the 3D scene, shown only when WebGL could not start. */
+  /* Stand-ins for the 3D scene, shown only when WebGL could not start
+     (and, through a <noscript> rule in page.tsx, when scripts never run). */
   .journey:not([data-state="failed"]) .still {
+    display: none;
+  }
+  /* Controls that drive the scene are only there while it is running. */
+  .journey:not([data-state="running"]) [data-journey-interact] {
     display: none;
   }
 
