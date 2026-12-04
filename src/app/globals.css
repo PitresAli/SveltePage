@@ -24,6 +24,16 @@
   --accent: #131416;
 }
 
+/* Text over the cloud layer of the home page descent. */
+[data-theme="sky"] {
+  --surface: #5f95d6;
+  --raised: #4a7fc4;
+  --ink: #ffffff;
+  --mute: rgb(255 255 255 / 0.86);
+  --line: rgb(255 255 255 / 0.4);
+  --accent: #ffffff;
+}
+
 [data-theme="argo"] {
   --surface: #030a14;
   --raised: #071424;
@@ -116,6 +126,61 @@ body {
   }
   .num {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Home page descent (components/journey.tsx). Each layer is a tall section whose
+ * text scrolls over the fixed WebGL canvas. Until the canvas is running, and if
+ * it never does, a layer keeps its own solid surface.
+ */
+@layer components {
+  .layer {
+    position: relative;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .journey[data-state="running"] .layer {
+    background: transparent;
+  }
+  .journey[data-state="running"] [data-theme="sky"] {
+    text-shadow: 0 1px 22px rgb(8 36 84 / 0.6);
+  }
+  /* Stand-ins for the 3D scene, shown only when WebGL could not start. */
+  .journey:not([data-state="failed"]) .still {
+    display: none;
+  }
+
+  /* A block of text that needs a calm patch behind it to stay readable over the scene. */
+  .card {
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    backdrop-filter: blur(14px);
+    padding: clamp(1.25rem, 2.4vw, 2rem);
+  }
+}
+
+/* Text drifts in as it enters the viewport and out as it leaves. Browsers without
+   scroll-driven animations simply show it. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .drift {
+      animation: drift-in linear both, drift-out linear both;
+      animation-timeline: view(), view();
+      animation-range: entry 5% entry 55%, exit 45% exit 95%;
+    }
+  }
+}
+@keyframes drift-in {
+  from {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+}
+@keyframes drift-out {
+  to {
+    opacity: 0;
+    translate: 0 -2.5rem;
   }
 }
 

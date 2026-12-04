@@ -5,7 +5,7 @@ export const site = {
   email: "alipitres@gmail.com",
   nav: [
     { label: "work", href: "/#work" },
-    { label: "about", href: "/about" },
+    { label: "about", href: "/#about" },
     { label: "gallery", href: "/gallery" },
     { label: "contact", href: "#contact" },
   ],

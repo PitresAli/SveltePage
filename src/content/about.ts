@@ -1,8 +1,5 @@
-import sky from "@/assets/about/sky.webp";
-
 /** Ali's essay, in his words. One string per paragraph. */
 export const about = {
-  sky,
   /** The line the home page opens with. */
   opening: "How something came to be the way it is, that's the part I want to know.",
   paragraphs: [

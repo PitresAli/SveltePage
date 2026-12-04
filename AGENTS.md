@@ -10,8 +10,12 @@ A small, static Next.js portfolio. Keep it small.
 - The display face (`.display`, Neue Metana) is very wide: lowercase, short words only.
 - No placeholder or stock imagery. A project without real material is a `kind: "study"` entry in
   `src/content/projects.ts`, listed without a page.
-- WebGL is render-on-demand: `eclipse.tsx` and `hull-scene.ts` only draw while something changes, pause
-  off screen, honour `prefers-reduced-motion`, and fall back to a still image. Keep it that way.
+- The home page is a scroll-driven 3D descent (`src/lib/journey/`, one file per layer; see the README).
+  Text stays in real HTML in `src/app/page.tsx`; the canvas only draws the scene behind it.
+- All WebGL here stops drawing in a hidden tab, eases scroll and pointer by time (not per frame), honours
+  `prefers-reduced-motion`, caps the pixel ratio, and falls back to a still when WebGL is missing or the
+  context is lost. `hull-scene.ts` (the ARGO inspector) also rests completely when nothing moves. Keep
+  those guards when adding effects.
 - Before finishing: `pnpm lint`, `pnpm typecheck`, `pnpm build`, and look at the page in a browser at
   desktop and phone width.
 

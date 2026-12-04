@@ -1,6 +1,8 @@
 # Ali Pitres — portfolio
 
-Personal portfolio: NOID (humanoid robot concept), ARGO (underwater ROV), an essay and a bench gallery.
+Personal portfolio. The home page is one scroll-driven 3D descent: orbit (the eclipse star over night-side
+Earth), sky (the essay, falling through cloud), studio (NOID) and abyss (the ARGO hull, down to the floor
+of the Hranice Abyss). NOID and ARGO each have a full case-study page, and there is a bench gallery.
 Built with Next.js (App Router), TypeScript, Tailwind CSS and three.js.
 
 ## Run it
@@ -29,11 +31,26 @@ pnpm start
 | Pages | `src/app/` |
 | Shared pieces (header, footer, lightbox, players) | `src/components/` |
 | Colours, type and layout tokens | `src/app/globals.css` |
-| Home eclipse (WebGL shader) | `src/components/eclipse.tsx` |
+| Home descent, the 3D engine | `src/lib/journey/` (`index.ts` plus one file per layer) |
+| Home descent, text and frame | `src/app/page.tsx`, `src/components/journey.tsx` |
+| Textures and the film loop for the descent | `public/journey/` |
 | ARGO hull inspector (three.js) | `src/lib/hull-scene.ts`, `src/components/hull-viewer.tsx` |
 
 Each page picks one of three surfaces with `<Page theme="site | noid | argo">`. The header, rules and
 focus rings read the same colour variables, so a new page only has to choose a theme.
+
+### How the descent works
+
+`src/app/page.tsx` is ordinary HTML: four tall sections marked `data-layer`. A section's height is how long
+that layer lasts, so adding text to a section makes its layer longer. Behind them `<Journey>` runs one
+fixed WebGL canvas. `src/lib/journey/index.ts` works out which section is under the middle of the screen
+and how far through it you are (`t`, 0 to 1), and hands that to the matching world (`orbit.ts`, `sky.ts`,
+`studio.ts`, `abyss.ts`), which moves its camera and objects. To change what a layer does, edit its file;
+each `update()` reads top to bottom as "at this point in the scroll, this is where things are".
+
+Things to try on the page: move the pointer (it steers the light, and in the dark water it aims a dive
+lamp), click anywhere in the abyss (a sonar ping shows the hull's mesh), and use the rail on the right to
+jump between layers. Without WebGL the sections fall back to solid backgrounds and a still of the eclipse.
 
 ## Editing content
 
@@ -72,4 +89,6 @@ Elsewhere, set `SITE_URL` (for example `https://example.com`) so link previews p
 
 - The previous SvelteKit version of this site, with all of its source renders and experiments, is in the
   git history before the `nextjs-rewrite` branch.
+- The night-side Earth texture is from Solar System Scope (CC BY 4.0) and is credited at the foot of the
+  home page. Keep that credit if you keep the texture.
 - Neue Metana (`src/fonts/`) is a licensed typeface. Check that your licence covers web use.

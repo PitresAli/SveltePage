@@ -1,98 +1,184 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Eclipse } from "@/components/eclipse";
-import { Page } from "@/components/page";
-import { SectionTitle } from "@/components/section-title";
+import eclipseStill from "@/assets/home/eclipse.webp";
+import { CopyEmail } from "@/components/copy-email";
+import { Journey } from "@/components/journey";
+import { ReturnToOrbit } from "@/components/return-to-orbit";
 import { about } from "@/content/about";
-import { gallery } from "@/content/gallery";
-import { caseStudies, studies } from "@/content/projects";
+import { argo } from "@/content/argo";
+import { noid } from "@/content/noid";
+import { studies } from "@/content/projects";
 import { site } from "@/content/site";
 
+/**
+ * The home page is one descent: orbit, sky, studio, abyss. Each `data-layer`
+ * section is a layer; its height is how long that layer lasts, and its text
+ * scrolls over the 3D scene drawn by <Journey>.
+ */
 export default function Home() {
-  const [latestNote] = gallery;
+  const [lead, ...essay] = about.paragraphs;
+  const processHighlights = noid.chapters.filter((chapter) => ["sketch", "refine", "sculpt", "mechanism"].includes(chapter.id));
 
   return (
-    <Page>
-      <section className="wrap flex min-h-[calc(92svh-3.5rem)] flex-col pb-10 sm:pb-14">
-        <div className="grid flex-1 place-items-center py-6">
-          <Eclipse className="aspect-[4/3] w-[min(100%,46rem)]" />
-        </div>
-        <div className="grid-12 items-end gap-y-6">
-          <h1 className="display col-span-12 text-[clamp(2.1rem,8.6vw,7.25rem)] lg:col-span-8">{site.name}</h1>
-          <div className="col-span-12 max-w-[28rem] lg:col-span-4 lg:pb-2">
-            <p>{site.role}.</p>
-            <p className="mt-2 text-mute">{about.opening}</p>
-          </div>
-        </div>
-      </section>
-
-      <section className="wrap" aria-labelledby="work">
-        <SectionTitle id="work">work</SectionTitle>
-        <div className="mt-8 grid gap-x-6 gap-y-14 lg:grid-cols-2">
-          {caseStudies.map((project) => (
-            <Link key={project.slug} href={project.href} className="group block">
-              <div data-theme={project.theme} className="relative aspect-[4/3] overflow-hidden bg-raised">
-                <Image
-                  src={project.cover}
-                  alt={project.coverAlt}
-                  fill
-                  sizes="(min-width: 1408px) 636px, (min-width: 1024px) 50vw, 100vw"
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                />
+    <Journey>
+      <main>
+        <section id="orbit" data-layer data-theme="site" className="layer h-[190svh]">
+          <div className="wrap sticky top-0 flex h-svh flex-col justify-end pb-20">
+            <Image src={eclipseStill} alt="" sizes="(min-width: 768px) 640px, 90vw" className="still mx-auto mb-auto mt-20 h-auto w-[min(100%,40rem)]" />
+            <div className="grid-12 drift items-end gap-y-5">
+              <h1 className="display col-span-12 text-[clamp(2.1rem,8.6vw,7.25rem)] lg:col-span-8">{site.name}</h1>
+              <div className="col-span-12 max-w-[26rem] lg:col-span-4 lg:pb-2">
+                <p>{site.role}.</p>
+                <p className="mt-2 text-mute">{about.opening}</p>
+                <p className="small mt-6 text-mute">Scroll to descend</p>
               </div>
-              <div className="mt-5 flex items-baseline justify-between gap-6">
-                <h3 className="display text-[clamp(1.75rem,4.4vw,3.5rem)]">{project.title}</h3>
-                <span className="num text-mute">{project.year}</span>
-              </div>
-              <p className="mt-2 text-mute">{project.description}</p>
-            </Link>
-          ))}
-        </div>
-
-        <ul className="mt-20">
-          {studies.map((project) => (
-            <li key={project.slug} className="rule grid-12 gap-y-2 py-6">
-              <h3 className="display col-span-12 text-[1.05rem] leading-snug md:col-span-4">{project.title}</h3>
-              <p className="col-span-12 max-w-[34rem] text-mute md:col-span-5">{project.description}</p>
-              <p className="num col-span-6 text-mute md:col-span-1">{project.year}</p>
-              <p className="col-span-6 text-right md:col-span-2">{project.status}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="wrap mt-24 sm:mt-40">
-        <Link href="/gallery" className="rule grid-12 group items-end gap-y-6 pt-8">
-          <div className="relative col-span-12 aspect-[3/2] overflow-hidden md:col-span-7">
-            <Image
-              src={latestNote.image}
-              alt={latestNote.alt}
-              fill
-              sizes="(min-width: 1408px) 750px, (min-width: 768px) 58vw, 100vw"
-              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-            />
+            </div>
           </div>
-          <div className="col-span-12 md:col-span-4 md:col-start-9">
-            <p className="display text-[0.8rem] text-mute">from the bench</p>
-            <h3 className="mt-4 text-[clamp(1.5rem,2.6vw,2.25rem)] leading-tight tracking-tight">{latestNote.title}</h3>
-            <p className="mt-2 text-mute">{latestNote.subtitle}</p>
-          </div>
-        </Link>
-      </section>
+        </section>
 
-      <section className="wrap mt-24 sm:mt-40">
-        <div className="rule grid-12 gap-y-6 pt-8">
-          <p className="display col-span-12 text-[0.8rem] text-mute md:col-span-3">about</p>
-          <div className="col-span-12 md:col-span-9">
-            <p className="max-w-[46rem] text-[clamp(1.35rem,2.5vw,2.1rem)] leading-snug tracking-tight">
-              {about.paragraphs.at(-1)}
+        <section id="about" data-layer data-theme="sky" className="layer">
+          <div className="wrap">
+            <p className="drift mx-auto grid min-h-[110svh] max-w-[46rem] place-items-center text-center text-[clamp(1.35rem,2.6vw,2.2rem)] leading-[1.2] tracking-tight">
+              {lead}
             </p>
-            <Link href="/about" className="mt-8 inline-block underline decoration-line underline-offset-4 hover:decoration-ink">
-              Read the essay
-            </Link>
+            {essay.map((paragraph) => (
+              <p
+                key={paragraph}
+                className="drift mx-auto grid min-h-[80svh] max-w-[40rem] place-items-center text-center text-[clamp(1.15rem,1.9vw,1.5rem)] leading-normal"
+              >
+                {paragraph}
+              </p>
+            ))}
+            <div className="h-[40svh]" />
           </div>
-        </div>
-      </section>
-    </Page>
+        </section>
+
+        <section id="work" data-layer data-theme="noid" className="layer">
+          <div className="wrap">
+            <div className="flex min-h-[120svh] flex-col justify-center">
+              <div className="drift max-w-[30rem]">
+                <h2 className="display text-[clamp(3rem,11vw,9rem)]">{noid.title}</h2>
+                <p className="mt-5 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-snug tracking-tight">{noid.description}</p>
+                <dl className="rule mt-8 grid grid-cols-3 gap-x-5 pt-4 max-sm:hidden">
+                  {noid.facts.map((fact) => (
+                    <div key={fact.label}>
+                      <dt className="small text-mute">{fact.label}</dt>
+                      <dd className="small num mt-1">{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+
+            <div className="flex min-h-[90svh] items-end justify-end pb-[12svh] md:pr-28">
+              <p className="card drift max-w-[26rem]">{noid.intro}</p>
+            </div>
+
+            {processHighlights.map((chapter, index) => (
+              <div key={chapter.id} className={`flex min-h-[90svh] items-end pb-[12svh] ${index % 2 ? "justify-end md:pr-28" : ""}`}>
+                <div className="card drift max-w-[26rem]">
+                  <h3 className="display text-[1.15rem]">{chapter.title}</h3>
+                  <p className="mt-4 text-mute">{chapter.body}</p>
+                </div>
+              </div>
+            ))}
+
+            <div className="flex min-h-[110svh] flex-col justify-center gap-10 pb-[30svh]">
+              <div className="card drift max-w-[30rem]">
+                <p className="text-[clamp(1.25rem,2.2vw,1.75rem)] leading-snug tracking-tight">{noid.closing}</p>
+                <Link href="/projects/noid" className="display mt-8 inline-block text-[1rem] underline decoration-1 underline-offset-[0.3em]">
+                  open the noid file
+                </Link>
+              </div>
+              <ul className="card drift max-w-[30rem] space-y-5">
+                {studies.map((project) => (
+                  <li key={project.slug}>
+                    <p className="flex items-baseline justify-between gap-4">
+                      <span className="display text-[0.95rem]">{project.title}</span>
+                      <span className="small num text-mute">
+                        {project.year}, {project.status}
+                      </span>
+                    </p>
+                    <p className="small mt-2 text-mute">{project.description}</p>
+                  </li>
+                ))}
+                <li>
+                  <Link href="/gallery" className="small underline underline-offset-4">
+                    Notes from the bench
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="argo" data-layer data-theme="argo" className="layer">
+          <div className="wrap">
+            <div className="flex min-h-[120svh] flex-col justify-center">
+              <div className="drift max-w-[30rem]">
+                <h2>
+                  <span
+                    role="img"
+                    aria-label={argo.title}
+                    className="block aspect-[996/319] w-[clamp(11rem,26vw,22rem)] bg-ink [mask:url(/logos/argo.svg)_center/contain_no-repeat]"
+                  />
+                </h2>
+                <p className="mt-8 text-[clamp(1.25rem,2.2vw,1.75rem)] leading-snug tracking-tight">{argo.lead}</p>
+                <p className="small mt-6 text-mute">Click anywhere to ping the hull</p>
+              </div>
+            </div>
+
+            <div className="flex min-h-[80svh] items-center">
+              <div className="card drift max-w-[28rem] space-y-4">
+                {argo.body.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+                <p className="text-accent">{argo.statement}</p>
+              </div>
+            </div>
+
+            <ol>
+              {argo.challenges.map((challenge, index) => (
+                <li key={challenge.id} className="flex min-h-[62svh] items-center">
+                  <div className="card drift max-w-[26rem]">
+                    <p className="small flex justify-between gap-4 text-accent">
+                      <span className="num">
+                        {index + 1} / {argo.challenges.length}
+                      </span>
+                      <span>{challenge.area}</span>
+                    </p>
+                    <h3 className="mt-3 text-[1.35rem] leading-tight tracking-tight">{challenge.title}</h3>
+                    <p className="mt-3 text-mute">{challenge.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+
+            <div className="flex min-h-[70svh] items-center">
+              <Link href="/projects/argo" className="card drift display block max-w-[26rem] text-[1rem] underline decoration-1 underline-offset-[0.3em]">
+                inspect the hull
+              </Link>
+            </div>
+
+            <div id="contact" className="flex min-h-[150svh] flex-col items-center justify-end pb-[14svh] text-center">
+              <div className="drift">
+                <h2 className="display text-[0.8rem] text-mute">contact</h2>
+                <a
+                  href={`mailto:${site.email}`}
+                  className="mt-5 block text-[clamp(1.5rem,5.2vw,4.5rem)] leading-tight tracking-tight underline decoration-line decoration-1 underline-offset-[0.18em] hover:decoration-ink"
+                >
+                  {site.email}
+                </a>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <CopyEmail email={site.email} />
+                  <ReturnToOrbit />
+                </div>
+                <p className="small mt-10 text-mute">Earth at night: Solar System Scope, CC BY 4.0</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </Journey>
   );
 }
