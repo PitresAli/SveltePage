@@ -39,15 +39,22 @@ const TURNTABLE_FRAME_MS = 1000 / 30;
  * preset tween, or the slow idle turntable (which stops for good on first input).
  * Nothing is drawn while the canvas is off screen or the tab is hidden.
  *
- * Rejects if WebGL is unavailable or the model fails to load, before any GPU
- * resources exist. `onContextLost` fires if the browser later takes the context
- * away; the scene stops drawing and the caller should show its still instead.
+ * Rejects if WebGL is unavailable, the model fails to load, or `signal` aborts
+ * while it loads, in each case before any GPU resources exist. `onContextLost`
+ * fires if the browser later takes the context away; the caller should dispose
+ * the scene and show its still instead.
  */
-export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: string, onContextLost: () => void) {
+export async function createHullScene(
+  canvas: HTMLCanvasElement,
+  modelUrl: string,
+  { signal, onContextLost }: { signal: AbortSignal; onContextLost: () => void },
+) {
+  signal.throwIfAborted();
   // Ask for the context ourselves so a missing WebGL fails quietly instead of three.js logging errors.
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
   if (!context) throw new Error("WebGL 2 is not available");
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl);
+  signal.throwIfAborted();
 
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -98,7 +105,7 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
   let [targetAzimuth, targetPolar] = [azimuth, polar];
   let turntable = !reducedMotion;
   let visible = true;
-  let lost = false;
+  let stopped = false; // set on dispose or context loss; nothing may draw after it
   let frame = 0;
   let lastFrame = performance.now();
   let running = false; // true while one frame leads straight into the next
@@ -106,12 +113,13 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
   function render(now: number) {
     frame = 0;
     // Off screen or in a background tab there is nothing to show. A frame is requested on return.
-    if (lost || !visible || document.hidden) {
+    if (stopped || !visible || document.hidden) {
       running = false;
       return;
     }
-    // The turntable is ambient, so it runs at 30 fps rather than the display rate.
-    if (turntable && now - lastFrame < TURNTABLE_FRAME_MS) {
+    // The turntable is ambient, so it runs at 30 fps rather than the display rate. The
+    // tolerance keeps a frame that lands a hair early (33.3 ms on a 60 Hz display) from being skipped.
+    if (turntable && now - lastFrame < TURNTABLE_FRAME_MS - 4) {
       running = true;
       return requestRender();
     }
@@ -139,7 +147,7 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
   }
 
   function requestRender() {
-    if (frame) return;
+    if (stopped || frame) return;
     // Waking from rest: measure time from now, or the first frame would jump.
     if (!running) lastFrame = performance.now();
     frame = requestAnimationFrame(render);
@@ -153,15 +161,15 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
   });
   resize.observe(canvas);
 
-  const visibility = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  const visibility = new IntersectionObserver((entries) => {
+    visible = entries.at(-1)?.isIntersecting ?? visible;
     if (visible) requestRender();
   });
   visibility.observe(canvas);
   document.addEventListener("visibilitychange", requestRender);
 
   function onLost() {
-    lost = true;
+    stopped = true;
     onContextLost();
   }
   canvas.addEventListener("webglcontextlost", onLost);
@@ -226,6 +234,7 @@ export async function createHullScene(canvas: HTMLCanvasElement, modelUrl: strin
       requestRender();
     },
     dispose() {
+      stopped = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
       visibility.disconnect();

@@ -33,7 +33,19 @@ function readStlPositions(buffer) {
     for (let i = 0; i < 9; i++) positions[tri * 9 + i] = view.getFloat32(offset + i * 4, true);
   }
   if (!positions.every(Number.isFinite)) throw new Error("The STL contains coordinates that are not numbers.");
+  if (!hasSurface(positions)) throw new Error("The STL has no surface: every triangle is collapsed to a line or point.");
   return positions;
+}
+
+/** True if at least one triangle has area (its two edges are not parallel). */
+function hasSurface(positions) {
+  for (let i = 0; i < positions.length; i += 9) {
+    const ab = [0, 1, 2].map((k) => positions[i + 3 + k] - positions[i + k]);
+    const ac = [0, 1, 2].map((k) => positions[i + 6 + k] - positions[i + k]);
+    const cross = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
+    if (Math.hypot(...cross) > 0) return true;
+  }
+  return false;
 }
 
 /** Centre the model on the origin and scale its longest side to 2 units. */

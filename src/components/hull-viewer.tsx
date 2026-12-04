@@ -30,21 +30,25 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    let cancelled = false;
+    // Aborting stops setup wherever it has got to: before the import resolves (React
+    // strict mode mounts twice in development) or while the model is still downloading.
+    const setup = new AbortController();
+    function teardown() {
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
+      setReady(false);
+    }
     import("@/lib/hull-scene")
-      // Checked before any WebGL work, so a cancelled mount (React strict mode
-      // mounts twice in development) never touches the canvas.
-      .then(({ createHullScene }) => (cancelled ? null : createHullScene(canvas, model, () => setReady(false))))
+      .then(({ createHullScene }) => createHullScene(canvas, model, { signal: setup.signal, onContextLost: teardown }))
       .then((scene) => {
-        if (!scene) return;
-        if (cancelled) return scene.dispose();
+        if (setup.signal.aborted) return scene.dispose();
         sceneRef.current = scene;
         setReady(true);
       })
-      // No WebGL, or the model failed to load: the poster stays. A context lost later brings it back.
+      // Aborted, no WebGL, or the model failed to load: the poster stays.
       .catch(() => {});
     return () => {
-      cancelled = true;
+      setup.abort();
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
@@ -64,6 +68,7 @@ export function HullViewer({ model, poster, label, className }: HullViewerProps)
         ref={canvasRef}
         role="img"
         aria-label={`${label}. Drag or use the arrow keys to rotate.`}
+        aria-hidden={!ready}
         tabIndex={ready ? 0 : -1}
         onPointerDown={() => setView(null)}
         onKeyDown={(event) => event.key.startsWith("Arrow") && setView(null)}

@@ -130,6 +130,7 @@ export function Eclipse({ className }: { className?: string }) {
     const start = performance.now();
     let open = reducedMotion ? 1 : 0;
     let visible = true;
+    let stopped = false; // set on cleanup or context loss; nothing may draw after it
     let frame = 0;
     let lastFrame = start;
     let running = false; // true while one frame leads straight into the next
@@ -137,7 +138,7 @@ export function Eclipse({ className }: { className?: string }) {
     function draw(now: number) {
       frame = 0;
       // Off screen there is nothing to show. A frame is requested when the hero returns.
-      if (!gl || !visible) {
+      if (!gl || stopped || !visible) {
         running = false;
         return;
       }
@@ -161,7 +162,7 @@ export function Eclipse({ className }: { className?: string }) {
     }
 
     function requestDraw() {
-      if (frame) return;
+      if (stopped || frame) return;
       // Waking from rest: measure time from now, or the first frame would jump.
       if (!running) lastFrame = performance.now();
       frame = requestAnimationFrame(draw);
@@ -175,8 +176,8 @@ export function Eclipse({ className }: { className?: string }) {
     });
     resize.observe(canvas);
 
-    const visibility = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    const visibility = new IntersectionObserver((entries) => {
+      visible = entries.at(-1)?.isIntersecting ?? visible;
       if (visible) requestDraw();
     });
     visibility.observe(canvas);
@@ -195,6 +196,7 @@ export function Eclipse({ className }: { className?: string }) {
     if (!reducedMotion) window.addEventListener("pointermove", onPointerMove, { passive: true });
 
     function stop() {
+      stopped = true;
       cancelAnimationFrame(frame);
       resize.disconnect();
       visibility.disconnect();

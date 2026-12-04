@@ -11,22 +11,29 @@ type LoopClipProps = { src: string; poster: string; label: string };
  */
 export function LoopClip({ src, poster, label }: LoopClipProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const inView = useRef(false);
   const pausedByVisitor = useRef(false);
+  // Mirrors the video element's own play/pause events, so the button never guesses.
   const [playing, setPlaying] = useState(false);
+
+  // The one place playback is decided: on screen, tab in front, and not paused by the visitor.
+  function sync() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (inView.current && !document.hidden && !pausedByVisitor.current) {
+      video.play().catch(() => setPlaying(false));
+    } else {
+      video.pause();
+    }
+  }
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     pausedByVisitor.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let inView = false;
-
-    function sync() {
-      if (inView && !document.hidden && !pausedByVisitor.current) void video?.play().catch(() => {});
-      else video?.pause();
-    }
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        inView = entry.isIntersecting;
+      (entries) => {
+        inView.current = entries.at(-1)?.isIntersecting ?? inView.current;
         sync();
       },
       { threshold: 0.4 },
@@ -42,9 +49,8 @@ export function LoopClip({ src, poster, label }: LoopClipProps) {
   function toggle() {
     const video = videoRef.current;
     if (!video) return;
-    pausedByVisitor.current = playing;
-    if (playing) video.pause();
-    else void video.play().catch(() => {});
+    pausedByVisitor.current = !video.paused;
+    sync();
   }
 
   return (
@@ -60,6 +66,7 @@ export function LoopClip({ src, poster, label }: LoopClipProps) {
         preload="none"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        onError={() => setPlaying(false)}
         className="aspect-square w-full bg-[#e8e9e6] object-cover"
       />
       <button

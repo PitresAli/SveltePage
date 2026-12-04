@@ -1,7 +1,7 @@
 "use client";
 
 import Image, { type StaticImageData } from "next/image";
-import { createContext, use, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { createContext, use, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 
 export type LightboxImage = { image: StaticImageData; alt: string; caption?: string };
 
@@ -17,6 +17,7 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
   const closeRef = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const current = index === null ? null : images[index];
+  const summaryId = useId();
 
   // Open only once the image and controls are rendered, so focus has somewhere to land.
   useEffect(() => {
@@ -31,6 +32,12 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
     if (position >= 0) setIndex(position);
   }
 
+  // Every way out goes through here, so the state and the dialog can never disagree.
+  function dismiss() {
+    setIndex(null);
+    dialogRef.current?.close();
+  }
+
   function step(delta: number) {
     setIndex((value) => (value === null ? value : (value + delta + images.length) % images.length));
   }
@@ -41,9 +48,13 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
       <dialog
         ref={dialogRef}
         aria-label="Image viewer"
+        aria-describedby={current ? summaryId : undefined}
         className="m-0 h-dvh max-h-none w-dvw max-w-none bg-transparent text-white [--accent:#fff]"
-        onClose={() => setIndex(null)}
-        onClick={(event) => event.target === event.currentTarget && dialogRef.current?.close()}
+        onCancel={(event) => {
+          event.preventDefault();
+          dismiss();
+        }}
+        onClick={(event) => event.target === event.currentTarget && dismiss()}
         onKeyDown={(event) => {
           if (event.key === "ArrowRight") step(1);
           if (event.key === "ArrowLeft") step(-1);
@@ -65,7 +76,7 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
             </div>
             <figcaption className="small pointer-events-auto flex min-h-11 items-center justify-between gap-4 pt-4">
               <span className="text-white/70">{current.caption}</span>
-              <span className="sr-only" aria-live="polite">
+              <span id={summaryId} className="sr-only" aria-live="polite">
                 Image {(index ?? 0) + 1} of {images.length}. {current.alt}
               </span>
               <span className="flex shrink-0 items-center gap-2">
@@ -82,7 +93,7 @@ export function Lightbox({ images, children }: { images: readonly LightboxImage[
                     </LightboxButton>
                   </>
                 )}
-                <LightboxButton ref={closeRef} label="Close" onClick={() => dialogRef.current?.close()}>
+                <LightboxButton ref={closeRef} label="Close" onClick={dismiss}>
                   <path d="M6 6l12 12M18 6L6 18" />
                 </LightboxButton>
               </span>
