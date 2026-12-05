@@ -1,15 +1,20 @@
 # SveltePage content admin
 
 The editor is available at `/admin/`. It uses Sveltia CMS with page-specific
-forms; the site itself remains implemented in Svelte.
+forms; the site itself is implemented in Next.js (React). The editor is served
+by `src/app/admin/[[...path]]/route.ts` from the files in `src/lib/server/cms/`.
+
+`/admin/` asks for a username and password before it loads: the username is
+`editor` and the password is the `CMS_PASSWORD` environment variable. While
+`CMS_PASSWORD` is unset the editor answers "unavailable" (HTTP 503).
 
 ## Edit locally
 
-1. Start the site with `npm run dev` and open `http://localhost:5173/admin/` in
-   Chrome or Edge.
+1. Set `CMS_PASSWORD` in `.env.local` (see `.env.example`), start the site with
+   `pnpm dev` and open `http://localhost:3000/admin/` in Chrome or Edge.
 2. Choose Sveltia's local repository mode and select the SveltePage checkout.
    Local mode writes JSON and uploaded media into that checkout.
-3. Preview edits at `http://localhost:5173`, then use `git status` to review
+3. Preview edits at `http://localhost:3000`, then use `git status` to review
    the changed JSON and media. Local mode writes into this checkout but does
    not commit or publish anything; push the reviewed changes when you want
    them on GitHub.
@@ -35,21 +40,21 @@ the browser's site data if the sign-in remains cached.
 
 ## Images and videos
 
-The Asset Library keeps `static/` as the Global Assets location, so every
+The Asset Library keeps `public/` as the Global Assets location, so every
 existing file remains searchable and previewable. Page folders now point to
 the existing folders that hold their media, and uploads use those same public
 paths:
 
-- Home: `static/images/NewFrontPage/`
-- Projects: `static/images/projects/`; project video and still fields use
-  `static/videos/`.
-- Gallery: `static/images/gallery/`.
-- NOID: `static/images/projects/projects/noid/`.
-- Interface: `static/images/projects/interface/`.
+- Home: `public/images/NewFrontPage/`
+- Projects: `public/images/projects/`; project video and still fields use
+  `public/videos/`.
+- Gallery: `public/images/gallery/`.
+- NOID: `public/images/projects/projects/noid/`.
+- Interface: `public/images/projects/interface/`.
 
 ARGO challenge, design, and log entries reuse images owned by Gallery, so they
 stay in the Gallery folder instead of being duplicated. New ARGO-specific
-uploads still go to their matching `static/uploads/argo/.../` folder. Other
+uploads still go to their matching `public/uploads/argo/.../` folder. Other
 site-wide media such as fonts, globe textures, renders, and image sequences
 remain in Global Assets.
 
@@ -92,6 +97,6 @@ workflow.
   project records come from Projects.
 
 Sveltia CMS references:
-[SvelteKit support](https://sveltiacms.app/en/docs/intro),
+[introduction](https://sveltiacms.app/en/docs/intro),
 [local repository workflow](https://sveltiacms.app/en/docs/workflows/local),
 [GitHub backend](https://sveltiacms.app/en/docs/backends/github).

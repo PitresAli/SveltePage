@@ -1,5 +1,5 @@
 # Render.com Blueprint
-# Deploy this SvelteKit portfolio with one click
+# Deploy this Next.js portfolio with one click
 
 services:
   - type: web
@@ -7,13 +7,11 @@ services:
     runtime: node
     region: frankfurt  # Change to: oregon, singapore, ohio, or virginia if needed
     plan: free  # Options: free, starter, standard, pro
-    buildCommand: npm install && npm run build
-    startCommand: node build
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start  # next start listens on the PORT Render provides
     healthCheckPath: /
+    # NODE_ENV is deliberately not set: `next build` and `next start` set it themselves, and setting
+    # it here would make the install skip the devDependencies the build needs (Tailwind, TypeScript).
     envVars:
-      - key: NODE_ENV
-        value: production
-      - key: EMAIL_API_KEY
-        sync: false  # Set this manually in Render dashboard for security
-      - key: EMAIL_TO
-        value: alipitres@gmail.com
+      - key: CMS_PASSWORD
+        sync: false  # Set this manually in the Render dashboard; leave unset to keep /admin unavailable

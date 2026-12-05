@@ -3,6 +3,6 @@ description: run on local server then public ngrok redirect
 ---
 
 First initiate command:
-npm run dev
+pnpm dev
 after done loading, run:
-ngrok http 5173
+ngrok http 3000

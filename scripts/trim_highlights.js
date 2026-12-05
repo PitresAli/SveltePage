@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const imagesDir = path.resolve(__dirname, 'static/images/NewFrontPage');
+const imagesDir = path.resolve(__dirname, '../public/images/NewFrontPage');
 const corners = ['TL', 'TR', 'BL', 'BR'];
 
 async function trimImages() {

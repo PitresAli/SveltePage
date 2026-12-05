@@ -1,5 +1,11 @@
 # SveltePage Content Admin Implementation Plan
 
+> **Historical record.** Written for the original SvelteKit site and kept as it was. Since the move
+> to Next.js: `static/` is `public/`, routes live under `src/app/`, shared components under
+> `src/components/` and `src/features/`, and the editor is served by
+> `src/app/admin/[[...path]]/route.ts` from `src/lib/server/cms/`. Current instructions are in
+> `docs/superpowers/content-admin-usage.md` and `docs/content-authoring/`.
+
 > **For agentic workers:** Implement tasks sequentially and inspect the existing diff before each change. Preserve unrelated user edits. Do not stage or commit unrelated files.
 
 **Goal:** Add a simple site-wide SveltePage admin using Sveltia CMS, tailored editors for each current route, local editing, direct GitHub publishing to the live branch, and a repeatable path for CMS-ready future pages and interactions.

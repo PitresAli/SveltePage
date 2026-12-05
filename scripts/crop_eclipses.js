@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const inputDir = path.resolve(__dirname, 'static/images/eclipses');
+const inputDir = path.resolve(__dirname, '../public/images/eclipses');
 
 async function processImages() {
     try {
@@ -22,7 +22,7 @@ async function processImages() {
         );
 
         if (images.length === 0) {
-            console.log("No images to process in static/images/eclipses");
+            console.log("No images to process in public/images/eclipses");
             return;
         }
 
