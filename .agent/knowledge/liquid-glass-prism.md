@@ -1,5 +1,10 @@
 # Liquid Glass Prism Effect (v2.0)
 
+> **Port note.** The code samples and file names below are Svelte, from the original SvelteKit site,
+> and are kept as a description of the technique. In the Next.js version the shared glass pipeline is
+> `src/lib/webgl/` (shaders, multi-pass renderer, blur), each page's scene code is under
+> `src/features/<page>/`, shared chrome is in `src/components/`, and `static/` is `public/`.
+
 A high-performance WebGL-based liquid glass effect with physical spectral dispersion (chromatic aberration), refraction, 3D directional lighting, and smooth image morphing/crossfading.
 
 ## Features

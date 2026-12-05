@@ -8,7 +8,7 @@ media, items, or settings.
       allowed values, and sort/order behavior.
 - [ ] Choose explicit defaults and explain what happens when an optional field
       is missing or an item is removed.
-- [ ] Keep interaction logic in Svelte. Store only bounded values that the
+- [ ] Keep interaction logic in the React components. Store only bounded values that the
       renderer already supports.
 - [ ] Add or update the JSON starter record and CMS schema in the same change
       as the component/route.
@@ -29,6 +29,6 @@ media, items, or settings.
 For an image-grid interaction, the CMS can manage the image list and bounded
 settings such as corner radius, hover depth, and seam blend. It may select one
 of a fixed set of modes such as `grid` or `carousel`, if both already exist in
-the renderer. The Svelte component continues to own click handling, animation,
+the renderer. The React component continues to own click handling, animation,
 keyboard input, and rendering. The content cannot provide a script or a new
 component name.

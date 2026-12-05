@@ -7,14 +7,15 @@ backend:
 publish_mode: preview
 site_url: https://www.pitresali.com
 
-# Keep the full static asset catalogue and map page uploads to their canonical folders.
-media_folder: /static
+# Keep the full asset catalogue (Next.js serves public/ from the site root) and map page uploads to
+# their canonical folders.
+media_folder: /public
 public_folder: /
 
 collections:
   - name: home
     label: Home
-    media_folder: /static/images/NewFrontPage
+    media_folder: /public/images/NewFrontPage
     public_folder: /images/NewFrontPage
     files:
     - name: home
@@ -57,7 +58,7 @@ collections:
 
   - name: projects
     label: Projects
-    media_folder: /static/images/projects
+    media_folder: /public/images/projects
     public_folder: /images/projects
     files:
     - name: projects
@@ -80,23 +81,23 @@ collections:
           widget: select
           options: [generic, noid, argo, interface]
           default: generic
-          hint: Generic is for standard projects. A custom template only works when its Svelte route and CMS collection are implemented together.
+          hint: Generic is for standard projects. A custom template only works when its page route and CMS collection are implemented together.
         - { name: visible, label: Show in project carousel, widget: boolean, default: true }
         - name: images
           label: Project images
           widget: list
           min: 1
           field: { name: image, label: Image, widget: image }
-        - { name: videoSrc, label: Cover video, widget: file, required: false, media_folder: /static/videos, public_folder: /videos, hint: "Video files over 50 MiB are discouraged; GitHub blocks files at 100 MiB. Every upload remains in repository history." }
-        - { name: videoReverseSrc, label: Reverse cover video, widget: file, required: false, media_folder: /static/videos, public_folder: /videos }
-        - { name: lastFrameImage, label: Cover still, widget: image, required: false, media_folder: /static/videos, public_folder: /videos }
+        - { name: videoSrc, label: Cover video, widget: file, required: false, media_folder: /public/videos, public_folder: /videos, hint: "Video files over 50 MiB are discouraged; GitHub blocks files at 100 MiB. Every upload remains in repository history." }
+        - { name: videoReverseSrc, label: Reverse cover video, widget: file, required: false, media_folder: /public/videos, public_folder: /videos }
+        - { name: lastFrameImage, label: Cover still, widget: image, required: false, media_folder: /public/videos, public_folder: /videos }
         - { name: hueRotate, label: Hue rotation, widget: number, required: false }
         - { name: glowColor, label: Glow color, widget: string, required: false }
         - { name: hasDetailPage, label: Uses a custom page route, widget: boolean, default: false }
 
   - name: gallery
     label: Gallery
-    media_folder: /static/images/gallery
+    media_folder: /public/images/gallery
     public_folder: /images/gallery
     files:
     - name: gallery
@@ -119,7 +120,7 @@ collections:
 
   - name: noid
     label: NOID
-    media_folder: /static/images/projects/projects/noid
+    media_folder: /public/images/projects/projects/noid
     public_folder: /images/projects/projects/noid
     files:
     - name: noid
@@ -184,7 +185,7 @@ collections:
 
   - name: argo-challenges
     label: ARGO challenges
-    media_folder: /static/uploads/argo/challenges
+    media_folder: /public/uploads/argo/challenges
     public_folder: /uploads/argo/challenges
     files:
     - name: argo-challenges
@@ -210,7 +211,7 @@ collections:
 
   - name: argo-designs
     label: ARGO decisions and designs
-    media_folder: /static/uploads/argo/designs
+    media_folder: /public/uploads/argo/designs
     public_folder: /uploads/argo/designs
     files:
     - name: argo-designs
@@ -233,7 +234,7 @@ collections:
 
   - name: argo-log
     label: ARGO log
-    media_folder: /static/uploads/argo/log
+    media_folder: /public/uploads/argo/log
     public_folder: /uploads/argo/log
     files:
     - name: argo-log
@@ -254,7 +255,7 @@ collections:
 
   - name: interface
     label: Interface
-    media_folder: /static/images/projects/interface
+    media_folder: /public/images/projects/interface
     public_folder: /images/projects/interface
     files:
     - name: interface

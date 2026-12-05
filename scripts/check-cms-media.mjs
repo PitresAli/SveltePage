@@ -1,8 +1,15 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mediaOrigin, mirroredMediaPaths, projectAssetPath } from '../src/lib/media.js';
+// Shares the site's own rules for what a media path may be. Importing the TypeScript module
+// directly relies on Node's built-in type stripping (Node 22.18 or newer).
+import { mediaOrigin, mirroredMediaPaths, projectAssetPath } from '../src/lib/media.ts';
 
+/**
+ * Build gate: every image and video the content JSON (src/lib/content/*.json) points at must exist
+ * under public/ or on a media origin configured for this deployment. Runs before `next build`, so a
+ * CMS draft with a missing file fails its build and the previous deployment stays live.
+ */
 const mediaFields = new Set(['src', 'fullSrc', 'image', 'images', 'videoSrc', 'videoReverseSrc', 'lastFrameImage']);
 
 function* collectMedia(node, field = '', path = '') {
@@ -32,7 +39,7 @@ export async function validateMedia(source, content, assetRoot, origins = [], ve
                     throw new Error('Invalid asset path');
                 }
             } catch {
-                problems.push(`${label} is missing from the published static files.`);
+                problems.push(`${label} is missing from public/.`);
             }
         } else if (!origins.some(origin => projectAssetPath(value, origin))) {
             problems.push(`${label} uses local scratch space or an origin unavailable in this deployment.`);
@@ -51,9 +58,9 @@ export async function validateMedia(source, content, assetRoot, origins = [], ve
 async function main() {
     const repo = fileURLToPath(new URL('../', import.meta.url));
     const contentRoot = resolve(repo, 'src/lib/content');
-    const assetRoot = resolve(repo, 'static');
-    const baseline = mediaOrigin(process.env.PUBLIC_R2_BASELINE_ORIGIN);
-    const origins = [mediaOrigin(process.env.PUBLIC_R2_MEDIA_ORIGIN), baseline].filter(Boolean);
+    const assetRoot = resolve(repo, 'public');
+    const baseline = mediaOrigin(process.env.NEXT_PUBLIC_R2_BASELINE_ORIGIN);
+    const origins = [mediaOrigin(process.env.NEXT_PUBLIC_R2_MEDIA_ORIGIN), baseline].filter(Boolean);
     const verifyRemote = process.env.VERCEL === '1';
     const files = (await readdir(contentRoot)).filter(file => file.endsWith('.json') && file !== 'project-template.json');
     const failures = (await Promise.all(files.map(async file => {

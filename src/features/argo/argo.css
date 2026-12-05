@@ -1,0 +1,473 @@
+/* ARGO: one underwater world, fixed behind four pages. */
+
+.argo {
+  --argo-display: var(--font-pavanam), sans-serif;
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+  background: var(--argo-bg-bottom);
+  color: var(--argo-text);
+  font-family: var(--font-pavanam), system-ui, sans-serif;
+}
+.argo ::selection { background: var(--argo-caustic); color: #000; }
+
+/* The world. The gradient is what shows until the first frame, and all that shows without WebGL. */
+.argo__world {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  /* Darkened to sit near what the fogged, tone-mapped floor comes out as. */
+  background:
+    linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.6)),
+    linear-gradient(to top, var(--argo-bg-bottom), var(--argo-bg-top));
+  pointer-events: none;
+}
+.argo__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.argo__canvas[data-status="failed"] { display: none; }
+
+.argo__content {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100svh;
+  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.1em)
+    max(1rem, env(safe-area-inset-right)) max(5rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+.argo__route {
+  width: 100%;
+  transition: opacity 360ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* No fill mode: once the fade is over nothing is left on the element to isolate the blurs inside it. */
+  animation: argo-fade-in var(--argo-route-fade) cubic-bezier(0.4, 0, 0.2, 1);
+}
+.argo__content[data-leaving="true"] .argo__route { opacity: 0; }
+@keyframes argo-fade-in { from { opacity: 0; } }
+@keyframes argo-fade-out { to { opacity: 0; } }
+
+/* ── Hub: four slides in front of the hull ── */
+.argo-hub {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: clamp(4.5rem, 9svh, 7rem) clamp(1.5rem, 6vw, 6rem);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.argo-hub[data-tuggable="true"] { cursor: grab; }
+.argo-hub[data-tuggable="true"]:active { cursor: grabbing; }
+
+.argo-slide {
+  grid-area: 1 / 1;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: min(920px, 100%);
+  text-align: center;
+  text-shadow: 0 4px 28px rgb(0 2 8 / 0.96), 0 1px 4px #000;
+  transition: opacity 320ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.argo-slide[data-state="entering"] { animation: argo-fade-in var(--slide-in) linear backwards; }
+.argo-slide[data-state="leaving"] { animation: argo-fade-out var(--slide-out) linear forwards; pointer-events: none; }
+.argo-hub[data-opening="true"] .argo-slide { opacity: 0; }
+
+.argo-slide--hero { align-self: end; padding-bottom: clamp(2rem, 7svh, 5.5rem); }
+
+/* The logo sits underneath; a frosted pane cut to the same shape sits on top. */
+.argo-logo {
+  position: relative;
+  /* The last limit keeps the logo in proportion to the hull on short, wide screens. */
+  width: min(calc(var(--title-size) * 6.35 * 1rem), var(--title-max), var(--title-max-height));
+  aspect-ratio: 996 / 319;
+  isolation: isolate;
+}
+.argo-logo__base {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: calc(0.16 + 0.84 * var(--frost-transparency));
+  pointer-events: none;
+}
+.argo-logo__frost {
+  position: absolute;
+  inset: 0;
+  opacity: calc(1 - var(--frost-transparency));
+  background: var(--frost-color);
+  backdrop-filter: blur(var(--frost-blur)) saturate(1.2);
+  mask: url("/assets/projects/argo/argologo.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.argo-slide--statement { width: min(calc(var(--statement-width) * 1vw), calc(100vw - 2.5rem)); }
+.argo-statement {
+  width: 100%;
+  margin: 0;
+  color: rgb(255 255 255 / var(--statement-opacity));
+  font-family: var(--argo-display);
+  font-size: clamp(var(--statement-min), calc(var(--statement-size) * 0.8333vw), calc(var(--statement-size) * 1rem));
+  font-weight: 400;
+  line-height: var(--statement-leading);
+  overflow-wrap: anywhere;
+}
+
+/* Stepped glass behind the last slide: a light blur over everything (so the
+   hull blurs too) and the full blur at the left and right edges. */
+.argo-hub__blur { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.argo-hub__blur-base,
+.argo-hub__blur-edge { position: absolute; inset: 0; }
+.argo-hub__blur-base { backdrop-filter: blur(calc(var(--columns-blur, 0px) * var(--columns-blur-base-factor))); }
+.argo-hub__blur-edge {
+  backdrop-filter: blur(var(--columns-blur, 0px));
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    transparent var(--columns-fade),
+    transparent calc(100% - var(--columns-fade)),
+    #000 100%
+  );
+}
+
+.argo-columns {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  pointer-events: none;
+}
+.argo-columns a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+  text-shadow: 0 3px 24px rgb(0 2 8 / 0.98);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.argo-columns a:focus-visible { outline: none; }
+.argo-columns a:focus-visible span { text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 1px; }
+.argo-columns span {
+  width: var(--column-text-width);
+  font-family: var(--argo-display);
+  font-size: clamp(var(--column-text-min), calc(var(--column-text-size) * 1.03125vw), calc(var(--column-text-size) * 1rem));
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  animation: argo-fade-in var(--label-fade) linear backwards;
+  animation-delay: calc(var(--label-delay) + var(--index) * var(--label-stagger));
+}
+
+/* Tall, narrow screens stack the three sections. */
+@media (max-width: 700px), (max-width: 1024px) and (orientation: portrait) {
+  .argo-hub { padding-inline: 1.25rem; }
+  .argo-columns { grid-template-columns: 1fr; grid-template-rows: repeat(3, 1fr); }
+}
+
+/* ── Type shared by the three section pages ── */
+.argo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  width: 100%;
+  margin-bottom: 1.25rem;
+}
+.argo-head h1,
+.argo-challenges__title {
+  margin: 0;
+  color: var(--argo-text);
+  font-family: var(--argo-display);
+  font-size: calc(clamp(1.7rem, 4vw, 2.5rem) * var(--argo-title-scale));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.argo-head span,
+.argo-designs__hint {
+  color: var(--argo-text-dim);
+  font-size: 0.68rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+.argo-kicker {
+  display: block;
+  color: var(--argo-text-dim);
+  font-size: 0.64rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.argo-design h2,
+.argo-log__copy h2 {
+  color: var(--argo-text);
+  font-family: var(--argo-display);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.argo-prose { font-size: calc(0.97rem * var(--argo-body-scale)); }
+.argo-prose :is(p, li) { color: var(--argo-text-dim); line-height: 1.75; }
+.argo-prose p { margin: 0 0 0.8rem; }
+.argo-prose ul { margin: 0 0 0.8rem; padding-left: 1.2rem; }
+.argo-prose li { margin: 0.3rem 0; line-height: 1.7; }
+.argo-prose :is(h3, h4) {
+  margin: 1.5rem 0 0.6rem;
+  color: var(--argo-text);
+  font-family: var(--argo-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.argo-prose code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.07);
+  color: rgb(255 255 255 / 0.85);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+}
+.argo-prose a {
+  color: var(--argo-text);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.35);
+  text-underline-offset: 3px;
+}
+
+/* ── Challenges: the cells are in the world; this is the title and the readout ── */
+.argo-challenges {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  /* Under the back star, where the other sections' titles sit. */
+  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.1em) 1.5rem
+    max(2.4rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.argo-challenges__title {
+  font-size: calc(clamp(1.6rem, 3.5vw, 2.3rem) * var(--argo-title-scale));
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-align: center;
+}
+.argo-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 3.2rem;
+  font-size: calc(1rem * var(--argo-readout-scale));
+  text-align: center;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.argo-readout[data-shown="true"] { opacity: 1; }
+.argo-readout__class { font-size: 0.62em; letter-spacing: 0.32em; text-transform: uppercase; }
+.argo-readout__title {
+  color: var(--argo-text);
+  font-family: var(--argo-display);
+  font-size: 1.05em;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Without WebGL there are no cells to click, so the same challenges become a plain grid. */
+.argo-challenge-grid {
+  position: relative;
+  z-index: 11;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+  width: min(100%, 960px);
+  margin: 4.5rem auto 0;
+  padding: 0;
+  list-style: none;
+}
+.argo-challenge-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--argo-text);
+  font: inherit;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.argo-challenge-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 28px; }
+.argo-challenge-grid small { display: block; margin-top: 0.2rem; font-size: 0.62rem; letter-spacing: 0.32em; }
+
+/* ── Designs: one decision at a time ── */
+.argo-designs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: var(--designs-width);
+  margin: 0 auto;
+}
+.argo-designs__story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+}
+.argo-designs__viewport { min-width: 0; overflow: hidden; touch-action: pan-y; }
+.argo-design {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  animation: argo-fade-in var(--design-fade) linear;
+}
+.argo-design__image {
+  display: block;
+  max-width: 100%;
+  max-height: var(--design-height);
+  object-fit: contain;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: var(--design-radius);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55);
+  user-select: none;
+}
+.argo-design__copy { max-width: 620px; text-align: center; }
+.argo-design h2 { margin: 0.5rem 0 0; font-size: calc(clamp(1.3rem, 2.6vw, 1.9rem) * var(--argo-heading-scale)); }
+.argo-design .argo-prose { font-size: calc(0.96rem * var(--argo-body-scale)); }
+.argo-design .argo-prose p { margin: 0.6rem 0 0; line-height: 1.7; }
+
+.argo-designs__progress { display: flex; justify-content: center; margin-top: 0.9rem; }
+/* A 2px line with a comfortable area around it to press. */
+.argo-designs__progress button {
+  position: relative;
+  width: calc(34px + 0.4rem);
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.argo-designs__progress button::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1px) 0.2rem;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.14);
+  transition: background 260ms ease;
+}
+.argo-designs__progress button[aria-current="true"]::before {
+  background: var(--argo-caustic);
+  box-shadow: 0 0 8px rgb(188 216 255 / 0.5);
+}
+.argo-designs__progress button:focus-visible { outline: 1px solid var(--argo-caustic); outline-offset: -4px; }
+.argo-designs__hint { margin: 0.3rem 0 0; text-align: center; }
+
+.argo-arrow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--argo-text);
+  cursor: pointer;
+  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.argo-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, currentColor 0%, transparent 65%);
+  filter: blur(10px);
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+.argo-arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.argo-arrow__ring { opacity: 0; transition: opacity 260ms ease, stroke-dashoffset 500ms cubic-bezier(0.4, 0, 0.2, 1); }
+.argo-arrow__chevron { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.argo-arrow:focus-visible { outline: none; transform: scale(1.05); }
+.argo-arrow:focus-visible::before { opacity: 0.14; }
+.argo-arrow:focus-visible .argo-arrow__ring { opacity: 1; }
+.argo-arrow:active { transform: scale(0.94); }
+@media (hover: hover) {
+  .argo-arrow:hover { transform: scale(1.05); }
+  .argo-arrow:hover::before { opacity: 0.14; }
+  .argo-arrow:hover .argo-arrow__ring { opacity: 1; stroke-dashoffset: -434; }
+  .argo-arrow:hover .argo-arrow__chevron { transform: translateX(4px); }
+  .argo-arrow:active { transform: scale(0.94); }
+}
+
+/* ── Build log ── */
+.argo-log { display: flex; flex-direction: column; width: 100%; max-width: var(--log-width); margin: 0 auto; }
+.argo-log__entry {
+  display: grid;
+  grid-template-columns: var(--log-thumb) 1fr;
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  padding: var(--log-spacing) 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+.argo-log__entry:first-of-type { border-top: 0; }
+.argo-log__thumb { width: var(--log-thumb); height: var(--log-thumb); overflow: hidden; border-radius: 50%; }
+.argo-log__thumb :is(canvas, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.argo-log__copy { min-width: 0; padding-top: 0.2rem; }
+.argo-log__copy .argo-kicker { margin-bottom: 0.7rem; }
+.argo-log__copy h2 { margin: 0 0 0.9rem; font-size: calc(clamp(1.25rem, 2.6vw, 1.8rem) * var(--argo-heading-scale)); }
+
+@media (max-width: 768px) {
+  /* The image takes the full width; the arrows sit under it, either side of the segments. */
+  .argo-designs__story { grid-template-columns: 1fr 1fr; gap: 0.6rem 1rem; }
+  .argo-designs__viewport { grid-column: 1 / -1; grid-row: 1; }
+  .argo-designs__story .argo-arrow[data-direction="prev"] { justify-self: end; }
+  .argo-designs__story .argo-arrow[data-direction="next"] { justify-self: start; }
+}
+
+@media (max-width: 640px) {
+  .argo__content { padding-bottom: max(3rem, env(safe-area-inset-bottom)); }
+  .argo-challenges { padding-inline: 1rem; }
+  .argo-challenges__title { font-size: calc(clamp(1.4rem, 6.5vw, 2rem) * var(--argo-title-scale)); }
+  .argo-head { flex-direction: column; align-items: flex-start; }
+  .argo-log__entry { grid-template-columns: 1fr; gap: 1.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .argo__route,
+  .argo-slide[data-state],
+  .argo-columns span,
+  .argo-design { animation: none; }
+  .argo-slide[data-state="leaving"] { display: none; }
+  .argo__route, .argo-slide, .argo-readout, .argo-arrow, .argo-arrow * { transition: none; }
+}

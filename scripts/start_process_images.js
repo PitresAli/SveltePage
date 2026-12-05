@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const imagesDir = path.resolve(__dirname, 'static/images/NewFrontPage');
+const imagesDir = path.resolve(__dirname, '../public/images/NewFrontPage');
 
 const files = [
     { name: 'Highlight TL.png', suffix: 'TL', x: 0, y: 0 },

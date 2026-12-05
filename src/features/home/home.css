@@ -1,0 +1,174 @@
+/* Home: the eclipse, four corner highlights around it, and the destination names. */
+
+.home {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: #000;
+}
+.home[data-lit="true"] { cursor: pointer; }
+
+.home__scene { position: absolute; inset: 0; }
+
+.home__centre {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1000ms ease-in-out;
+}
+.home__centre[data-loaded="true"] { opacity: 1; }
+
+.home__eclipse { position: relative; z-index: 10; }
+.home__eclipse img {
+  display: block;
+  height: min(var(--eclipse-size), 60svh);
+  max-width: 90vw;
+  object-fit: contain;
+}
+/* A faint light that follows the pointer, visible only where the eclipse is. */
+.home__eclipse-glow {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: plus-lighter;
+  background: radial-gradient(
+    circle at var(--glow-x, -1000px) var(--glow-y, -1000px),
+    rgb(255 100 100 / var(--eclipse-glow)) 0%,
+    transparent var(--eclipse-glow-radius)
+  );
+  mask-size: 100% 100%;
+}
+
+/* Destination names: above the eclipse for the top corners, below for the bottom ones. */
+.home__label {
+  position: absolute;
+  left: 50%;
+  z-index: 40;
+  margin: 0;
+  padding-left: calc(var(--heading-tracking) * 0.1em);
+  color: transparent;
+  font-family: var(--heading-font);
+  font-size: calc(clamp(2.25rem, 9vw, 8rem) * var(--label-size));
+  font-weight: var(--heading-weight);
+  letter-spacing: calc(var(--heading-tracking) * 0.1em);
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  background-clip: text;
+  transition: opacity var(--label-fade) ease-in-out;
+}
+.home__label[data-shown="true"] { opacity: 1; }
+.home__label[data-side="top"] {
+  bottom: calc(50% + min(var(--eclipse-size), 60svh) / 2 + var(--label-gap));
+  transform: translateX(-50%) scale(var(--heading-scale));
+  transform-origin: bottom;
+  background-image: linear-gradient(to top, #fff, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.4));
+}
+.home__label[data-side="bottom"] {
+  top: calc(50% + min(var(--eclipse-size), 60svh) / 2 + var(--label-gap));
+  transform: translateX(-50%) scale(var(--heading-scale));
+  transform-origin: top;
+  background-image: linear-gradient(to bottom, #fff, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.4));
+}
+
+.home__curved {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 60;
+  width: min(100vw, 800px);
+  height: min(100vw, 800px);
+  overflow: visible;
+  transform: translate(-50%, -50%);
+}
+.home__curved-label {
+  fill: #fff;
+  font-family: var(--heading-font);
+  font-size: calc(65px * var(--heading-scale) * var(--label-size));
+  font-weight: var(--heading-weight);
+  letter-spacing: calc(15px * var(--heading-tracking));
+  opacity: 0;
+  transition: opacity var(--label-fade) cubic-bezier(0.4, 0, 0.2, 1);
+}
+.home__curved-label[data-shown="true"] { opacity: 1; }
+
+/* Corner highlights: each sits in its own quadrant, touching the centre of the screen. */
+.home__corner {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  transform: scale(var(--corner-scale));
+  transition: opacity var(--corner-fade) ease-in-out;
+}
+.home__corner[data-corner="TL"] { right: 50%; bottom: 50%; transform-origin: bottom right; }
+.home__corner[data-corner="TR"] { left: 50%; bottom: 50%; transform-origin: bottom left; }
+.home__corner[data-corner="BL"] { right: 50%; top: 50%; transform-origin: top right; }
+.home__corner[data-corner="BR"] { left: 50%; top: 50%; transform-origin: top left; }
+.home__corner img { display: block; user-select: none; transition: filter var(--corner-fade) ease-in-out; }
+.home__corner-glow {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: plus-lighter;
+  background: radial-gradient(
+    circle at var(--glow-x, 0px) var(--glow-y, 0px),
+    var(--glow-colour) 0%,
+    transparent var(--glow-radius)
+  );
+  mask-size: 100% 100%;
+  opacity: 0;
+  transition: opacity var(--corner-fade) ease-in-out;
+}
+.home__corner[data-lit="true"] .home__corner-glow { opacity: 1; }
+
+/*
+ * The four names as real links, one in each corner of the screen. With a
+ * hovering pointer they stay invisible until focused from the keyboard; on
+ * touch screens and narrow windows, where nothing can hover, they are the menu.
+ */
+.home__nav {
+  position: absolute;
+  inset: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  z-index: 80;
+  pointer-events: none;
+}
+.home__nav a {
+  position: absolute;
+  padding: 0.5rem;
+  color: transparent;
+  font-family: var(--heading-font);
+  font-size: clamp(1rem, 4.8vw, 1.35rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-decoration: none;
+  pointer-events: none;
+}
+.home__nav a[data-corner="TL"] { top: 0; left: 0; }
+/* The top-right corner belongs to the toolbox gear, so this name sits beside it. */
+.home__nav a[data-corner="TR"] { top: 0; right: 3.75rem; }
+.home__nav a[data-corner="BL"] { bottom: 0; left: 0; }
+.home__nav a[data-corner="BR"] { right: 0; bottom: 0; }
+.home__nav a:focus-visible {
+  color: rgb(255 255 255 / 0.95);
+  outline: 1px solid rgb(255 255 255 / 0.7);
+  outline-offset: 0.2rem;
+  text-shadow: 0 2px 18px #000;
+}
+
+@media (hover: none), (max-width: 639px) {
+  .home__nav a {
+    color: rgb(255 255 255 / 0.86);
+    text-shadow: 0 2px 18px rgb(0 0 0 / 0.95);
+    pointer-events: auto;
+  }
+  /* Level with the gear, which is 48px tall. */
+  .home__nav a[data-corner="TL"],
+  .home__nav a[data-corner="TR"] { top: calc(var(--common-navigation-top) - 1rem + 8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home__centre, .home__label, .home__curved-label, .home__corner, .home__corner-glow { transition: none; }
+}
