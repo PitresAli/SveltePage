@@ -1,0 +1,83 @@
+/* /projects/<slug>: the generic project page. A cover, a title, a year and a few lines. */
+
+.project-page {
+  position: relative;
+  min-height: 100svh;
+  background: #000;
+}
+
+.project-page__scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100svh;
+  /* The original's offset, but never tucked under the back star on a short screen. */
+  padding-top: max(
+    var(--top) + var(--cover-size) / 6,
+    var(--common-navigation-top) + var(--common-navigation-height) + 12px
+  );
+}
+
+.project-page__cover {
+  flex: none;
+  width: var(--cover-size);
+  height: var(--cover-size);
+  max-width: calc(100vw - 48px);
+  margin-bottom: var(--gap);
+  overflow: hidden;
+  border-radius: var(--cover-radius);
+  box-shadow: 0 15px 45px rgb(0 0 0 / var(--cover-shadow));
+}
+.project-page__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-page__info {
+  max-width: var(--column, 600px);
+  padding: 0 max(24px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+  text-align: center;
+}
+
+.project-page__title {
+  margin: 0 0 8px;
+  color: transparent;
+  font-size: var(--title-size, 2rem);
+  font-weight: 400;
+  text-transform: lowercase;
+  overflow-wrap: anywhere;
+  background: linear-gradient(to bottom, #fff, rgb(255 255 255 / var(--title-fade, 0.7)));
+  background-clip: text;
+}
+
+/* Year and description are set in the site's heading face, as the original's body text was. */
+.project-page__year {
+  margin: 0 0 24px;
+  color: rgb(255 255 255 / var(--year-opacity));
+  font-family: var(--heading-font);
+  font-size: 0.875rem;
+  letter-spacing: 0.15em;
+  text-transform: lowercase;
+}
+
+.project-page__description {
+  margin: 0;
+  color: rgb(255 255 255 / var(--body-opacity, 0.6));
+  font-family: var(--heading-font);
+  font-size: var(--body-size, 1rem);
+  line-height: var(--body-leading, 1.8);
+}
+
+.project-page--missing {
+  display: grid;
+  place-items: center;
+}
+.project-page--missing .project-page__title {
+  margin-bottom: 16px;
+  color: #fff;
+  text-transform: none;
+  background: none;
+}

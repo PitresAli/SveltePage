@@ -1,0 +1,127 @@
+/* Interface: the one light page. Cover image, title, glass-tile image grid. */
+
+.interface {
+  min-height: 100svh;
+  padding: 0 max(clamp(18px, 4vw, 64px), env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(clamp(18px, 4vw, 64px), env(safe-area-inset-left));
+  background: var(--page-background);
+  color: #111;
+}
+
+/* Its own stacking context, so the grade's overlays stay under the back star. */
+.interface__scene {
+  position: relative;
+  z-index: 0;
+}
+
+/* The shared star is drawn for dark pages; here it can be darkened until it reads on the light one. */
+.interface .page-back { filter: brightness(calc(1 - var(--star-darkness))); }
+
+.interface__cover {
+  display: grid;
+  place-items: center;
+  height: min(var(--cover-height), 980px);
+  min-height: 420px;
+  padding: 56px 0 20px;
+  box-sizing: border-box;
+}
+.interface__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.interface__statement {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: clamp(210px, 32vh, 340px);
+  padding: 28px 0;
+  box-sizing: border-box;
+}
+.interface__statement h1 {
+  max-width: 100%;
+  margin: 0;
+  color: var(--title-color);
+  font-family: var(--font-sono), sans-serif;
+  /* 40px was the floor; the narrowest phones go a little under it so the title keeps to two lines. */
+  font-size: clamp(min(40px, 11vw), calc(var(--title-size) * 1vw), 80px);
+  font-weight: var(--title-weight);
+  font-variation-settings: "MONO" var(--title-mono), "wght" var(--title-weight);
+  letter-spacing: var(--title-tracking);
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.interface__gallery {
+  width: min(100%, var(--gallery-width));
+  margin: 0 auto;
+}
+
+.interface__footer {
+  display: flex;
+  justify-content: space-between;
+  max-width: var(--gallery-width);
+  margin: 56px auto 0;
+  color: #aaa;
+  font: 11px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+}
+
+/* ── The glass-tile grid ── */
+.soft-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--grid-columns, 4), minmax(0, 1fr));
+  gap: 0;
+  width: 100%;
+  isolation: isolate;
+  background: #fff;
+}
+.soft-grid canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.soft-grid[data-ready="true"] canvas { opacity: 1; }
+.soft-grid button {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.soft-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--grid-radius, 14px);
+}
+/* Once the canvas has drawn, it shows the images and these only take the clicks. */
+.soft-grid[data-ready="true"] img { opacity: 0; }
+.soft-grid button:focus-visible {
+  outline: 2px solid #222;
+  outline-offset: -5px;
+  border-radius: var(--grid-radius);
+}
+
+@media (max-width: 700px) {
+  .interface { padding-inline: max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-left)); }
+  .interface__cover { min-height: 340px; }
+  .interface__statement { min-height: 190px; }
+  .soft-grid { grid-template-columns: repeat(var(--grid-columns-narrow, 2), minmax(0, 1fr)); }
+}

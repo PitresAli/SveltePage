@@ -1,0 +1,358 @@
+/* /projects: the wheel of covers, the title beside it, and the fades at the edges. */
+
+.projects {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Its own stacking context, so the page title and back star always sit above the scene. */
+.projects__scene { position: absolute; inset: 0; z-index: 0; }
+.projects__viewport { position: absolute; inset: 0; overflow: hidden; }
+
+.projects__stage {
+  position: absolute;
+  inset: 0;
+  /* Swipes turn the wheel; pinching still zooms the page. */
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Widescreen keeps to 16:9 in the middle of an ultrawide screen. */
+.projects__frame {
+  position: relative;
+  height: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+/* ── The arc ── */
+
+.carousel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.cover-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  will-change: transform;
+  transition:
+    transform var(--carousel-duration) cubic-bezier(0.33, 1, 0.68, 1),
+    z-index 0.2s;
+}
+.cover-slot[data-spotlight="true"] {
+  transition:
+    transform calc(var(--carousel-duration) * 0.875) cubic-bezier(0.33, 1, 0.68, 1),
+    z-index 0s;
+}
+/* A clip without an alpha channel has a black background: blend it away. */
+.cover-slot[data-opaque="true"] { mix-blend-mode: screen; }
+
+.cover {
+  position: relative;
+  display: block;
+  width: var(--cover-width);
+  height: var(--collapsed-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    width var(--cover-transition) cubic-bezier(0.33, 1, 0.68, 1),
+    height var(--cover-transition) cubic-bezier(0.33, 1, 0.68, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.cover[data-expanded="true"] { height: var(--expanded-height); }
+.cover[data-spinnable="true"] { cursor: grab; }
+.cover[data-dragging="true"] { cursor: grabbing; }
+.cover:focus-visible {
+  outline: 1px solid rgb(255 255 255 / 0.6);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+.cover__glow {
+  position: absolute;
+  inset: calc(var(--glow-reach) * -1);
+  z-index: -1;
+  background: radial-gradient(circle at center, var(--glow-colour) 0%, transparent 60%);
+  opacity: 0;
+  filter: blur(var(--glow-blur));
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.cover-slot[data-spotlight="true"] .cover__glow { opacity: var(--glow-opacity); }
+
+/* The open disc's turn. It follows the ticker while turning and eases home when it stops. */
+.cover__turn {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--rotation, 0deg));
+  transition: transform 0.8s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.cover__turn[data-turning="true"] { transition: none; }
+
+.cover__media {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The clip is square and as wide as the cover, centred on it whatever the cover's height. */
+.cover__video,
+.cover__still {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 100%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cover--backdrop {
+  cursor: default;
+  pointer-events: none;
+}
+.cover--backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: var(--backdrop-opacity);
+  filter: grayscale(var(--backdrop-grayscale));
+}
+
+/* ── Arrows: stacked beside the arc in widescreen, either side of it otherwise ── */
+
+.carousel__arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 220;
+  pointer-events: none;
+}
+.carousel[data-mode="widescreen"] .carousel__arrows {
+  inset: var(--arrow-position) auto auto 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transform: translateY(-50%);
+}
+
+.carousel__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+  color: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    opacity 0.2s ease,
+    color 0.2s ease,
+    background 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.carousel__arrow svg {
+  width: calc(var(--arrow-size) * 0.72);
+  height: calc(var(--arrow-size) * 0.72);
+}
+.carousel:not([data-mode="widescreen"]) .carousel__arrow {
+  position: absolute;
+  top: var(--arrow-position);
+  transform: translateY(-50%);
+}
+.carousel__arrow[data-direction="left"] { left: 18px; }
+.carousel__arrow[data-direction="right"] { right: 18px; }
+.carousel__arrow:disabled {
+  opacity: 0.18;
+  cursor: default;
+}
+.carousel__arrow:focus-visible {
+  outline: 1px solid rgb(255 255 255 / 0.7);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .carousel__arrow:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.07);
+    color: rgb(255 255 255 / 0.96);
+  }
+}
+
+/* ── Fades that lose the arc into the dark at the edges ── */
+
+.projects__fade {
+  position: absolute;
+  z-index: 110;
+  pointer-events: none;
+  --fade-near: rgb(0 0 0 / var(--fade-strength));
+  --fade-mid: rgb(0 0 0 / calc(var(--fade-strength) * 0.86));
+}
+.projects__fade[data-edge="top"],
+.projects__fade[data-edge="bottom"] {
+  right: 0;
+  left: 0;
+  height: var(--fade-height);
+}
+.projects__fade[data-edge="top"] {
+  top: 0;
+  background: linear-gradient(to bottom, var(--fade-near) 0%, var(--fade-mid) 40%, transparent 100%);
+}
+.projects__fade[data-edge="bottom"] {
+  bottom: 0;
+  background: linear-gradient(to top, var(--fade-near) 0%, var(--fade-mid) 40%, transparent 100%);
+}
+.projects__fade[data-edge="left"] {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--fade-side);
+  background: linear-gradient(to right, var(--fade-near) 0%, var(--fade-mid) 35%, transparent 100%);
+}
+
+/* ── The spotlight project's title and year ── */
+
+.projects-info {
+  position: absolute;
+  z-index: 260;
+  display: grid;
+  pointer-events: none;
+}
+
+/* The outgoing and incoming titles share one grid cell, so they overlap while they swap. */
+.projects-info__entry {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: end;
+  width: 100%;
+  text-align: right;
+  mask-image: linear-gradient(to right, transparent 0%, transparent 25%, #000 55%, #000 100%);
+  mask-size: 300% 100%;
+  mask-position: 100% 0;
+}
+/* In from the right edge leftwards; out from the left edge rightwards. */
+.projects-info__entry[data-state="in"] {
+  animation: projects-wipe-in var(--wipe-in) cubic-bezier(0.33, 1, 0.68, 1) var(--wipe-delay) both;
+}
+.projects-info__entry[data-state="out"] {
+  animation: projects-wipe-out var(--wipe-out) cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+@keyframes projects-wipe-in {
+  0% { opacity: 0; mask-position: 0% 0; }
+  67% { opacity: 1; }
+  100% { opacity: 1; mask-position: 100% 0; }
+}
+@keyframes projects-wipe-out {
+  0% { opacity: 1; mask-position: 100% 0; }
+  33% { opacity: 1; }
+  100% { opacity: 0; mask-position: 0% 0; }
+}
+
+.projects-info__title {
+  width: 100%;
+  margin: 0 0 6px;
+  padding-right: 4px;
+  color: transparent;
+  font-family: var(--heading-font);
+  font-size: calc(clamp(2rem, 3.8vw, 3.5rem) * var(--title-scale));
+  font-weight: 700;
+  line-height: 1.15;
+  text-transform: lowercase;
+  overflow-wrap: break-word;
+  background: linear-gradient(to bottom, #fff, rgb(255 255 255 / var(--title-fade)));
+  background-clip: text;
+}
+
+.projects-info__year {
+  width: 100%;
+  margin: 0 0 16px;
+  color: rgb(255 255 255 / var(--year-opacity));
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 1.2rem;
+  letter-spacing: var(--year-tracking);
+}
+
+/* Widescreen: beside the arc, centred on the spotlight's height. */
+[data-mode="widescreen"] > .projects__frame > .projects-info {
+  top: calc(var(--focus-y) * 100% - var(--info-bottom));
+  right: var(--info-side);
+  width: min(var(--info-width), 100vw - 32px);
+  height: 0;
+}
+[data-mode="widescreen"] .projects-info__entry {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 16px;
+  transform: translateY(-50%);
+}
+[data-mode="widescreen"] .projects-info__year { margin-bottom: 19px; }
+
+/* Tablet: in the bottom right corner, on a soft pane. */
+[data-mode="tablet"] > .projects__frame > .projects-info {
+  right: 0;
+  bottom: var(--info-bottom);
+  width: min(var(--info-width), 100vw - 32px);
+  padding: 0 var(--info-side) calc(18px + env(safe-area-inset-bottom)) 0;
+}
+[data-mode="tablet"] .projects-info__entry {
+  justify-self: end;
+  width: min(100%, 40rem);
+  padding: 16px 18px 18px;
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+}
+[data-mode="tablet"] .projects-info__title { font-size: calc(clamp(3rem, 5.5vw, 4.6rem) * var(--title-scale)); }
+[data-mode="tablet"] .projects-info__year {
+  margin-bottom: 18px;
+  font-size: 1.36rem;
+}
+
+/* Phone: across the bottom. */
+[data-mode="phone"] > .projects__frame > .projects-info {
+  right: var(--info-side);
+  bottom: var(--info-bottom);
+  width: min(100%, var(--info-width));
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  animation: projects-info-rise 0.3s ease-out both;
+}
+[data-mode="phone"] .projects-info__entry { padding: 10px 12px 12px; }
+[data-mode="phone"] .projects-info__title {
+  max-width: 76vw;
+  margin-left: auto;
+  font-size: calc(clamp(2rem, 9.6vw, 3.2rem) * var(--title-scale));
+  overflow-wrap: anywhere;
+}
+[data-mode="phone"] .projects-info__year {
+  margin-bottom: 10px;
+  font-size: 1rem;
+}
+@media (max-width: 480px) {
+  [data-mode="phone"] .projects-info__title {
+    max-width: 80vw;
+    font-size: calc(clamp(2.1rem, 11vw, 3.4rem) * var(--title-scale));
+  }
+}
+@keyframes projects-info-rise {
+  from { opacity: 0; transform: translateY(20px); }
+}
