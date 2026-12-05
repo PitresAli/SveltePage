@@ -1,0 +1,310 @@
+"use client";
+
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import { BackButton } from "./back-button";
+import { LoadingLogo } from "./loading-logo";
+import "./lightbox.css";
+
+export type LightboxImage = {
+  src: string;
+  /** Small version for the thumbnail strip. Defaults to `src`. */
+  thumbnail?: string;
+  alt?: string;
+  title?: string;
+  subtitle?: string;
+  description?: string;
+  secondaryDescription?: string;
+  /** Trusted, already-sanitised HTML (see `renderMarkdownBlock`). */
+  bodyHtml?: string;
+};
+
+type Point = { x: number; y: number };
+type Gesture = Point & { panX: number; panY: number; pinched: boolean; distance: number; type: string };
+type View = { zoom: number; x: number; y: number };
+
+const REST: View = { zoom: 1, x: 0, y: 0 };
+
+/**
+ * The full-screen image viewer every gallery on the site opens: the image on
+ * the left, its title and text in a frosted panel on the right (stacked on
+ * phones), and a thumbnail strip to move between images.
+ *
+ * Zoom with the wheel, a pinch, double click or + and −; drag to pan; arrow
+ * keys or a swipe change image; Esc or the star closes. The parent owns
+ * `index` and mounts this only while the lightbox is open.
+ */
+export function Lightbox({
+  images,
+  index,
+  onIndexChange,
+  onClose,
+  title = "Gallery",
+  loop = false,
+  displayFont = "var(--heading-font)",
+  bodyFont = "var(--font-body)",
+  panelWidth = 33,
+  mobileStageHeight = 50,
+}: {
+  images: readonly LightboxImage[];
+  index: number;
+  onIndexChange?: (index: number) => void;
+  onClose: () => void;
+  title?: string;
+  loop?: boolean;
+  displayFont?: string;
+  bodyFont?: string;
+  /** Text panel width in vw (desktop). */
+  panelWidth?: number;
+  /** Image stage height in svh (phones). */
+  mobileStageHeight?: number;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const gesture = useRef<Gesture | null>(null);
+  const [view, setView] = useState(REST);
+  const [panning, setPanning] = useState(false);
+  // The src that finished loading (or failed), so a slow earlier image cannot mark the current one.
+  const [settled, setSettled] = useState<{ src: string; failed: boolean } | null>(null);
+  const active = images[index];
+  const loading = settled?.src !== active?.src;
+  const failed = !loading && settled?.failed === true;
+
+  /** Keep the zoomed image from being dragged off the stage. */
+  function constrain(next: View): View {
+    const box = frame.current?.getBoundingClientRect();
+    const picture = image.current;
+    if (!box || !picture?.naturalWidth) return next;
+    const fit = Math.min(box.width / picture.naturalWidth, box.height / picture.naturalHeight);
+    const maxX = Math.max(0, (picture.naturalWidth * fit * next.zoom - box.width) / 2);
+    const maxY = Math.max(0, (picture.naturalHeight * fit * next.zoom - box.height) / 2);
+    return { zoom: next.zoom, x: Math.max(-maxX, Math.min(maxX, next.x)), y: Math.max(-maxY, Math.min(maxY, next.y)) };
+  }
+
+  /** Zoom to `factor` × the current zoom (or an absolute `to`), keeping the point under the cursor still. */
+  function zoomAt(scale: (zoom: number) => number, clientX?: number, clientY?: number) {
+    const box = frame.current?.getBoundingClientRect();
+    if (!box) return;
+    setView((current) => {
+      const x = (clientX ?? box.left + box.width / 2) - box.left - box.width / 2;
+      const y = (clientY ?? box.top + box.height / 2) - box.top - box.height / 2;
+      const zoom = Math.max(1, Math.min(8, scale(current.zoom)));
+      const ratio = zoom / current.zoom;
+      return constrain({ zoom, x: x - (x - current.x) * ratio, y: y - (y - current.y) * ratio });
+    });
+  }
+
+  function resetZoom() {
+    setView(REST);
+    setPanning(false);
+    pointers.current.clear();
+    gesture.current = null;
+  }
+
+  function select(next: number) {
+    if (images.length === 0) return;
+    const target = loop
+      ? ((next % images.length) + images.length) % images.length
+      : Math.max(0, Math.min(images.length - 1, next));
+    if (target === index) return;
+    resetZoom();
+    onIndexChange?.(target);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "ArrowRight") select(index + 1);
+    else if (event.key === "ArrowLeft") select(index - 1);
+    else if (event.key === "+" || event.key === "=") zoomAt((zoom) => zoom * 1.3);
+    else if (event.key === "-") zoomAt((zoom) => zoom / 1.3);
+    else if (event.key === "0") resetZoom();
+    else return;
+    event.preventDefault();
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const points = [...pointers.current.values()];
+    if (points.length === 1) {
+      gesture.current = {
+        x: event.clientX,
+        y: event.clientY,
+        panX: view.x,
+        panY: view.y,
+        pinched: false,
+        distance: 0,
+        type: event.pointerType,
+      };
+    } else if (points.length === 2 && gesture.current) {
+      gesture.current.pinched = true;
+      gesture.current.distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    }
+    setPanning(view.zoom > 1);
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const current = gesture.current;
+    if (!current || !pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const points = [...pointers.current.values()];
+    if (points.length === 2) {
+      const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const previous = current.distance;
+      if (previous > 0) {
+        zoomAt((zoom) => (zoom * distance) / previous, (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
+      }
+      current.distance = distance;
+    } else if (view.zoom > 1) {
+      setView(constrain({ zoom: view.zoom, x: current.panX + event.clientX - current.x, y: current.panY + event.clientY - current.y }));
+    }
+  }
+
+  function onPointerEnd(event: PointerEvent) {
+    if (!pointers.current.delete(event.pointerId)) return;
+    const current = gesture.current;
+    const [remaining] = [...pointers.current.values()];
+    if (remaining && current) {
+      // One finger left after a pinch: carry on as a pan from where it is.
+      gesture.current = { ...current, ...remaining, panX: view.x, panY: view.y, pinched: true };
+      return;
+    }
+    // A sideways flick with touch or pen, when not zoomed, changes image.
+    if (event.type === "pointerup" && current && !current.pinched && current.type !== "mouse" && view.zoom <= 1.01) {
+      const dx = event.clientX - current.x;
+      const dy = event.clientY - current.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) select(index + (dx < 0 ? 1 : -1));
+    }
+    gesture.current = null;
+    setPanning(false);
+  }
+
+  // Open as a modal dialog, which traps focus and makes the page behind inert; restore focus on close.
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    element.showModal();
+    return () => {
+      element.close();
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, []);
+
+  // React's onWheel is passive, and zooming must be able to stop the page from scrolling.
+  function onWheel(event: WheelEvent) {
+    event.preventDefault();
+    const height = frame.current?.clientHeight ?? 1;
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1);
+    zoomAt((zoom) => zoom * Math.exp(-Math.max(-100, Math.min(100, delta)) * 0.0035), event.clientX, event.clientY);
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="lightbox"
+      style={{
+        "--lightbox-panel-width": `${panelWidth}vw`,
+        "--lightbox-mobile-height": `${mobileStageHeight}svh`,
+        "--lightbox-display-font": displayFont,
+        "--lightbox-body-font": bodyFont,
+      }}
+      aria-label={`${title} image gallery`}
+      onKeyDown={onKeyDown}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="lightbox__back">
+        <BackButton onClick={onClose} label="Close" />
+      </div>
+      <div className="lightbox__stage" data-zoomed={view.zoom > 1} data-panning={panning}>
+        <div
+          ref={(element) => {
+            frame.current = element;
+            if (!element) return;
+            element.addEventListener("wheel", onWheel, { passive: false });
+            return () => {
+              frame.current = null;
+              element.removeEventListener("wheel", onWheel);
+            };
+          }}
+          className="lightbox__frame"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          onLostPointerCapture={onPointerEnd}
+          onDoubleClick={(event) =>
+            view.zoom > 1.05 ? resetZoom() : zoomAt(() => 2.5, event.clientX, event.clientY)
+          }
+        >
+          {active && (
+            // eslint-disable-next-line @next/next/no-img-element -- zoomed and panned by hand; needs the natural size
+            <img
+              key={active.src}
+              ref={image}
+              className="lightbox__image"
+              src={active.src}
+              alt={active.alt ?? `${title}, image ${index + 1}`}
+              draggable={false}
+              style={{
+                transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+                opacity: loading || failed ? 0 : 1,
+              }}
+              onLoad={() => setSettled({ src: active.src, failed: false })}
+              onError={() => setSettled({ src: active.src, failed: true })}
+            />
+          )}
+          {failed ? (
+            <p className="lightbox__status" role="status">
+              This image could not be loaded.
+            </p>
+          ) : (
+            loading && (
+              <div className="lightbox__status">
+                <LoadingLogo label="Loading image" />
+              </div>
+            )
+          )}
+        </div>
+      </div>
+      <div className="lightbox__panel">
+        <h2 className="lightbox__title">{active?.title ?? title}</h2>
+        {active?.subtitle && <p className="lightbox__subtitle">{active.subtitle}</p>}
+        {(active?.description || active?.secondaryDescription) && (
+          <div className="lightbox__text">
+            {active.description && <p>{active.description}</p>}
+            {active.secondaryDescription && active.secondaryDescription !== active.description && (
+              <p className="lightbox__secondary">{active.secondaryDescription}</p>
+            )}
+          </div>
+        )}
+        {active?.bodyHtml && (
+          <div className="lightbox__text lightbox__rich" dangerouslySetInnerHTML={{ __html: active.bodyHtml }} />
+        )}
+        {images.length > 1 && (
+          <div className="lightbox__thumbnails" aria-label="Choose an image">
+            {images.map((item, i) => (
+              <button
+                key={`${i}:${item.src}`}
+                type="button"
+                aria-label={`Image ${i + 1}`}
+                aria-current={i === index || undefined}
+                onClick={() => select(i)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- 48px thumbnails of files that may be remote */}
+                <img src={item.thumbnail ?? item.src} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </dialog>
+  );
+}

@@ -1,0 +1,103 @@
+/* The toolbox: one look on every page, whatever the page behind it is doing. */
+
+.toolbox-trigger {
+  position: fixed;
+  top: var(--common-navigation-top);
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #ffffff35;
+  border-radius: 50%;
+  background: #09090bcc;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 300ms ease, border-color 200ms ease;
+}
+.toolbox-trigger:hover { border-color: #ffffff80; }
+.toolbox-trigger[aria-expanded="true"] { transform: rotate(90deg); }
+
+.toolbox {
+  position: fixed;
+  top: calc(var(--common-navigation-top) + 58px);
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 2999;
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 2rem));
+  max-height: calc(100svh - var(--common-navigation-top) - 76px);
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffff26;
+  border-radius: 16px;
+  background: #141317f2;
+  color: #fff;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 18px 60px #0006;
+  font: 13px/1.45 var(--font-body), system-ui, sans-serif;
+  text-align: left;
+  transition: opacity 140ms ease;
+}
+/* While a slider is dragged the panel thins out so the scene stays visible. */
+.toolbox[data-dragging="true"] { opacity: 0.35; }
+
+.toolbox-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.toolbox-header h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.toolbox-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.toolbox-status { flex-basis: 100%; margin: 0; color: #ffffff8c; }
+.toolbox-status:empty { display: none; }
+
+.toolbox button,
+.toolbox select,
+.toolbox input[type="search"] {
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+  background: #ffffff12;
+  color: #fff;
+  font: inherit;
+}
+.toolbox button { min-height: 30px; padding: 4px 9px; cursor: pointer; }
+.toolbox button:hover { background: #ffffff20; }
+.toolbox select { max-width: 58%; padding: 4px; background: #211621; }
+
+.toolbox-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 5px; margin-top: 10px; }
+.toolbox-tabs--two { grid-template-columns: 1fr 1fr; }
+.toolbox-tabs button { min-width: 0; padding: 7px 4px; border-color: #ffffff1f; background: #ffffff08; color: #ffffff99; font-weight: 600; font-size: 11px; }
+.toolbox-tabs button[aria-pressed="true"] { border-color: #ffffff70; background: #ffffff20; color: #fff; }
+
+.toolbox-search { box-sizing: border-box; width: 100%; margin: 12px 0 4px; padding: 9px 12px; background: #ffffff08; }
+
+.toolbox-section { padding: 12px 0 4px; border-top: 1px solid #ffffff16; margin-top: 10px; }
+.toolbox-section h3 { margin: 0 0 8px; color: #ffffff99; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.toolbox-note { margin: 10px 0 0; color: #ffffff8c; }
+
+.toolbox-field { display: block; margin: 9px 0; color: #ffffffcc; }
+.toolbox-field > span { display: flex; justify-content: space-between; gap: 12px; }
+.toolbox-field output { color: #ffffff77; font-variant-numeric: tabular-nums; }
+.toolbox-field input[type="range"] { display: block; width: 100%; min-height: 24px; accent-color: #fff; }
+.toolbox-field--inline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.toolbox-field--inline:has(input[type="checkbox"]) { justify-content: flex-start; }
+.toolbox-field input[type="color"] { width: 44px; height: 26px; padding: 0; border: 1px solid #ffffff2e; border-radius: 6px; background: none; }
+
+.toolbox :focus-visible,
+.toolbox-trigger:focus-visible { outline: 2px solid #bfcfff; outline-offset: 2px; }
+
+/* Phones: a sheet along the bottom, so the top of the scene stays in view. */
+@media (max-width: 700px) {
+  .toolbox {
+    inset: auto 0 0 0;
+    width: auto;
+    max-height: 58svh;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    border-radius: 16px 16px 0 0;
+    border-width: 1px 0 0;
+  }
+  .toolbox button { min-height: 36px; }
+  .toolbox-field input[type="range"] { min-height: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbox, .toolbox-trigger { transition: none; }
+}

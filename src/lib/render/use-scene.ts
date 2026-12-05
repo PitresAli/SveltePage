@@ -1,0 +1,88 @@
+"use client";
+
+import { type RefObject, useEffect, useId, useState } from "react";
+import { fitCanvas, watchVisibility } from "./canvas";
+import { type Tick, ticker } from "./ticker";
+
+/** A drawing that lives on one canvas. Framework-free, so the GL code stays plain TypeScript. */
+export type Scene = {
+  /** Draw one frame. Called only while the canvas is on screen. */
+  frame(tick: Tick): void;
+  /** The backing store changed to `width` × `height` device pixels. */
+  resize(width: number, height: number, pixelRatio: number): void;
+  dispose(): void;
+};
+
+export type SceneStatus = "pending" | "running" | "failed";
+
+/**
+ * Run a scene on a canvas for as long as the component is mounted. Handles
+ * the parts every scene needs the same way: sizing to the device's pixel
+ * budget, drawing only while visible, the shared ticker, a lost WebGL context
+ * and cleanup.
+ *
+ * `create` builds the scene (it may be async, to load textures first) and must
+ * be a stable function: define it at module level or wrap it in useCallback.
+ * It can throw or reject when WebGL is unavailable. `signal` aborts if the
+ * component unmounts while it loads.
+ *
+ * Returns "failed" when there is no scene to show, so the component can
+ * render its still instead.
+ */
+export function useScene(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  create: (canvas: HTMLCanvasElement, signal: AbortSignal) => Scene | Promise<Scene>,
+  { maxPixels, priority = 0 }: { maxPixels?: number; priority?: number } = {},
+): SceneStatus {
+  const id = useId();
+  const [status, setStatus] = useState<SceneStatus>("pending");
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const abort = new AbortController();
+    let cleanup = () => {};
+
+    function fail() {
+      abort.abort();
+      cleanup();
+      setStatus("failed");
+    }
+
+    setStatus("pending");
+    // Deferred a tick, so a mount that React abandons straight away (development's
+    // double-run) never creates a scene at all.
+    Promise.resolve()
+      .then(() => (abort.signal.aborted ? null : create(canvas, abort.signal)))
+      .then((scene) => {
+        if (!scene) return;
+        if (abort.signal.aborted) return scene.dispose();
+        const stopFitting = fitCanvas(canvas, scene.resize, { maxPixels });
+        const stopWatching = watchVisibility(canvas, (visible) => {
+          if (visible) ticker.add(id, scene.frame, priority);
+          else ticker.remove(id);
+        });
+        canvas.addEventListener("webglcontextlost", fail);
+        cleanup = () => {
+          cleanup = () => {};
+          stopFitting();
+          stopWatching();
+          ticker.remove(id);
+          canvas.removeEventListener("webglcontextlost", fail);
+          scene.dispose();
+        };
+        setStatus("running");
+      })
+      .catch(() => {
+        // Usually just "no WebGL here". The component shows its still; nothing to report.
+        if (!abort.signal.aborted) setStatus("failed");
+      });
+
+    return () => {
+      abort.abort();
+      cleanup();
+    };
+  }, [canvasRef, create, id, maxPixels, priority]);
+
+  return status;
+}
