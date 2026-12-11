@@ -84,18 +84,21 @@
 /* ── Flat words: his layout for "Map contact lines onto globe" off, and the fallback without WebGL ── */
 .contact__line {
   --top: clamp(180px, 21cqh, 224px);
+  min-height: 44px;
   --content: calc(100cqh - var(--top));
   --row: calc(var(--content) / var(--count));
+  --spacing: var(--gap);
+  --shift: var(--offset-y);
   --offset: calc(var(--index) - var(--middle));
   --x: calc(var(--anchor) + (var(--offset) * var(--step) + var(--offset-x)) * 100cqw);
   /* The block of lines goes where his offsets put it, but never past the title or off the bottom. */
-  --half: calc(var(--middle) * var(--row) * var(--gap) + 0.6em);
+  --half: calc(var(--middle) * var(--row) * var(--spacing) + 0.6em);
   --centre: clamp(
     var(--top) + var(--half),
-    var(--top) + var(--content) * 0.5 + var(--offset-y) * 100cqh,
+    var(--top) + var(--content) * 0.5 + var(--shift) * 100cqh,
     100cqh - 1rem - var(--half)
   );
-  --y: calc(var(--centre) + var(--offset) * var(--row) * var(--gap));
+  --y: calc(var(--centre) + var(--offset) * var(--row) * var(--spacing));
   /* Never start off the edge of a small screen or under a notch. */
   left: clamp(max(1rem, var(--safe-left)), var(--x), 100cqw - max(1rem, var(--safe-right)));
   top: var(--y);
@@ -121,37 +124,61 @@
 .contact__line:focus-visible { filter: brightness(1.35); }
 .contact__line:focus-visible { outline: 1px solid #ffffffaa; outline-offset: 0.2em; border-radius: 12px; }
 
+.contact__stage[data-mode="flat"] { background: linear-gradient(transparent, #03061990); }
+@media (max-height: 520px) {
+  .contact__line {
+    --top: 98px;
+    --spacing: 0.96;
+    --shift: 0;
+    font-size: min(6vw, 7svh);
+  }
+}
+
 /* ── Copy / open dialog ── */
+
 .contact-dialog {
-  width: min(420px, calc(100vw - 2rem));
-  max-height: calc(100svh - 2rem);
+  width: min(390px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
   margin: auto;
   padding: 0;
   overflow: auto;
-  border: 1px solid #ffffff2e;
-  border-radius: 18px;
-  background: #160b15;
+  overscroll-behavior: contain;
+  border: 1px solid #ffffff30;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 50% -25%, #492338, #130f17 68%);
+  box-shadow: 0 20px 90px #000b;
   color: #fff;
 }
-.contact-dialog::backdrop { background: #000b; backdrop-filter: blur(12px); }
-.contact-dialog__card { display: grid; gap: 0.7rem; padding: 1.5rem; }
-.contact-dialog__value { overflow-wrap: anywhere; user-select: all; }
-.contact-dialog__card button,
-.contact-dialog__card a {
-  min-height: 44px;
-  padding: 0.7rem;
-  border: 1px solid #ffffff2e;
-  border-radius: 10px;
-  background: #ffffff12;
-  color: #fff;
-  font: inherit;
+.contact-dialog::backdrop { background: #07040bc9; }
+.contact-dialog__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 2rem 1.5rem 1rem;
+  font: 15px/1.5 var(--font-body), sans-serif;
   text-align: center;
+  overflow-wrap: anywhere;
+}
+.contact-dialog__card strong { font: 400 2.5rem/1.1 var(--heading-font), serif; }
+.contact-dialog__value { margin: 0 0 1.1rem; color: #e2d7df; user-select: all; -webkit-user-select: all; }
+.contact-dialog__card :is(button, a) {
+  padding: 13px;
+  border: 1px solid #ffffff30;
+  border-radius: 999px;
+  background: #ffffff08;
+  color: inherit;
+  font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
-.contact-dialog__card button:hover,
-.contact-dialog__card a:hover { background: #ffffff20; }
-.contact-dialog__card :focus-visible { outline: 2px solid #bfcfff; outline-offset: 2px; }
+.contact-dialog__card button:first-of-type { background: #fff8fc; color: #170f17; }
+.contact-dialog__card .contact-dialog__close { background: none; border-color: transparent; color: #d3c6d0; }
+.contact-dialog__card :is(button, a):hover { box-shadow: inset 0 0 0 2px #c28aa9; }
+.contact-dialog__card :focus-visible { outline: 2px solid #e6bbd2; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .contact-dialog[open] { animation: contact-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes contact-in { from { opacity: 0; transform: translateY(12px); } }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .contact__reveal, .contact__line { transition: none; }

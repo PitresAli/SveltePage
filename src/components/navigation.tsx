@@ -15,12 +15,13 @@ import {
   useState,
 } from "react";
 import { eclipse } from "@/lib/eclipse";
+import { getDevice } from "@/lib/render/device";
 import { LoadingLogo } from "./loading-logo";
 
 /**
  * One navigation rhythm everywhere: the page fades to black (400 ms), the
  * route swaps behind it, black holds until the new page says its first frame
- * is ready (plus 300 ms), then a soft 900 ms reveal. Keep the durations in
+ * is ready (plus 100 ms), then a soft 900 ms reveal. Keep the durations in
  * sync with the `.navigation-cover` rules in globals.css.
  *
  * Pages take part with two things: `<SiteLink>` (or `useNavigation().navigate`)
@@ -28,7 +29,7 @@ import { LoadingLogo } from "./loading-logo";
  * heavy to finish before being shown.
  */
 const COVER_MS = 400;
-const HOLD_MS = 300;
+const HOLD_MS = 100;
 const REVEAL_MS = 900;
 /** A page that never reports ready is revealed anyway after this long. */
 const READY_TIMEOUT_MS = 5000;
@@ -39,7 +40,7 @@ type Phase = "covering" | "covered" | "revealing" | "clear";
 type Navigation = {
   /** Go to `href` behind the cover. */
   navigate(href: string): void;
-  /** True from the start of the cover until the reveal has finished. */
+  /** True from the start of the cover until the reveal starts. */
   covered: boolean;
   /** Register something the reveal must wait for. Returns the release. */
   hold(): () => void;
@@ -81,6 +82,8 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const released = useRef<(() => void) | null>(null);
   const shown = useRef<string | null>(null);
   const back = useRef("/");
+  const pending = useRef<number | undefined>(undefined);
+  const transition = useRef(0);
 
   const hold = useCallback(() => {
     holds.current++;
@@ -96,16 +99,23 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     (href: string) => {
       const target = new URL(href, window.location.href);
       if (target.origin !== window.location.origin) return window.location.assign(href);
-      if (target.pathname === window.location.pathname || staysInsideArgo(window.location.pathname, target.pathname)) {
+      window.clearTimeout(pending.current);
+      if (target.pathname === window.location.pathname) {
+        transition.current++;
+        setPhase("clear");
         return router.push(href);
       }
+      if (staysInsideArgo(window.location.pathname, target.pathname)) {
+        return router.push(href);
+      }
+      transition.current++;
       back.current = window.location.pathname;
       setPhase("covering");
-      setTimeout(() => {
+      pending.current = window.setTimeout(() => {
         if (target.pathname === "/") eclipse.randomize();
         setPhase("covered");
         router.push(href);
-      }, COVER_MS);
+      }, getDevice().reducedMotion ? 0 : COVER_MS);
     },
     [router],
   );
@@ -117,38 +127,45 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     shown.current = pathname;
     // React re-runs effects in development; the same pathname twice is not a move inside ARGO.
     if (previous !== null && previous !== pathname && staysInsideArgo(previous, pathname)) return;
+    const visit = ++transition.current;
     let cancelled = false;
+    window.clearTimeout(pending.current);
 
     (async () => {
       setPhase("covered");
       // Two frames so the new page has mounted and registered its holds.
       await nextFrame();
       await nextFrame();
+      if (cancelled || visit !== transition.current) return;
       if (holds.current > 0) {
         await Promise.race([new Promise<void>((resolve) => (released.current = resolve)), wait(READY_TIMEOUT_MS)]);
+        if (cancelled || visit !== transition.current) return;
         released.current = null;
       }
-      await wait(HOLD_MS);
-      if (cancelled) return;
+      if (!getDevice().reducedMotion) await wait(HOLD_MS);
+      if (cancelled || visit !== transition.current) return;
       setPhase("revealing");
-      await wait(REVEAL_MS);
-      if (cancelled) return;
+      if (!getDevice().reducedMotion) await wait(REVEAL_MS);
+      if (cancelled || visit !== transition.current) return;
       setPhase("clear");
       setInitial(false);
     })();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(pending.current);
+      released.current?.();
+      released.current = null;
     };
   }, [pathname]);
 
-  const covered = phase !== "clear";
+  const covered = phase === "covered" || phase === "covering";
   const value = useMemo(() => ({ navigate, covered, hold }), [navigate, covered, hold]);
 
   return (
     <NavigationContext value={value}>
       {children}
-      {covered && (
+      {phase !== "clear" && (
         <div className="navigation-cover" data-phase={phase} data-initial={initial} aria-live="polite">
           <div className="navigation-cover__screen" />
           <button type="button" className="navigation-cover__logo" aria-label="Back" onClick={() => navigate(back.current)}>

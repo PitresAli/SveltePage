@@ -29,7 +29,7 @@ Node 22.18 or newer is required.
 
 | Area | Route | Code |
 | --- | --- | --- |
-| Home | `/` | `src/features/home/`. The eclipse and four corner highlights, hit-tested per pixel. |
+| Home | `/` | `src/features/home/`. The eclipse and four highlights. Drag toward a corner on touch, return to the centre to cancel, or tap a name. |
 | About | `/about` | `src/features/about/`. Sky panorama shader (`sky-scene.ts`) with the essay paged over it. Sky presets are in `presets.json`. |
 | Projects | `/projects`, `/projects/<slug>` | `src/features/projects/`. Radial carousel of disc covers; `<slug>` is the generic page for projects without a hand-built one. |
 | NOID | `/projects/noid` | `src/features/noid/`. Film, hero renders and the process navigator, whose glass cells are drawn on one shared canvas (`glass-stack.ts`). |
@@ -39,11 +39,11 @@ Node 22.18 or newer is required.
 | Contacts | `/contact` | `src/features/contact/`. Earth globe with the contact words extruded onto it. |
 | Content editor | `/admin` | `src/app/admin/`, `src/lib/server/cms/`. |
 
-Shared pieces:
+Shared pieces
 
 | What | Where |
 | --- | --- |
-| Back star, page title, toolbox, lightbox, navigation cover, scene grade | `src/components/` |
+| PageChrome, ProjectCover, Lightbox, useHorizontalSwipe, navigation cover, scene grade | `src/components/` |
 | Toolbox schema, settings store, site-wide settings (Type, Render, Grade) | `src/lib/toolbox/` |
 | Device tiers, the one frame ticker, canvas sizing, `useScene` | `src/lib/render/` |
 | Glass shaders, multi-pass renderer, blur | `src/lib/webgl/` |
@@ -52,9 +52,15 @@ Shared pieces:
 
 `AGENTS.md` has the rules that keep the pages consistent. Read it before adding a page or a control.
 
+Use `PageChrome` for a standard destination with a back star and settings. Home and NOID
+place the same controls within their own compositions. `ProjectCover` waits for the image
+and opens it or its project photos in `Lightbox`. For a row of touch targets inside a scrolling
+page, pair `useHorizontalSwipe` with `touch-action: pan-y`. The viewer handles its own pinch,
+pan, double tap, wheel and keyboard input.
+
 ## The toolbox
 
-The gear in the top-right corner of every page opens that page's toolbox. Each page declares its
+The sliders icon in the top-right corner of every page opens that page's toolbox. Each page declares its
 parameters once, in `src/features/<page>/settings.ts`:
 
 ```ts
@@ -78,6 +84,7 @@ or `homeSettings.get()` in a frame loop.
 - Every page also gets **Grade** (exposure, tone, channel balance, split tone, vignette, grain),
   **Type** (heading family, scale, tracking, weight) and **Render** (quality, pixel ratio, frame-rate
   cap, ambient motion, frame-rate readout).
+- Search covers all sections. Choosing a section clears the search. Reset and Shuffle apply to the selected section.
 - While a slider is being dragged the whole panel fades so the scene stays visible.
 
 ## Content admin

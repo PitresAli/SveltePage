@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { Toolbox } from "./toolbox";
 import { BackButton } from "./back-button";
 
 /**
@@ -20,7 +22,7 @@ export function PageHeader({
 }) {
   return (
     <>
-      <div className="page-back" data-hidden={hidden}>
+      <div className="page-back" data-hidden={hidden} inert={hidden}>
         <BackButton href={href} onClick={onBack} />
       </div>
       {title && (
@@ -28,6 +30,21 @@ export function PageHeader({
           <h1 className="page-header__title">{title}</h1>
         </header>
       )}
+    </>
+  );
+}
+
+/** Standard destinations share navigation and settings. Home and NOID frame their own scenes. */
+export function PageChrome({
+  toolboxTitle, settings, ...header
+}: ComponentProps<typeof PageHeader> & {
+  toolboxTitle: string;
+  settings: ComponentProps<typeof Toolbox>["settings"];
+}) {
+  return (
+    <>
+      <Toolbox title={toolboxTitle} settings={settings} />
+      <PageHeader {...header} />
     </>
   );
 }

@@ -139,12 +139,23 @@ export function createSettings<const S extends Schema>(
     rebuild();
   }
 
-  function commit() {
+  let pending: number | undefined;
+  function persist() {
+    window.clearTimeout(pending);
+    pending = undefined;
+    window.removeEventListener("pagehide", persist);
     try {
       localStorage.setItem(storageKey, JSON.stringify(changes));
     } catch {
       // Private mode or a full quota: the change still applies for this visit.
     }
+  }
+
+  function commit() {
+    // Slider input updates the scene immediately. Only persist once the drag settles.
+    if (pending === undefined) window.addEventListener("pagehide", persist);
+    else window.clearTimeout(pending);
+    pending = window.setTimeout(persist, 160);
     notify();
   }
 

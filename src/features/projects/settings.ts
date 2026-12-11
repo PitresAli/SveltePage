@@ -55,10 +55,10 @@ export const projectsSettings = createSettings("projects", {
     backdropGrayscale: slider("Background disc grayscale", 0.2, 0, 1),
   }),
   playback: section("Playback", {
-    speed: slider("Playback speed (×)", 7.5, 1, 20, 0.1),
-    reverseSpeed: slider("Reverse speed (×)", 10, 1, 20, 0.1),
+    speed: slider("Playback speed (×)", 7.5, 1, 16, 0.1),
+    reverseSpeed: slider("Reverse speed (×)", 10, 1, 16, 0.1),
     transition: slider("Transition duration (s)", 1, 0.1, 1, 0.05),
-    intro: slider("Intro delay (ms)", 600, 0, 3000, 50),
+    intro: slider("Intro delay (ms)", 500, 0, 3000, 50, 350),
     startDelay: slider("Delay before opening (ms)", 100, 0, 600, 10),
     loadDistance: slider("Load videos within (covers)", 1, 0, 4, 1),
   }),
@@ -76,7 +76,7 @@ export const projectsSettings = createSettings("projects", {
   motion: section("Motion", {
     rotation: slider("Rotation speed", 0.16, 0, 1, 0.02),
     smoothing: slider("Scroll interpolation", 0.3, 0.01, 0.3, 0.01),
-    carousel: slider("Carousel motion (s)", 1.4, 0.1, 2, 0.1),
+    carousel: slider("Carousel motion (s)", 1.1, 0.1, 2, 0.1, 0.7),
     wheel: slider("Wheel sensitivity", 6, 1, 20, 0.5),
     swipe: slider("Swipe distance (px)", 30, 10, 120, 5),
     spin: slider("Spin drag sensitivity", 0.5, 0, 2, 0.05),
@@ -92,7 +92,7 @@ export const projectsSettings = createSettings("projects", {
     "Title and year",
     {
       wipeIn: slider("Wipe in (ms)", 400, 0, 1500, 25),
-      wipeDelay: slider("Wipe in delay (ms)", 500, 0, 1500, 25),
+      wipeDelay: slider("Wipe in delay (ms)", 400, 0, 1500, 25, 225),
       wipeOut: slider("Wipe out (ms)", 350, 0, 1500, 25),
       fade: slider("Title gradient end", 0.75, 0, 1),
       yearOpacity: slider("Year opacity", 0.55, 0, 1),
@@ -153,14 +153,14 @@ export const projectsToolbox = [projectsSettings, projectsGrade] as const;
 /** The generic project page (`/projects/<slug>`): one set of values for every project. */
 export const projectSettings = createSettings("project", {
   cover: section("Cover", {
-    size: slider("Size (px)", 225, 120, 480, 5, 200),
+    size: slider("Size (px)", 320, 120, 480, 5, 265),
     radius: slider("Corner radius (px)", 9, 0, 60, 1),
     shadow: slider("Shadow", 0.6, 0, 1),
     hue: toggle("Tint with the project's hue", true),
   }),
   text: section("Text", {
     top: slider("Top padding (vh)", 8, 2, 30, 0.5),
-    gap: slider("Gap under the cover (px)", 70, 0, 160, 2, 40),
+    gap: slider("Gap under the cover (px)", 48, 0, 160, 2, 32),
     width: slider("Column width (px)", 600, 280, 1000, 10),
     title: slider("Title size (rem)", 3.75, 1.5, 7, 0.05, 2.9),
     titleFade: slider("Title gradient end", 0.7, 0, 1),

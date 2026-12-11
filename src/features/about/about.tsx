@@ -2,9 +2,8 @@
 
 import { type PointerEvent, useCallback, useRef } from "react";
 import { usePageReady } from "@/components/navigation";
-import { PageHeader } from "@/components/page-header";
+import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
 import { aboutContent } from "@/lib/content";
 import { useScene } from "@/lib/render/use-scene";
 import { useSettings } from "@/lib/toolbox/settings";
@@ -78,8 +77,7 @@ export function About() {
         "--about-dot": `${turn.dots}rem`,
       }}
     >
-      <Toolbox title="About toolbox" settings={aboutToolbox} />
-      <PageHeader title="about" />
+      <PageChrome toolboxTitle="About toolbox" settings={aboutToolbox} title="about" />
 
       <SceneGrade settings={aboutGrade} className="about__scene">
         <canvas ref={canvas} className="about__sky" aria-hidden="true" />

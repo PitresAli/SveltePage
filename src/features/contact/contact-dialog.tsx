@@ -13,15 +13,11 @@ export function openContact(href: string) {
 
 function DialogBody({ item, onClose }: { item: ContactItem; onClose: () => void }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
-  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(closing.current), []);
 
   async function copyValue() {
     try {
       await navigator.clipboard.writeText(item.copyValue);
       setCopy("copied");
-      closing.current = setTimeout(onClose, 900);
     } catch {
       // Clipboard access can be refused; the value stays on screen to select by hand.
       setCopy("failed");
@@ -32,19 +28,20 @@ function DialogBody({ item, onClose }: { item: ContactItem; onClose: () => void 
     <>
       <strong id="contact-dialog-title">{item.label}</strong>
       <div className="contact-dialog__value">{item.copyValue}</div>
-      <button type="button" onClick={copyValue}>
-        {copy === "copied" ? "Copied" : copy === "failed" ? "Could not copy" : "Copy to clipboard"}
+      <button type="button" onClick={copyValue} aria-live="polite">
+        {copy === "copied" ? "Copied" : "Copy to clipboard"}
       </button>
+      {copy === "failed" && <small role="status">Copy blocked. Select the text above to copy it manually.</small>}
       <a
         href={item.href}
         target={opensInPlace(item.href) ? undefined : "_blank"}
         rel="noopener noreferrer"
         onClick={onClose}
       >
-        Open directly
+        {item.href.startsWith("mailto:") ? "Open mail app" : item.href.startsWith("tel:") ? "Call" : "Open directly"}
       </a>
-      <button type="button" onClick={onClose}>
-        Cancel
+      <button type="button" className="contact-dialog__close" onClick={onClose}>
+        Close
       </button>
     </>
   );
@@ -60,9 +57,9 @@ export function ContactDialog({ item, onClose }: { item: ContactItem | null; onC
 
   useEffect(() => {
     const element = dialog.current;
-    if (!element) return;
-    if (item && !element.open) element.showModal();
-    else if (!item && element.open) element.close();
+    if (!element || !item) return;
+    element.showModal();
+    return () => element.close();
   }, [item]);
 
   // A click on the dialog element itself (not its card) landed on the backdrop.
@@ -71,7 +68,7 @@ export function ContactDialog({ item, onClose }: { item: ContactItem | null; onC
   }
 
   return (
-    <dialog ref={dialog} className="contact-dialog" aria-labelledby="contact-dialog-title" onClose={onClose} onClick={onBackdrop}>
+    <dialog ref={dialog} className="contact-dialog" aria-labelledby="contact-dialog-title" onCancel={onClose} onClick={onBackdrop}>
       {item && (
         <div className="contact-dialog__card">
           <DialogBody key={item.href} item={item} onClose={onClose} />

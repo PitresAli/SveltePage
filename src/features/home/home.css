@@ -9,9 +9,11 @@
 }
 .home[data-lit="true"] { cursor: pointer; }
 
+.home__explore { position: absolute; inset: 0; touch-action: none; }
 .home__scene { position: absolute; inset: 0; }
 
 .home__centre {
+  --eclipse-height: min(var(--eclipse-size), 60svh);
   position: absolute;
   inset: 0;
   display: grid;
@@ -25,7 +27,7 @@
 .home__eclipse { position: relative; z-index: 10; }
 .home__eclipse img {
   display: block;
-  height: min(var(--eclipse-size), 60svh);
+  height: var(--eclipse-height);
   max-width: 90vw;
   object-fit: contain;
 }
@@ -62,13 +64,13 @@
 }
 .home__label[data-shown="true"] { opacity: 1; }
 .home__label[data-side="top"] {
-  bottom: calc(50% + min(var(--eclipse-size), 60svh) / 2 + var(--label-gap));
+  bottom: calc(50% + var(--eclipse-height) / 2 + var(--label-gap));
   transform: translateX(-50%) scale(var(--heading-scale));
   transform-origin: bottom;
   background-image: linear-gradient(to top, #fff, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.4));
 }
 .home__label[data-side="bottom"] {
-  top: calc(50% + min(var(--eclipse-size), 60svh) / 2 + var(--label-gap));
+  top: calc(50% + var(--eclipse-height) / 2 + var(--label-gap));
   transform: translateX(-50%) scale(var(--heading-scale));
   transform-origin: top;
   background-image: linear-gradient(to bottom, #fff, rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.4));
@@ -107,7 +109,7 @@
 .home__corner[data-corner="TR"] { left: 50%; bottom: 50%; transform-origin: bottom left; }
 .home__corner[data-corner="BL"] { right: 50%; top: 50%; transform-origin: top right; }
 .home__corner[data-corner="BR"] { left: 50%; top: 50%; transform-origin: top left; }
-.home__corner img { display: block; user-select: none; transition: filter var(--corner-fade) ease-in-out; }
+.home__corner img { display: block; max-width: none; user-select: none; transition: filter var(--corner-fade) ease-in-out; }
 .home__corner-glow {
   position: absolute;
   inset: 0;
@@ -147,7 +149,7 @@
   pointer-events: none;
 }
 .home__nav a[data-corner="TL"] { top: 0; left: 0; }
-/* The top-right corner belongs to the toolbox gear, so this name sits beside it. */
+/* The top-right corner belongs to the toolbox, so this name sits beside it. */
 .home__nav a[data-corner="TR"] { top: 0; right: 3.75rem; }
 .home__nav a[data-corner="BL"] { bottom: 0; left: 0; }
 .home__nav a[data-corner="BR"] { right: 0; bottom: 0; }
@@ -158,15 +160,34 @@
   text-shadow: 0 2px 18px #000;
 }
 
-@media (hover: none), (max-width: 639px) {
+@media (hover: none), (any-pointer: coarse), (max-width: 639px) {
+  .home__corner {
+    width: min(50vw, 48svh, 340px);
+    transition-duration: min(var(--corner-fade), 180ms);
+  }
+  .home__corner img { width: 100%; }
+  .home__centre { --eclipse-height: min(var(--eclipse-size), 59vw, 44svh); }
+  .home__label { font-size: calc(min(9vw, 8svh) * var(--label-size)); transition-duration: min(var(--label-fade), 160ms); }
   .home__nav a {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    font-size: clamp(0.9rem, 4vw, 1.15rem);
+    transition: opacity 180ms ease;
+    -webkit-tap-highlight-color: transparent;
     color: rgb(255 255 255 / 0.86);
     text-shadow: 0 2px 18px rgb(0 0 0 / 0.95);
     pointer-events: auto;
   }
-  /* Level with the gear, which is 48px tall. */
+  /* Level with the toolbox, which is 48px tall. */
   .home__nav a[data-corner="TL"],
-  .home__nav a[data-corner="TR"] { top: calc(var(--common-navigation-top) - 1rem + 8px); }
+  .home__nav a[data-corner="TR"] { top: calc(var(--common-navigation-top) - max(1rem, env(safe-area-inset-top))); }
+}
+
+.home[data-fallback="true"] .home__nav a { color: white; pointer-events: auto; }
+@media (hover: none) {
+  .home[data-lit="true"] .home__nav a { opacity: 0.42; }
+  .home__nav a:active { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

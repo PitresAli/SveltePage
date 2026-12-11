@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigation, usePageReady } from "@/components/navigation";
-import { PageHeader } from "@/components/page-header";
+import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
 import { contactContent, type ContactItem } from "@/lib/content";
 import { useDevice } from "@/lib/render/device";
 import { type SceneStatus, useScene } from "@/lib/render/use-scene";
@@ -36,7 +35,7 @@ const labelFor = (item: ContactItem) => (item.copyValue.trim() ? `Contact via ${
 
 function Stars({ bloom }: { bloom: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const status = useScene(canvas, createStarField);
+  const status = useScene(canvas, createStarField, { maxPixels: 1_500_000 });
   usePageReady(status !== "pending");
   return (
     <canvas
@@ -114,13 +113,15 @@ export function Contact() {
   const targets = useRef<(HTMLButtonElement | null)[]>([]);
   const regions = useRef<WordRegion[]>([]);
 
+  useEffect(() => () => setActive(null), []);
+
   const items = ITEMS[profile];
   const { planet, stars, layout, text, bloom, page } = settings;
   // The texture tier is chosen when the page opens and again only if one of the two settings
   // behind it changes: resizing the window across a breakpoint must not reload the globe.
   const tierKey = `${planet.textureQuality}/${renderQuality}`;
   if (deviceKnown && textures?.key !== tierKey) setTextures({ key: tierKey, tier: textureTier(planet.textureQuality, device) });
-  const flat = !layout.wrapEnabled || !planet.enabled || globeStatus === "failed";
+  const flat = !layout.wrapEnabled || !planet.enabled || globeStatus !== "running";
 
   useEffect(() => {
     link.items = items;
@@ -195,12 +196,11 @@ export function Contact() {
         "--backdrop-start": `${page.backdropStart}%`,
       }}
     >
-      <Toolbox title="Contacts toolbox" settings={contactToolbox} />
-      <PageHeader title="contacts" />
+      <PageChrome toolboxTitle="Contacts toolbox" settings={contactToolbox} title="contacts" />
 
       <div className="contact__reveal" data-visible={!covered}>
         <SceneGrade settings={contactGrade} className="contact__scene">
-          {stars.enabled && <Stars bloom={bloom.stars > 0} />}
+          {stars.enabled && <Stars bloom={device.quality !== "low" && bloom.stars > 0} />}
           {planet.enabled && textures && <Globe key={textures.tier} tier={textures.tier} onStatus={setGlobeStatus} />}
 
           <section
@@ -221,7 +221,7 @@ export function Contact() {
               "--bottom-grey": text.bottomGrey,
               fontFamily: `"${text.fontFamily}", sans-serif`,
               fontWeight: text.fontWeight,
-              filter: flat && bloom.text > 0 ? "url(#contact-bloom-text)" : undefined,
+              filter: flat && device.quality !== "low" && bloom.text > 0 ? "url(#contact-bloom-text)" : undefined,
             }}
           >
             {items.map((item, index) =>

@@ -62,6 +62,8 @@ export function Lightbox({
   const frame = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, Point>());
+  const lastPointer = useRef("mouse");
+  const lastTap = useRef<(Point & { time: number }) | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const [view, setView] = useState(REST);
   const [panning, setPanning] = useState(false);
@@ -83,7 +85,7 @@ export function Lightbox({
   }
 
   /** Zoom to `factor` × the current zoom (or an absolute `to`), keeping the point under the cursor still. */
-  function zoomAt(scale: (zoom: number) => number, clientX?: number, clientY?: number) {
+  function zoomAt(scale: (zoom: number) => number, clientX?: number, clientY?: number, dx = 0, dy = 0) {
     const box = frame.current?.getBoundingClientRect();
     if (!box) return;
     setView((current) => {
@@ -91,13 +93,14 @@ export function Lightbox({
       const y = (clientY ?? box.top + box.height / 2) - box.top - box.height / 2;
       const zoom = Math.max(1, Math.min(8, scale(current.zoom)));
       const ratio = zoom / current.zoom;
-      return constrain({ zoom, x: x - (x - current.x) * ratio, y: y - (y - current.y) * ratio });
+      return constrain({ zoom, x: x - (x - dx - current.x) * ratio, y: y - (y - dy - current.y) * ratio });
     });
   }
 
   function resetZoom() {
     setView(REST);
     setPanning(false);
+    lastTap.current = null;
     pointers.current.clear();
     gesture.current = null;
   }
@@ -123,8 +126,9 @@ export function Lightbox({
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || pointers.current.size >= 2) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    lastPointer.current = event.pointerType;
     event.currentTarget.setPointerCapture(event.pointerId);
     const points = [...pointers.current.values()];
     if (points.length === 1) {
@@ -141,19 +145,26 @@ export function Lightbox({
       gesture.current.pinched = true;
       gesture.current.distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
     }
-    setPanning(view.zoom > 1);
+    setPanning(points.length === 2 || view.zoom > 1);
   }
 
   function onPointerMove(event: PointerEvent) {
     const current = gesture.current;
-    if (!current || !pointers.current.has(event.pointerId)) return;
+    const old = pointers.current.get(event.pointerId);
+    if (!current || !old) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const points = [...pointers.current.values()];
     if (points.length === 2) {
       const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       const previous = current.distance;
       if (previous > 0) {
-        zoomAt((zoom) => (zoom * distance) / previous, (points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
+        zoomAt(
+          (zoom) => (zoom * distance) / previous,
+          (points[0].x + points[1].x) / 2,
+          (points[0].y + points[1].y) / 2,
+          (event.clientX - old.x) / 2,
+          (event.clientY - old.y) / 2,
+        );
       }
       current.distance = distance;
     } else if (view.zoom > 1) {
@@ -171,11 +182,21 @@ export function Lightbox({
       return;
     }
     // A sideways flick with touch or pen, when not zoomed, changes image.
-    if (event.type === "pointerup" && current && !current.pinched && current.type !== "mouse" && view.zoom <= 1.01) {
+    if (event.type === "pointerup" && current && !current.pinched && current.type !== "mouse") {
       const dx = event.clientX - current.x;
       const dy = event.clientY - current.y;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) select(index + (dx < 0 ? 1 : -1));
-    }
+      const tap = lastTap.current;
+      lastTap.current = null;
+      if (Math.hypot(dx, dy) < 10) {
+        const { clientX: x, clientY: y, timeStamp: time } = event;
+        if (tap && time - tap.time < 320 && Math.hypot(x - tap.x, y - tap.y) < 32) {
+          if (view.zoom > 1.05) resetZoom();
+          else zoomAt(() => 2.5, x, y);
+        } else lastTap.current = { x, y, time };
+      } else if (view.zoom <= 1.01 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        select(index + (dx < 0 ? 1 : -1));
+      }
+    } else lastTap.current = null;
     gesture.current = null;
     setPanning(false);
   }
@@ -187,13 +208,26 @@ export function Lightbox({
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    document.body.setAttribute("data-lightbox", "");
     element.showModal();
+    window.addEventListener("resize", resetZoom);
     return () => {
+      window.removeEventListener("resize", resetZoom);
+      document.body.removeAttribute("data-lightbox");
       element.close();
       document.body.style.overflow = previousOverflow;
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, []);
+
+  useEffect(() => {
+    const current = dialog.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    const strip = current?.parentElement;
+    if (current && strip) {
+      strip.scrollLeft += current.getBoundingClientRect().left - strip.getBoundingClientRect().left
+        - (strip.clientWidth - current.offsetWidth) / 2;
+    }
+  }, [index]);
 
   // React's onWheel is passive, and zooming must be able to stop the page from scrolling.
   function onWheel(event: WheelEvent) {
@@ -240,9 +274,12 @@ export function Lightbox({
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
           onLostPointerCapture={onPointerEnd}
-          onDoubleClick={(event) =>
-            view.zoom > 1.05 ? resetZoom() : zoomAt(() => 2.5, event.clientX, event.clientY)
-          }
+          onDoubleClick={(event) => {
+            // Touch taps were handled on pointerup. Ignore the synthetic mouse event.
+            if (lastPointer.current !== "mouse") return;
+            if (view.zoom > 1.05) resetZoom();
+            else zoomAt(() => 2.5, event.clientX, event.clientY);
+          }}
         >
           {active && (
             // eslint-disable-next-line @next/next/no-img-element -- zoomed and panned by hand; needs the natural size
@@ -258,7 +295,11 @@ export function Lightbox({
                 opacity: loading || failed ? 0 : 1,
               }}
               onLoad={() => setSettled({ src: active.src, failed: false })}
-              onError={() => setSettled({ src: active.src, failed: true })}
+              onError={(event) => {
+                if (active.thumbnail && event.currentTarget.getAttribute("src") !== active.thumbnail) {
+                  event.currentTarget.src = active.thumbnail;
+                } else setSettled({ src: active.src, failed: true });
+              }}
             />
           )}
           {failed ? (
@@ -278,7 +319,7 @@ export function Lightbox({
         <h2 className="lightbox__title">{active?.title ?? title}</h2>
         {active?.subtitle && <p className="lightbox__subtitle">{active.subtitle}</p>}
         {(active?.description || active?.secondaryDescription) && (
-          <div className="lightbox__text">
+          <div key={index} className="lightbox__text">
             {active.description && <p>{active.description}</p>}
             {active.secondaryDescription && active.secondaryDescription !== active.description && (
               <p className="lightbox__secondary">{active.secondaryDescription}</p>
@@ -286,7 +327,7 @@ export function Lightbox({
           </div>
         )}
         {active?.bodyHtml && (
-          <div className="lightbox__text lightbox__rich" dangerouslySetInnerHTML={{ __html: active.bodyHtml }} />
+          <div key={active.src} className="lightbox__text lightbox__rich" dangerouslySetInnerHTML={{ __html: active.bodyHtml }} />
         )}
         {images.length > 1 && (
           <div className="lightbox__thumbnails" aria-label="Choose an image">

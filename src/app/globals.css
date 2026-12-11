@@ -175,6 +175,10 @@ body {
 .page-back[data-hidden="true"] { opacity: 0; pointer-events: none; }
 
 .back-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
   position: relative;
   display: block;
   width: var(--common-navigation-width);
@@ -257,6 +261,11 @@ body {
   }
 }
 
+@media (max-height: 520px) {
+  :root { --common-navigation-top: max(0.5rem, env(safe-area-inset-top)); }
+  .page-header__title { font-size: min(2.2rem, 8svh); }
+}
+
 /* ── Scene grade overlays (see scene-grade.tsx) ── */
 .scene-grade {
   position: absolute;
@@ -283,6 +292,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .navigation-cover[data-phase] > * { animation: none; transition: none; }
   .loading-logo span { animation: none; opacity: 0.75; }
   .back-button, .back-button__outline { transition: none; }
   .back-button__ripple { animation: none; opacity: 0; }

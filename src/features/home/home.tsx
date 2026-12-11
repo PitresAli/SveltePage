@@ -45,6 +45,8 @@ export function Home() {
   const [loaded, setLoaded] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
   const [clicked, setClicked] = useState<string | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const eclipseEl = useRef<HTMLDivElement>(null);
   const cornerEls = useRef(new Map<string, HTMLDivElement>());
   const hitMaps = useRef(new Map<string, HitMap>());
@@ -69,11 +71,12 @@ export function Home() {
   }, []);
 
   useEffect(() => {
+    if (window.matchMedia("(any-hover: none)").matches) return;
     let cancelled = false;
     for (const corner of corners) {
       loadHitMap(corner.src)
         .then((map) => !cancelled && hitMaps.current.set(corner.id, map))
-        .catch((error: unknown) => console.warn("No hit map for corner", corner.id, error));
+        .catch(() => { if (!cancelled) setUnavailable(true); });
     }
     return () => {
       cancelled = true;
@@ -82,14 +85,13 @@ export function Home() {
 
   /** The corner whose visible pixels are under the point, if any. Also aims that corner's glow. */
   function cornerAt(clientX: number, clientY: number) {
-    const scale = homeSettings.get().corners.scale;
     for (const corner of corners) {
       const element = cornerEls.current.get(corner.id);
       const map = hitMaps.current.get(corner.id);
       if (!element || !map) continue;
       const rect = element.getBoundingClientRect();
-      const x = Math.floor((clientX - rect.left) / scale);
-      const y = Math.floor((clientY - rect.top) / scale);
+      const x = Math.floor((clientX - rect.left) * map.width / rect.width);
+      const y = Math.floor((clientY - rect.top) * map.height / rect.height);
       if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue;
       if (map.alpha[(y * map.width + x) * 4 + 3] <= 20) continue;
       const glow = glows.current.get(corner.id);
@@ -98,6 +100,30 @@ export function Home() {
       return corner;
     }
     return null;
+  }
+
+  // The centre is neutral. Slide back into it to cancel before lifting a finger.
+  function explore(x: number, y: number) {
+    const box = eclipseEl.current?.getBoundingClientRect();
+    if (!box) return;
+    eclipseEl.current?.style.setProperty("--glow-x", x - box.left + "px");
+    eclipseEl.current?.style.setProperty("--glow-y", y - box.top + "px");
+    const dx = x - box.left - box.width / 2;
+    const dy = y - box.top - box.height / 2;
+    const id = (dy < 0 ? "T" : "B") + (dx < 0 ? "L" : "R");
+    const corner = Math.abs(dx) > 12 && Math.abs(dy) > 12 && Math.hypot(dx, dy) > 46
+      ? corners.find((item) => item.id === id) : undefined;
+    setHovered(corner?.id ?? null);
+    const el = corner && cornerEls.current.get(id);
+    if (el) {
+      const bounds = el.getBoundingClientRect();
+      const targetX = Math.max(0, Math.min(1, (x - bounds.left) / bounds.width)) * el.offsetWidth;
+      const targetY = Math.max(0, Math.min(1, (y - bounds.top) / bounds.height)) * el.offsetHeight;
+      glows.current.set(id, { x: targetX, y: targetY, targetX, targetY });
+      el.style.setProperty("--glow-x", targetX + "px");
+      el.style.setProperty("--glow-y", targetY + "px");
+    }
+    return corner;
   }
 
   function go(corner: HomeCorner) {
@@ -122,10 +148,11 @@ export function Home() {
 
   // Ease each corner's glow toward the pointer while a corner is lit.
   useEffect(() => {
-    if (!hovered) return;
+    if (!hovered || touch.current) return;
     return ticker.add("home-glow", ({ delta }) => {
       const ease = 1 - Math.exp(-delta / 90);
       for (const [id, glow] of glows.current) {
+        if (id !== hovered) continue;
         glow.x += (glow.targetX - glow.x) * ease;
         glow.y += (glow.targetY - glow.y) * ease;
         const element = cornerEls.current.get(id);
@@ -142,6 +169,7 @@ export function Home() {
     <main
       className="home"
       data-lit={lit !== null}
+      data-fallback={unavailable}
       style={{
         "--eclipse-size": `${eclipseSettings.size}px`,
         "--eclipse-glow": eclipseSettings.glow,
@@ -153,6 +181,9 @@ export function Home() {
         "--label-fade": `${labels.fade}ms`,
       }}
       onClick={(event) => {
+        if (event.defaultPrevented || (event.target as Element).closest("a, button, .toolbox")) return;
+        if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") return;
+        if (window.matchMedia("(any-hover: none)").matches) return;
         const corner = cornerAt(event.clientX, event.clientY);
         if (corner) go(corner);
       }}
@@ -161,6 +192,36 @@ export function Home() {
       <Toolbox title="Home toolbox" settings={homeToolbox} />
 
       <SceneGrade settings={homeGrade} className="home__scene">
+        <div
+          className="home__explore"
+          aria-hidden="true"
+          onPointerDown={(event) => {
+            if (event.pointerType !== "touch") return;
+            if (!event.isPrimary) {
+              touch.current = null;
+              setHovered(null);
+              return;
+            }
+            event.currentTarget.setPointerCapture(event.pointerId);
+            touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            explore(event.clientX, event.clientY);
+          }}
+          onPointerMove={(event) => {
+            if (touch.current?.id === event.pointerId) explore(event.clientX, event.clientY);
+          }}
+          onPointerUp={(event) => {
+            const start = touch.current;
+            if (start?.id !== event.pointerId) return;
+            const corner = explore(event.clientX, event.clientY);
+            touch.current = null;
+            setHovered(null);
+            if (corner && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 32) go(corner);
+          }}
+          onLostPointerCapture={() => {
+            touch.current = null;
+            setHovered(null);
+          }}
+        />
         <div className="home__centre" data-loaded={loaded}>
           {labels.curved ? (
             <svg className="home__curved" viewBox="-500 -500 1000 1000" aria-hidden="true">
@@ -205,12 +266,16 @@ export function Home() {
             <img
               ref={(image) => {
                 // A cached image may have finished loading before React attached onLoad.
-                if (image?.complete) setLoaded(true);
+                if (image?.complete) {
+                  setLoaded(true);
+                  if (!image.naturalWidth) setUnavailable(true);
+                }
               }}
               src={theme.src}
               alt="Eclipse"
               draggable={false}
               onLoad={() => setLoaded(true)}
+              onError={() => { setLoaded(true); setUnavailable(true); }}
             />
             <div className="home__eclipse-glow" style={{ maskImage: `url(${theme.src})` }} />
           </div>
@@ -227,9 +292,9 @@ export function Home() {
             }}
             className="home__corner"
             data-corner={corner.id}
-            data-lit={hovered === corner.id}
+            data-lit={lit === corner.id}
             style={{
-              opacity: hovered === corner.id ? cornerSettings.opacity * theme.opacity : 0,
+              opacity: lit === corner.id ? cornerSettings.opacity * theme.opacity : 0,
               "--glow-radius": `${(theme.glowSize * cornerSettings.glow) / cornerSettings.scale}px`,
               "--glow-colour": theme.glowColor,
             }}
@@ -251,7 +316,18 @@ export function Home() {
 
       <nav className="home__nav" aria-label="Primary navigation">
         {corners.map((corner) => (
-          <SiteLink key={corner.id} href={corner.route} data-corner={corner.id} onClick={() => setClicked(corner.id)}>
+          <SiteLink
+            key={corner.id}
+            href={corner.route}
+            data-corner={corner.id}
+            onFocus={() => setHovered(corner.id)}
+            onBlur={() => setHovered(null)}
+            onPointerDown={() => setHovered(corner.id)}
+            onPointerCancel={() => setHovered(null)}
+            onClick={(event) => {
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setClicked(corner.id);
+            }}
+          >
             {corner.label}
           </SiteLink>
         ))}

@@ -2,10 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
-import { BackButton } from "@/components/back-button";
+import { PageChrome } from "@/components/page-header";
 import { useNavigation, usePageReady } from "@/components/navigation";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
+import { getDevice } from "@/lib/render/device";
 import { type SceneStatus, useScene } from "@/lib/render/use-scene";
 import { useSettings } from "@/lib/toolbox/settings";
 import { argoGrade, argoSettings, argoToolbox } from "./settings";
@@ -36,6 +36,13 @@ export function ArgoShell({ children }: { children: ReactNode }) {
   // The address being left, so the page fades out once and comes back clear on the next one.
   const [leaving, setLeaving] = useState<string | null>(null);
 
+  const exitTimer = useRef<number | undefined>(undefined);
+  if (leaving && leaving !== pathname) setLeaving(null);
+  useEffect(() => () => {
+    window.clearTimeout(exitTimer.current);
+    setStage({ leavingSection: false, openingSection: false });
+  }, [pathname]);
+
   // Declared before the scene starts, so its first frame already knows which page is on.
   useEffect(() => {
     // Moving between pages stirs the particles.
@@ -52,7 +59,8 @@ export function ArgoShell({ children }: { children: ReactNode }) {
     if (leaving === pathname) return;
     setLeaving(pathname);
     setStage({ leavingSection: true });
-    setTimeout(() => navigate(HUB_SECTIONS), argoSettings.get().timing.leave);
+    const delay = getDevice().reducedMotion ? 0 : argoSettings.get().timing.leave;
+    exitTimer.current = window.setTimeout(() => navigate(HUB_SECTIONS), delay);
   }
 
   const { colors, timing, pages } = settings;
@@ -78,10 +86,12 @@ export function ArgoShell({ children }: { children: ReactNode }) {
         <canvas ref={canvas} className="argo__canvas" data-status={status} aria-hidden="true" />
       </SceneGrade>
 
-      <div className="page-back">
-        {page === "hub" ? <BackButton href="/projects" /> : <BackButton href={HUB_SECTIONS} onClick={leaveSection} />}
-      </div>
-      <Toolbox title="ARGO toolbox" settings={argoToolbox} />
+      <PageChrome
+        toolboxTitle="ARGO toolbox"
+        settings={argoToolbox}
+        href={page === "hub" ? "/projects" : HUB_SECTIONS}
+        onBack={page === "hub" ? undefined : leaveSection}
+      />
 
       <main className="argo__content" data-page={page} data-leaving={leaving === pathname}>
         <div key={pathname} className="argo__route">

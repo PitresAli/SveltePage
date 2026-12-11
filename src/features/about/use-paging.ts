@@ -156,6 +156,7 @@ export function usePaging(count: number, stage: RefObject<HTMLElement | null>) {
       tryStep(Math.sign(event.deltaY), size < peak * 0.8);
     }
 
+    let touchX = 0;
     let touchY: number | null = null;
     // When this touch last turned the page. A finger resting on the glass
     // drifts, and without this a pause followed by a few pixels of drift
@@ -164,7 +165,8 @@ export function usePaging(count: number, stage: RefObject<HTMLElement | null>) {
 
     function onTouchStart(event: TouchEvent) {
       if (inToolbox(event.target)) return;
-      touchY = event.touches[0]?.clientY ?? null;
+      touchX = event.touches[0]?.clientX ?? 0;
+      touchY = event.touches.length === 1 ? event.touches[0].clientY : null;
       touchSteppedAt = -Infinity;
     }
 
@@ -172,6 +174,11 @@ export function usePaging(count: number, stage: RefObject<HTMLElement | null>) {
       const touch = event.touches[0];
       if (touchY === null || !touch || inToolbox(event.target)) return;
       const dy = touchY - touch.clientY;
+      const dx = touchX - touch.clientX;
+      if (event.touches.length !== 1 || (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy))) {
+        touchY = null;
+        return;
+      }
 
       if (canScroll(pageUnder(event.target), dy)) {
         innerClaimed = true;
@@ -185,7 +192,7 @@ export function usePaging(count: number, stage: RefObject<HTMLElement | null>) {
       // finger lifts, so running out of text mid-swipe cannot page.
       if (innerClaimed) return;
 
-      if (Math.abs(dy) < 15 || performance.now() - touchSteppedAt < MAX_LOCK) return;
+      if (Math.abs(dy) < 30 || performance.now() - touchSteppedAt < MAX_LOCK) return;
       // Re-baseline on a successful step so a long drag can advance again
       // once the lock lapses, instead of measuring from first contact.
       if (tryStep(Math.sign(dy))) {

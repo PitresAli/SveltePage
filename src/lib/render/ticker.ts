@@ -36,7 +36,7 @@ function sort() {
 
 function run(now: number) {
   frame = 0;
-  if (subscribers.size === 0) return;
+  if (document.hidden || subscribers.size === 0) return;
   frame = requestAnimationFrame(run);
 
   const cap = renderSettings.get().render.frameRate;
@@ -69,7 +69,7 @@ function run(now: number) {
 }
 
 function start() {
-  if (frame || typeof window === "undefined" || subscribers.size === 0) return;
+  if (frame || typeof window === "undefined" || document.hidden || subscribers.size === 0) return;
   last = 0; // waking from rest: do not count the time spent asleep as one long frame
   frame = requestAnimationFrame(run);
 }
@@ -84,7 +84,10 @@ export const ticker = {
     subscribers.set(id, { callback, priority });
     sort();
     start();
-    return () => ticker.remove(id);
+    const subscription = subscribers.get(id);
+    return () => {
+      if (subscribers.get(id) === subscription) ticker.remove(id);
+    };
   },
   remove(id: string) {
     if (subscribers.delete(id)) sort();
@@ -101,6 +104,9 @@ export const ticker = {
 
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) start();
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    } else start();
   });
 }

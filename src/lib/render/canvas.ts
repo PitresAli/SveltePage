@@ -9,16 +9,19 @@ import { getDevice, subscribeDevice } from "./device";
 export function fitCanvas(
   canvas: HTMLCanvasElement,
   onResize: (width: number, height: number, pixelRatio: number) => void,
-  { maxPixels = Infinity }: { maxPixels?: number } = {},
+  { maxPixels = Infinity, scale = 1 }: { maxPixels?: number; scale?: number } = {},
 ) {
+  let lastRatio = 0;
   function fit() {
     const { clientWidth, clientHeight } = canvas;
     if (clientWidth < 1 || clientHeight < 1) return;
-    let ratio = getDevice().maxPixelRatio;
+    let ratio = getDevice().maxPixelRatio * scale;
     const pixels = clientWidth * clientHeight * ratio * ratio;
     if (pixels > maxPixels) ratio *= Math.sqrt(maxPixels / pixels);
     const width = Math.max(1, Math.round(clientWidth * ratio));
     const height = Math.max(1, Math.round(clientHeight * ratio));
+    if (canvas.width === width && canvas.height === height && ratio === lastRatio) return;
+    lastRatio = ratio;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -29,7 +32,13 @@ export function fitCanvas(
   const observer = new ResizeObserver(fit);
   observer.observe(canvas);
   const unsubscribe = subscribeDevice(fit);
-  fit();
+  try {
+    fit();
+  } catch (error) {
+    observer.disconnect();
+    unsubscribe();
+    throw error;
+  }
   return () => {
     observer.disconnect();
     unsubscribe();

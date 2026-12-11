@@ -1,14 +1,18 @@
 "use client";
 
-import { type PointerEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { Lightbox } from "@/components/lightbox";
+import { useHorizontalSwipe } from "@/components/use-horizontal-swipe";
 import { argoPageTitles } from "@/lib/content";
 import { useSettings } from "@/lib/toolbox/settings";
 import { ArrowControl } from "./arrow-control";
-import { argoDesigns } from "./content";
+import { argoDesigns, argoPhoto } from "./content";
 import { argoSettings } from "./settings";
 
 const title = argoPageTitles.designs ?? "Designs";
 const total = argoDesigns.length;
+const images = argoDesigns.map(argoPhoto);
+
 /** Arrow keys belong to these when they have focus. */
 const OWN_KEYS = ".toolbox, input, select, textarea, dialog, [contenteditable]";
 
@@ -20,7 +24,7 @@ const OWN_KEYS = ".toolbox, input, select, textarea, dialog, [contenteditable]";
 export function ArgoDesigns() {
   const { designs } = useSettings(argoSettings);
   const [index, setIndex] = useState(0);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const active = argoDesigns[index];
 
   const step = (direction: number) => setIndex((current) => (current + direction + total) % total);
@@ -38,19 +42,11 @@ export function ArgoDesigns() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  function onPointerDown(event: PointerEvent) {
-    swipe.current = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
-  }
-
-  function onPointerUp(event: PointerEvent) {
-    const start = swipe.current;
-    swipe.current = null;
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    // Sideways and clearly so: a vertical drag is the page scrolling.
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1);
-  }
+  const swipe = useHorizontalSwipe(step, {
+    onTap(event) {
+      if (event.target instanceof Element && event.target.closest(".argo-zoom")) setExpanded(true);
+    },
+  });
 
   if (!active) return null;
 
@@ -73,16 +69,14 @@ export function ArgoDesigns() {
       <div className="argo-designs__story" role="group" aria-roledescription="carousel" aria-label={title}>
         <ArrowControl direction="prev" label="Previous design" onClick={() => step(-1)} />
 
-        <div
-          className="argo-designs__viewport"
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => (swipe.current = null)}
-        >
-          <article key={active.id} className="argo-design" aria-live="polite">
-            {/* eslint-disable-next-line @next/next/no-img-element -- sized by its own proportions inside a height limit */}
-            <img className="argo-design__image" src={active.image} alt={active.title} decoding="async" draggable={false} />
-            <div className="argo-design__copy">
+        <div className="argo-designs__viewport" {...swipe}>
+          {/* Keep the button mounted through a swipe so touchend and focus stay on it. */}
+          <article className="argo-design" aria-live="polite">
+            <button type="button" className="argo-zoom" aria-label="Enlarge design" onClick={() => setExpanded(true)}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- sized by its own proportions inside a height limit */}
+              <img className="argo-design__image" src={active.image} alt={active.title} decoding="async" draggable={false} />
+            </button>
+            <div key={active.id} className="argo-design__copy">
               <span className="argo-kicker">{active.dateLabel}</span>
               <h2>{active.title}</h2>
               {active.bodyHtml && <div className="argo-prose" dangerouslySetInnerHTML={{ __html: active.bodyHtml }} />}
@@ -100,13 +94,14 @@ export function ArgoDesigns() {
             type="button"
             aria-label={`Show design ${i + 1}`}
             aria-current={i === index || undefined}
-            // The pointer type keeps a touch from counting as a hover.
-            onPointerEnter={(event) => event.pointerType === "mouse" && setIndex(i)}
             onClick={() => setIndex(i)}
           />
         ))}
       </div>
 
+      {expanded && (
+        <Lightbox images={images} displayFont="var(--font-pavanam)" title={title} index={index} loop onIndexChange={setIndex} onClose={() => setExpanded(false)} />
+      )}
       <p className="argo-designs__hint">use arrows or swipe to move through the design decisions</p>
     </div>
   );

@@ -20,9 +20,14 @@
 .interface__cover {
   display: grid;
   place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
   height: min(var(--cover-height), 980px);
   min-height: 420px;
-  padding: 56px 0 20px;
+  padding: calc(var(--common-navigation-top) + 60px) 0 20px;
   box-sizing: border-box;
 }
 .interface__cover img {
@@ -65,7 +70,7 @@
   justify-content: space-between;
   max-width: var(--gallery-width);
   margin: 56px auto 0;
-  color: #aaa;
+  color: #656565;
   font: 11px/1.4 system-ui, sans-serif;
   letter-spacing: 0.12em;
 }
@@ -121,7 +126,10 @@
 
 @media (max-width: 700px) {
   .interface { padding-inline: max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-left)); }
-  .interface__cover { min-height: 340px; }
-  .interface__statement { min-height: 190px; }
+  .interface__cover {
+    min-height: 300px;
+    height: min(var(--cover-height), 108vw, 64svh);
+  }
+  .interface__statement { min-height: 0; padding: 1rem 0 3rem; }
   .soft-grid { grid-template-columns: repeat(var(--grid-columns-narrow, 2), minmax(0, 1fr)); }
 }

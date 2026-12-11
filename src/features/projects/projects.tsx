@@ -2,9 +2,8 @@
 
 import { type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigation, usePageReady } from "@/components/navigation";
-import { PageHeader } from "@/components/page-header";
+import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
 import { type Project, visibleProjects } from "@/lib/content";
 import { useSettings } from "@/lib/toolbox/settings";
 import { Carousel } from "./carousel";
@@ -171,7 +170,7 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
 
   // The click that ends a swipe must not also select the cover under the finger.
   function onClickCapture(event: MouseEvent) {
-    if (!swiped.current) return;
+    if (!swiped.current || event.detail === 0) return;
     swiped.current = false;
     event.preventDefault();
     event.stopPropagation();
@@ -288,8 +287,7 @@ export function Projects() {
 
   return (
     <main className="projects">
-      <Toolbox title="Projects toolbox" settings={projectsToolbox} />
-      <PageHeader title="projects" />
+      <PageChrome toolboxTitle="Projects toolbox" settings={projectsToolbox} title="projects" />
       <SceneGrade settings={projectsGrade} className="projects__scene">
         <div ref={viewport} className="projects__viewport">
           {size && visibleProjects.length > 0 && <Stage size={size} onReady={markReady} />}

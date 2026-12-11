@@ -35,6 +35,14 @@ const assetPath = (value: unknown, fallback = "") =>
   (baselineMedia && projectAssetPath(value, baselineMedia, allowScratch)) ||
   fallback;
 
+/** Only the bundled gallery set has guaranteed image pairs. Leave CMS uploads unchanged. */
+export function gallerySources(path: string) {
+  const match = path.match(/^\/images\/gallery\/(gallery_(?:[2-9]|1[0-5]))(?:_thumb\.webp|\.png)$/);
+  if (!match) return { src: path };
+  const base = "/images/gallery/" + match[1];
+  return { src: publishedMediaPath(base + ".png"), thumbnail: publishedMediaPath(base + "_thumb.webp") };
+}
+
 export const homeContent = {
   corners: homeData.corners.map((corner) => ({ ...corner, src: assetPath(corner.src) })),
 };

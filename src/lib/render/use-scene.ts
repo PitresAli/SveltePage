@@ -2,6 +2,7 @@
 
 import { type RefObject, useEffect, useId, useState } from "react";
 import { fitCanvas, watchVisibility } from "./canvas";
+import { getDevice } from "./device";
 import { type Tick, ticker } from "./ticker";
 
 /** A drawing that lives on one canvas. Framework-free, so the GL code stays plain TypeScript. */
@@ -57,9 +58,46 @@ export function useScene(
       .then((scene) => {
         if (!scene) return;
         if (abort.signal.aborted) return scene.dispose();
-        const stopFitting = fitCanvas(canvas, scene.resize, { maxPixels });
+        let first = true;
+        let slowFrames = 0;
+        let scale = 1;
+        let stopFitting = () => {};
+        cleanup = () => {
+          cleanup = () => {};
+          scene.dispose();
+        };
+        const draw = (tick: Tick) => {
+          if (abort.signal.aborted || document.body.hasAttribute("data-lightbox")) return;
+          try {
+            scene.frame(tick);
+            if (first) {
+              first = false;
+              setStatus("running");
+            }
+            // Shed pixels after sustained slow frames. Keep clocks and input at full speed.
+            const low = getDevice().quality === "low";
+            if (!low && scale < 1) {
+              scale = 1;
+              slowFrames = 0;
+              stopFitting();
+              stopFitting = fitCanvas(canvas, scene.resize, { maxPixels });
+            } else if (low && scale > 0.6) {
+              slowFrames = tick.delta > 45 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+              if (slowFrames >= 15) {
+                slowFrames = 0;
+                scale *= 0.75;
+                stopFitting();
+                stopFitting = fitCanvas(canvas, scene.resize, { maxPixels, scale });
+              }
+            }
+          } catch (error) {
+            console.error("Scene stopped", error);
+            fail();
+          }
+        };
+        stopFitting = fitCanvas(canvas, scene.resize, { maxPixels });
         const stopWatching = watchVisibility(canvas, (visible) => {
-          if (visible) ticker.add(id, scene.frame, priority);
+          if (visible) ticker.add(id, draw, priority);
           else ticker.remove(id);
         });
         canvas.addEventListener("webglcontextlost", fail);
@@ -71,11 +109,10 @@ export function useScene(
           canvas.removeEventListener("webglcontextlost", fail);
           scene.dispose();
         };
-        setStatus("running");
       })
       .catch(() => {
         // Usually just "no WebGL here". The component shows its still; nothing to report.
-        if (!abort.signal.aborted) setStatus("failed");
+        if (!abort.signal.aborted) fail();
       });
 
     return () => {

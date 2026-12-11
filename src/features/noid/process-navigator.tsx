@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useHorizontalSwipe } from "@/components/use-horizontal-swipe";
 import type { NoidStep } from "@/lib/content";
 import { useDevice } from "@/lib/render/device";
 import { useSettings } from "@/lib/toolbox/settings";
@@ -54,8 +55,13 @@ export function ProcessNavigator({
   const outlines = useRef<SVGPathElement[]>([]);
   const flats = useRef<HTMLDivElement[]>([]);
   const buttons = useRef<HTMLButtonElement[]>([]);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
-  const swiped = useRef(false);
+  const swipe = useHorizontalSwipe(
+    (direction) => {
+      const current = navigator.current;
+      if (current) current.go(current.selected() + direction);
+    },
+    { distance: SWIPE_DISTANCE },
+  );
 
   const { geometry, scroll, info, rendering } = settings;
   const flat = glassLost || rendering.renderer === "flat";
@@ -102,25 +108,7 @@ export function ProcessNavigator({
     if (event.pointerType === "mouse") navigator.current?.pointer({ x: event.clientX, y: event.clientY });
   }
 
-  function onPointerDown(event: PointerEvent) {
-    swiped.current = false;
-    swipe.current = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
-  }
-
-  // A sideways flick steps through the process; up and down is left to the page scroll.
-  function onPointerUp(event: PointerEvent) {
-    const start = swipe.current;
-    swipe.current = null;
-    if (!start || !navigator.current) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-    swiped.current = true;
-    navigator.current.go(navigator.current.selected() + (dx < 0 ? 1 : -1));
-  }
-
   function onClick(event: { clientX: number; clientY: number }) {
-    if (swiped.current) return;
     const cell = navigator.current?.cellAt(event.clientX, event.clientY) ?? -1;
     if (cell !== -1) navigator.current?.press(cell);
   }
@@ -179,9 +167,7 @@ export function ProcessNavigator({
           style={{ aspectRatio: `${STACK_WIDTH} / ${layout.height}` }}
           onPointerMove={onPointerMove}
           onPointerLeave={() => navigator.current?.pointer(null)}
-          onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => (swipe.current = null)}
+          {...swipe}
           onClick={onClick}
         >
           {/* One canvas and one SVG for the whole stack. The layer reaches past the stack so an opened cell is not clipped. */}

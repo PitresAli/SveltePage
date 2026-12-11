@@ -913,21 +913,18 @@ export async function createEarthScene(
 
     // ── Camera ──
     if (layoutDirty) updateFit();
-    if (layoutDirty || scaling) {
-      // Until the zoom starts the globe is a dot, so the targets wait where the words will settle.
-      const waiting = values.scale.enabled && scaleReveal === 0;
-      if (waiting) {
-        setCamera(finalSize());
-        sendRegions();
-      }
+    if (layoutDirty || scaling || (revealing && !values.scale.enabled)) {
+      // Invisible words must never intercept taps in their final positions.
+      const waiting = reveal === 0;
+      if (waiting) link.onRegions([]);
       setCamera(values.scale.enabled ? lerp(values.scale.from, values.scale.to, scaleReveal) : planet.size);
       layoutDirty = false;
       regionsDirty = !waiting;
       needsRender = true;
     }
-    // The targets follow the words; ten times a second is plenty while the camera is still zooming in.
+    // The targets follow the words; throttle DOM updates during the entrance.
     const zooming = values.scale.enabled && scaleReveal < 1;
-    if (regionsDirty && (!zooming || tick.timestamp - regionsSentAt > 100)) {
+    if (regionsDirty && (!zooming || tick.timestamp - regionsSentAt >= 33)) {
       regionsSentAt = tick.timestamp;
       sendRegions();
     }

@@ -3,6 +3,7 @@ import {
   argoDesignItems,
   argoLogItems,
   argoNavigationContent,
+  gallerySources,
   type ChallengeType,
 } from "@/lib/content";
 import { renderMarkdownBlock } from "@/lib/markdown";
@@ -89,3 +90,14 @@ export const buildLog = {
   entries: logEntries,
   lastUpdatedLabel: lastUpdated ? dateLabel(lastUpdated) : "never",
 };
+
+/** Challenges use the class as their caption. Other entries carry a date. */
+export function argoPhoto(entry: ArgoChallengeEntry | (typeof argoDesigns)[number] | (typeof logEntries)[number]) {
+  return {
+    ...gallerySources(entry.image),
+    alt: entry.title,
+    title: entry.title,
+    subtitle: "theme" in entry ? entry.theme.label : entry.dateLabel,
+    bodyHtml: entry.bodyHtml,
+  };
+}

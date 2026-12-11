@@ -3,11 +3,10 @@
 import { Sono } from "next/font/google";
 import { useEffect, useState } from "react";
 import { Lightbox } from "@/components/lightbox";
-import { usePageReady } from "@/components/navigation";
-import { PageHeader } from "@/components/page-header";
+import { ProjectCover } from "@/components/project-cover";
+import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
-import { interfaceContent } from "@/lib/content";
+import { gallerySources, interfaceContent } from "@/lib/content";
 import { useSettings } from "@/lib/toolbox/settings";
 import { type GridImage, ImageGrid } from "./image-grid";
 import { interfaceGrade, interfaceSettings, interfaceToolbox } from "./settings";
@@ -18,13 +17,8 @@ const sono = Sono({ subsets: ["latin"], axes: ["MONO"], variable: "--font-sono",
 
 const [cover, ...rest] = interfaceContent.images;
 
-/** The gallery's stock images have ready-made 600 px thumbnails beside them. */
-const thumbnailOf = (src: string) =>
-  /^\/images\/gallery\/gallery_\d+\.png$/.test(src) ? src.replace(".png", "_thumb.webp") : undefined;
-
 const gallery: GridImage[] = rest.map((src, index) => ({
-  src,
-  thumbnail: thumbnailOf(src),
+  ...gallerySources(src),
   alt: `Interface gallery image ${index + 1}`,
 }));
 
@@ -36,9 +30,6 @@ const gallery: GridImage[] = rest.map((src, index) => ({
 export function Interface() {
   const { title, grid, page } = useSettings(interfaceSettings);
   const [open, setOpen] = useState<number | null>(null);
-  const [coverSettled, setCoverSettled] = useState(!cover);
-
-  usePageReady(coverSettled);
 
   // The rest of the site is black behind its pages; this one is light all the way down, overscroll included.
   useEffect(() => {
@@ -65,25 +56,16 @@ export function Interface() {
         "--grid-columns-narrow": grid.columnsNarrow,
       }}
     >
-      <Toolbox title="Interface toolbox" settings={interfaceToolbox} />
-      <PageHeader href="/projects" />
+      <PageChrome toolboxTitle="Interface toolbox" settings={interfaceToolbox} href="/projects" />
 
       <SceneGrade settings={interfaceGrade} className="interface__scene">
         {cover && (
-          <section className="interface__cover" aria-label="Interface project cover">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a content path that may be on the media origin */}
-            <img
-              ref={(image) => {
-                // A cached image may have finished loading before React attached onLoad.
-                if (image?.complete) setCoverSettled(true);
-              }}
-              src={cover}
-              alt="Interface project visual"
-              fetchPriority="high"
-              onLoad={() => setCoverSettled(true)}
-              onError={() => setCoverSettled(true)}
-            />
-          </section>
+          <ProjectCover
+            className="interface__cover"
+            src={cover}
+            title={interfaceContent.title}
+            displayFont="var(--font-sono), sans-serif"
+          />
         )}
 
         <section className="interface__statement" aria-label="Project title">

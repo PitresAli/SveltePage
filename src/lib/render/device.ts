@@ -55,7 +55,7 @@ function measure(): Device {
     reducedMotion,
     quality: resolved,
     // A low-end device stays at 1 unless the visitor asks for more in the toolbox.
-    maxPixelRatio: Math.min(window.devicePixelRatio || 1, isLowEnd && quality === "auto" ? 1 : pixelRatio),
+    maxPixelRatio: Math.min(window.devicePixelRatio || 1, quality === "auto" ? Math.min(pixelRatio, isLowEnd ? 1 : isMobile ? 1.5 : 2) : pixelRatio),
     maxGlassPixels: resolved === "low" ? (isLowEnd ? 750_000 : 1_000_000) : 2_000_000,
     screen: width < 480 ? "small-mobile" : width < 768 ? "mobile" : width < 1024 ? "tablet" : "desktop",
   };

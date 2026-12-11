@@ -160,9 +160,8 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.03);
-  color: rgb(255 255 255 / 0.72);
-  backdrop-filter: blur(10px);
+  background: rgb(255 255 255 / 0.085);
+  color: rgb(255 255 255 / 0.9);
   cursor: pointer;
   pointer-events: auto;
   transition:
@@ -355,4 +354,9 @@
 }
 @keyframes projects-info-rise {
   from { opacity: 0; transform: translateY(20px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .projects-info__entry[data-state], .projects-info { animation-duration: 1ms; animation-delay: 0s; }
+  .cover-slot, .cover-slot[data-spotlight], .cover, .cover__turn { transition: none; }
 }

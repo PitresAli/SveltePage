@@ -60,6 +60,7 @@ export function createCoverPlayer(
   }
 
   function show(video: HTMLVideoElement) {
+    if (failed) return;
     forward.style.opacity = video === forward ? "1" : "0";
     reverse.style.opacity = video === reverse ? "1" : "0";
   }
@@ -109,11 +110,14 @@ export function createCoverPlayer(
   }
 
   function loaded() {
+    if (failed) return;
     hooks.onLoaded(true);
     if (playsOpaque(forward)) hooks.onOpaque();
   }
   function failedToLoad() {
     failed = true;
+    forward.style.opacity = "0";
+    reverse.style.opacity = "0";
     hooks.onLoaded(false);
     // Nothing will ever play, so finish whatever was under way.
     if (phase === "opening") setPhase("open");
@@ -150,8 +154,12 @@ export function createCoverPlayer(
         if (mine !== turn) return;
       }
       show(forward);
-      forward.playbackRate = rate;
-      forward.play().catch(() => {});
+      try {
+        forward.playbackRate = rate;
+        await forward.play();
+      } catch {
+        if (mine === turn) failedToLoad();
+      }
     },
 
     /** Play the closing clip at `rate` from wherever the opening clip had got to. */
@@ -165,8 +173,12 @@ export function createCoverPlayer(
       await settled(reverse);
       if (mine !== turn) return;
       show(reverse);
-      reverse.playbackRate = rate;
-      reverse.play().catch(() => {});
+      try {
+        reverse.playbackRate = rate;
+        await reverse.play();
+      } catch {
+        if (mine === turn) await reset();
+      }
     },
 
     dispose() {

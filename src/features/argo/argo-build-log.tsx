@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Lightbox } from "@/components/lightbox";
 import { argoPageTitles } from "@/lib/content";
 import { useSettings } from "@/lib/toolbox/settings";
-import { buildLog } from "./content";
+import { argoPhoto, buildLog } from "./content";
 import { mountGlassThumb } from "./glass-thumbs";
 import { argoSettings } from "./settings";
 
 const title = argoPageTitles.log ?? "Log";
 const DEFAULT_IMAGE = "/images/gallery/gallery_1_thumb.webp";
 const { entries } = buildLog;
+const illustrated = entries.filter((entry) => entry.image);
+const images = illustrated.map(argoPhoto);
 
 /** An entry's picture behind a round lens of liquid glass, or the plain picture where WebGL is unavailable. */
 function GlassThumb({ src, hovered }: { src: string; hovered: boolean }) {
@@ -31,10 +34,10 @@ function GlassThumb({ src, hovered }: { src: string; hovered: boolean }) {
   useEffect(() => glass.current?.setHovered(hovered), [hovered]);
 
   return (
-    <div className="argo-log__thumb">
+    <span className="argo-log__thumb">
       {/* eslint-disable-next-line @next/next/no-img-element -- the still shown when the glass cannot be drawn */}
       {plain ? <img src={src} alt="" loading="lazy" /> : <canvas ref={canvas} aria-hidden="true" />}
-    </div>
+    </span>
   );
 }
 
@@ -44,6 +47,7 @@ function GlassThumb({ src, hovered }: { src: string; hovered: boolean }) {
  * glass.
  */
 export function ArgoBuildLog() {
+  const [expanded, setExpanded] = useState<number | null>(null);
   const { log } = useSettings(argoSettings);
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -72,7 +76,16 @@ export function ArgoBuildLog() {
           onPointerEnter={() => setHovered(entry.key)}
           onPointerLeave={() => setHovered((current) => (current === entry.key ? null : current))}
         >
-          <GlassThumb src={entry.image || DEFAULT_IMAGE} hovered={hovered === entry.key} />
+          {entry.image ? (
+            <button
+              type="button"
+              className="argo-zoom"
+              aria-label={entry.title}
+              onClick={() => setExpanded(illustrated.indexOf(entry))}
+            >
+              <GlassThumb src={entry.image} hovered={hovered === entry.key} />
+            </button>
+          ) : <GlassThumb src={DEFAULT_IMAGE} hovered={hovered === entry.key} />}
           <div className="argo-log__copy">
             <span className="argo-kicker">{entry.dateLabel}</span>
             <h2>{entry.title}</h2>
@@ -80,6 +93,9 @@ export function ArgoBuildLog() {
           </div>
         </article>
       ))}
+      {expanded !== null && (
+        <Lightbox images={images} displayFont="var(--font-pavanam)" title={title} index={expanded} onIndexChange={setExpanded} onClose={() => setExpanded(null)} />
+      )}
     </div>
   );
 }

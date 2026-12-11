@@ -3,9 +3,8 @@
 import { type MouseEvent, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Lightbox, type LightboxImage } from "@/components/lightbox";
 import { usePageReady } from "@/components/navigation";
-import { PageHeader } from "@/components/page-header";
+import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
 import { galleryItems } from "@/lib/content";
 import { fitCanvas } from "@/lib/render/canvas";
 import { ticker } from "@/lib/render/ticker";
@@ -41,7 +40,7 @@ const lightboxImages: LightboxImage[] = photos.map((photo) => ({
 const MAX_CANVAS_PIXELS = 8_000_000;
 
 /** The navigation cover starts to lift this long after the page reports ready. */
-const REVEAL_DELAY_MS = 300;
+const REVEAL_DELAY_MS = 80;
 
 type Size = { width: number; height: number; headerBottom: number };
 
@@ -100,8 +99,8 @@ function StarField({ paused }: { paused: boolean }) {
 /**
  * The gallery: every photo seen through its own organic glass lens, the
  * lenses packed like balloons across a black screen. Pointing at a lens lights
- * it; a click opens the photo in the lightbox. On touch the first tap lights
- * the lens and the second opens it. Each lens is also a button, so Tab and
+ * it; a click opens the photo in the lightbox. With multiple photos, touch can preview
+ * the lens on the first tap and open it on the second. Each lens is also a button, so Tab and
  * Enter work.
  */
 export function Pictures() {
@@ -225,7 +224,7 @@ export function Pictures() {
     const photo = photoAt(event);
     const touch = pointerType.current !== "mouse";
     if (photo < 0) preview(-1);
-    else if (touch && settings.hover.preview && previewed !== photo) preview(photo);
+    else if (touch && photos.length > 1 && settings.hover.preview && previewed !== photo) preview(photo);
     else {
       preview(-1);
       setOpened(photo);
@@ -236,8 +235,7 @@ export function Pictures() {
 
   return (
     <main ref={root} className="pictures">
-      <PageHeader title="gallery" />
-      <Toolbox title="Gallery toolbox" settings={picturesToolbox} />
+      <PageChrome toolboxTitle="Gallery toolbox" settings={picturesToolbox} title="gallery" />
 
       <SceneGrade settings={picturesGrade} className="pictures__scene">
         <StarField paused={opened !== null} />

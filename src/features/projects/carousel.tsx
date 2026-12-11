@@ -9,7 +9,7 @@ import { angleFor, type Frame, type Mode, positionFor } from "./layout";
 import { projectsSettings } from "./settings";
 
 /** The smallest an arrow may be drawn on a touch screen, in real pixels. */
-const MIN_TOUCH_TARGET = 40;
+const MIN_TOUCH_TARGET = 48;
 
 const CHEVRONS = { up: "M7 14.5l5-5 5 5", down: "M7 9.5l5 5 5-5", left: "M14.5 7l-5 5 5 5", right: "M9.5 7l5 5-5 5" };
 
@@ -84,7 +84,7 @@ export function Carousel({
   const backdrop = Array.from({ length: covers.backdrop }, (_, index) => index + 1);
   const canGoBack = spotlight > 0;
   const canGoOn = spotlight < projects.length - 1;
-  const arrowSize = hasTouch ? Math.max(42, MIN_TOUCH_TARGET / frame.scale) : 42;
+  const arrowSize = Math.max(42, (hasTouch ? MIN_TOUCH_TARGET : 40) / frame.scale);
 
   return (
     <div

@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent, useId, useState } from "react";
+import { type MouseEvent, useId, useRef, useState } from "react";
 import { useEclipse } from "@/lib/eclipse";
 import { useNavigation } from "./navigation";
 
@@ -29,45 +29,41 @@ export function BackButton({
   const id = useId();
   const { navigate } = useNavigation();
   const theme = useEclipse().glowColor.replace(/[\d.]+\)$/, "1)");
-  const [pointer, setPointer] = useState({ x: 50, y: 50 });
+  const glint = useRef<SVGRadialGradientElement>(null);
   const [hovered, setHovered] = useState(false);
   const [ripple, setRipple] = useState(0);
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (onClick) onClick();
-    else navigate(href);
+    navigate(href);
   }
 
-  function handleMove(event: MouseEvent<HTMLAnchorElement>) {
+  function handleMove(event: MouseEvent<HTMLElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
-    setPointer({
-      x: ((event.clientX - rect.left) / rect.width) * 100,
-      y: ((event.clientY - rect.top) / rect.height) * 100,
-    });
+    glint.current?.setAttribute("cx", String((event.clientX - rect.left) / rect.width));
+    glint.current?.setAttribute("cy", String((event.clientY - rect.top) / rect.height));
   }
 
-  return (
-    <a
-      href={href}
-      role={onClick ? "button" : undefined}
-      className="back-button"
-      data-hovered={hovered}
-      aria-label={label}
-      onClick={handleClick}
-      onMouseMove={handleMove}
-      onMouseEnter={() => {
-        setHovered(true);
-        setRipple((count) => count + 1);
-      }}
-      onMouseLeave={() => setHovered(false)}
-    >
+  const props = {
+    className: "back-button",
+    "data-hovered": hovered,
+    "aria-label": label,
+    onMouseMove: handleMove,
+    onMouseEnter: () => {
+      setHovered(true);
+      setRipple((count) => count + 1);
+    },
+    onMouseLeave: () => setHovered(false),
+  };
+
+  const star = (
+    <>
       {/* eslint-disable-next-line @next/next/no-img-element -- a tiny decorative PNG, drawn at a fixed size */}
       <img src="/images/Back.png" alt="" draggable={false} className="back-button__image" />
       <svg className="back-button__outline" viewBox="0 0 221 152" fill="none" aria-hidden="true">
         <defs>
-          <radialGradient id={`${id}-glint`} cx={`${pointer.x}%`} cy={`${pointer.y}%`} r="40%">
+          <radialGradient id={`${id}-glint`} ref={glint} r="40%">
             <stop offset="0%" stopColor={theme} />
             <stop offset="60%" stopColor="#cccccc" />
             <stop offset="100%" stopColor="#999999" />
@@ -97,6 +93,11 @@ export function BackButton({
           </g>
         )}
       </svg>
-    </a>
+    </>
+  );
+  return onClick ? (
+    <button {...props} type="button" onClick={onClick}>{star}</button>
+  ) : (
+    <a {...props} href={href} onClick={handleClick}>{star}</a>
   );
 }

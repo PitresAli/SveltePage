@@ -139,7 +139,7 @@
   position: relative;
   flex: 0 1 200px;
   min-width: 60px;
-  height: 20px;
+  height: 44px;
   cursor: pointer;
   touch-action: none;
 }
@@ -191,7 +191,7 @@
   z-index: 3000;
   box-sizing: border-box;
   width: 100%;
-  /* The star sits on the same line as on every other page, and as the toolbox's gear. */
+  /* The star sits on the same line as on every other page, and as the toolbox control. */
   padding: var(--common-navigation-top) max(clamp(16px, 3vw, 26px), env(safe-area-inset-right)) clamp(12px, 1.25vw, 18px)
     max(clamp(16px, 3vw, 26px), env(safe-area-inset-left));
   background: var(--noid-bg);
@@ -284,6 +284,10 @@
 }
 .noid-header__pill svg { width: 28px; height: 28px; }
 .noid-header__pill button:focus-visible span { opacity: 1; }
+@media (hover: none) {
+  .noid-header__pill span { opacity: 1; }
+  .noid-header__pill svg { width: 21px; height: 21px; }
+}
 @media (hover: hover) {
   .noid-header__pill button:hover { transform: scale(0.97); }
   .noid-header__pill button:hover span { opacity: 1; }
@@ -617,7 +621,7 @@
   .noid-film__time { min-width: 32px; font-size: 10px; }
 }
 
-/* The gear owns the top-right corner; on a narrow screen the header's row keeps clear of it. */
+/* The toolbox owns the top-right corner; on a narrow screen the header's row keeps clear of it. */
 @media (max-width: 480px) {
   .noid-header { padding-left: 12px; padding-right: calc(max(1rem, env(safe-area-inset-right)) + 56px); }
   .noid-header__row { gap: 8px; }

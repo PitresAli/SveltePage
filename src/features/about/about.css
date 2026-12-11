@@ -20,6 +20,14 @@
   inset: 0;
   z-index: 0;
 }
+.about__stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(#07102280, #09132355 30%, #060d1b95 69%, #060b1880);
+}
 .about__sky {
   position: absolute;
   inset: 0;
@@ -167,7 +175,7 @@
 
 /* Fingers need the dots further apart. */
 @media (pointer: coarse) {
-  .about__dots button { width: calc(var(--about-dot) + 1.1rem); }
+  .about__dots button { width: min(40px, 8vw); }
 }
 
 @media (max-width: 640px) {
@@ -181,7 +189,7 @@
 @media (max-height: 700px) {
   .about {
     --about-top: 9.5rem;
-    --about-gap: 3rem;
+    --about-gap: 1.5rem;
     --about-text-pad: 2rem;
   }
 }

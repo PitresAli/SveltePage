@@ -12,6 +12,7 @@ import {
 } from "react";
 import { SiteLink, useNavigation } from "@/components/navigation";
 import { argoNavigationContent } from "@/lib/content";
+import { useDevice } from "@/lib/render/device";
 import { ticker } from "@/lib/render/ticker";
 import { rgb } from "@/lib/toolbox/schema";
 import { useSettings } from "@/lib/toolbox/settings";
@@ -49,6 +50,7 @@ function slideFromAddress(query: string | null, hash: string) {
 export function ArgoPresentation() {
   const { navigate } = useNavigation();
   const settings = useSettings(argoSettings);
+  const { quality, reducedMotion } = useDevice();
   const query = useSearchParams().get("slide");
   const hash = useSyncExternalStore(
     noSubscription,
@@ -88,15 +90,16 @@ export function ArgoPresentation() {
     window.history.replaceState(null, "", address);
     locked.current = true;
     timers.current.push(
-      window.setTimeout(() => (locked.current = false), timing.lock),
+      window.setTimeout(() => (locked.current = false), reducedMotion ? 0 : timing.lock),
       window.setTimeout(
         () => setMoved((current) => (current?.slide === next ? { ...current, previous: null } : current)),
-        FADE_OUT[slide] * timing.fade,
+        reducedMotion ? 0 : FADE_OUT[slide] * timing.fade,
       ),
     );
   }
 
   const onWheel = useEffectEvent((event: WheelEvent) => {
+    if (event.ctrlKey) return;
     event.preventDefault();
     const state = wheel.current;
     state.distance += event.deltaY;
@@ -118,6 +121,9 @@ export function ArgoPresentation() {
   useEffect(() => {
     const element = root.current;
     const pending = timers.current;
+    const scroll = wheel.current;
+    locked.current = false;
+    swiped.current = false;
     // React's wheel listener is passive, and a slide change must stop the page from scrolling.
     const handleWheel = (event: WheelEvent) => onWheel(event);
     const handleKeyDown = (event: KeyboardEvent) => onKeyDown(event);
@@ -126,7 +132,10 @@ export function ArgoPresentation() {
     return () => {
       element?.removeEventListener("wheel", handleWheel);
       window.removeEventListener("keydown", handleKeyDown);
-      pending.forEach((timer) => window.clearTimeout(timer));
+      window.clearTimeout(scroll.reset);
+      scroll.distance = 0;
+      pending.splice(0).forEach((timer) => window.clearTimeout(timer));
+      setOpening(false);
     };
   }, []);
 
@@ -144,6 +153,12 @@ export function ArgoPresentation() {
     const { blur: radius, blurTransitionMs, blurOutMs } = argoSettings.get().columns;
     const from = state.value;
     const to = isLast ? radius : 0;
+    if (quality === "low" || reducedMotion) {
+      state.value = to;
+      layer.hidden = !isLast;
+      layer.style.setProperty("--columns-blur", String(to) + "px");
+      return;
+    }
     const duration = isLast ? blurTransitionMs : blurOutMs;
     if (from === to) return;
     let start: number | null = null;
@@ -163,7 +178,7 @@ export function ArgoPresentation() {
       state.animating = false;
       stop();
     };
-  }, [isLast]);
+  }, [isLast, quality, reducedMotion]);
 
   // A new radius from the toolbox applies at once when no ramp is running.
   useEffect(() => {
@@ -199,7 +214,7 @@ export function ArgoPresentation() {
     releaseTug();
     if (!start) return;
     const distance = start.y - event.clientY;
-    if (Math.abs(distance) <= timing.swipe) return;
+    if (Math.abs(distance) <= timing.swipe || Math.abs(distance) < Math.abs(event.clientX - start.x)) return;
     // A swipe that ends on a section link is not a click on it.
     swiped.current = true;
     move(distance > 0 ? 1 : -1);
@@ -208,12 +223,12 @@ export function ArgoPresentation() {
   function openSection(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (opening || swiped.current) return;
+    if (opening || (event.detail > 0 && swiped.current)) return;
     setOpening(true);
     setStage({ hoveredColumn: -1, openingSection: true });
     // The address changes only once this slide has finished leaving, so the
     // outgoing and incoming pages never share the scene.
-    timers.current.push(window.setTimeout(() => navigate(href), timing.leave));
+    timers.current.push(window.setTimeout(() => navigate(href), reducedMotion ? 0 : timing.leave));
   }
 
   const fadeStyle = (index: number) => ({
@@ -228,6 +243,7 @@ export function ArgoPresentation() {
     <div
       ref={root}
       className="argo-hub"
+      data-quality={quality}
       data-tuggable={!isLast}
       data-opening={opening}
       role="region"

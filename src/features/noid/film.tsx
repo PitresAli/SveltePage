@@ -171,6 +171,7 @@ export function Film({
   }
 
   function onPointerDown(event: PointerEvent) {
+    if (event.target instanceof Element && event.target.closest(".noid-film__controls")) return;
     if (event.pointerType !== "mouse") drag.current = { y: event.clientY, id: event.pointerId };
   }
 
@@ -221,7 +222,7 @@ export function Film({
           poster={FILM_POSTER}
           playsInline
           muted
-          onPlaying={() => setStatus("playing")}
+          onPlaying={() => { setStatus("playing"); stir(); }}
           onWaiting={() => setStatus((current) => (current === "playing" ? "loading" : current))}
           onPause={(event) => setStatus(event.currentTarget.ended ? "ended" : "paused")}
           onEnded={() => setStatus("ended")}
@@ -309,7 +310,7 @@ export function Film({
 
         <button type="button" onClick={onClose} aria-label="Leave the film">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+            <path d="M5 5l14 14M19 5 5 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </button>
       </div>

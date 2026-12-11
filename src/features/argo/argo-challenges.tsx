@@ -3,17 +3,12 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { Lightbox } from "@/components/lightbox";
 import { argoPageTitles } from "@/lib/content";
-import { argoChallenges } from "./content";
+import { argoChallenges, argoPhoto } from "./content";
 import { useWorldStatus } from "./argo-shell";
 import { challengePointer } from "./world/stage";
 
 const title = argoPageTitles.challenges ?? "Challenges";
-const images = argoChallenges.map((challenge) => ({
-  src: challenge.image,
-  title: challenge.title,
-  subtitle: challenge.theme.label,
-  bodyHtml: challenge.bodyHtml,
-}));
+const images = argoChallenges.map(argoPhoto);
 const accent = ([r, g, b]: readonly [number, number, number]) => `rgb(${r} ${g} ${b} / 0.95)`;
 
 /**

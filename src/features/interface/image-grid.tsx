@@ -50,20 +50,27 @@ export function ImageGrid({
     const element = canvas.current;
     if (!box || !element) return;
 
+    let inView = false;
     const build = () => {
       try {
         mosaic.current = createMosaic(element);
+        mosaic.current.setVisible(inView);
       } catch {
         mosaic.current = null; // No WebGL: the plain images stay.
       }
     };
     build();
 
-    const resize = new ResizeObserver(() =>
-      setLayout({ width: box.clientWidth, columns: getComputedStyle(box).gridTemplateColumns.split(" ").length }),
-    );
+    const resize = new ResizeObserver(() => {
+      const width = box.clientWidth;
+      const columns = getComputedStyle(box).gridTemplateColumns.split(" ").length;
+      setLayout((prior) => prior.width === width && prior.columns === columns ? prior : { width, columns });
+    });
     resize.observe(box);
-    const stopWatching = watchVisibility(box, (visible) => mosaic.current?.setVisible(visible));
+    const stopWatching = watchVisibility(box, (visible) => {
+      inView = visible;
+      mosaic.current?.setVisible(visible);
+    });
 
     function onLost(event: Event) {
       // Without this the context is gone for good.

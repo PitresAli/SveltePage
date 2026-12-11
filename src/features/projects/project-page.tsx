@@ -1,11 +1,10 @@
 "use client";
 
 import { Italiana } from "next/font/google";
-import { useEffect, useState } from "react";
-import { usePageReady } from "@/components/navigation";
-import { PageHeader } from "@/components/page-header";
+import { useEffect } from "react";
+import { ProjectCover } from "@/components/project-cover";
+import { PageChrome, PageHeader } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
-import { Toolbox } from "@/components/toolbox";
 import { type Project, visibleProjects } from "@/lib/content";
 import { useSettings } from "@/lib/toolbox/settings";
 import { remember, SPOTLIGHT_KEY } from "./session";
@@ -22,10 +21,7 @@ const italiana = Italiana({ weight: "400", subsets: ["latin"], display: "swap" }
  */
 export function ProjectPage({ project }: { project: Project }) {
   const { cover, text } = useSettings(projectSettings);
-  const [loaded, setLoaded] = useState(false);
   const image = project.lastFrameImage || project.images[0];
-
-  usePageReady(loaded || !image);
 
   useEffect(() => {
     const index = visibleProjects.findIndex((candidate) => candidate.slug === project.slug);
@@ -50,25 +46,18 @@ export function ProjectPage({ project }: { project: Project }) {
         "--body-opacity": text.bodyOpacity,
       }}
     >
-      <Toolbox title="Project toolbox" settings={projectToolbox} />
-      <PageHeader href="/projects" />
+      <PageChrome toolboxTitle="Project toolbox" settings={projectToolbox} href="/projects" />
       <SceneGrade settings={projectGrade} className="project-page__scene">
         {image && (
-          <div className="project-page__cover">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a small still that may live on the media bucket */}
-            <img
-              ref={(element) => {
-                // A cached image may have finished loading before React attached onLoad.
-                if (element?.complete) setLoaded(true);
-              }}
-              src={image}
-              alt={`${project.title} cover`}
-              draggable={false}
-              style={{ filter: cover.hue && project.hueRotate ? `hue-rotate(${project.hueRotate}deg)` : undefined }}
-              onLoad={() => setLoaded(true)}
-              onError={() => setLoaded(true)}
-            />
-          </div>
+          <ProjectCover
+            className="project-page__cover"
+            src={image}
+            title={project.title}
+            images={project.images.map((src) => ({
+              src, title: project.title, subtitle: project.year, description: project.description,
+            }))}
+            style={{ filter: cover.hue && project.hueRotate ? `hue-rotate(${project.hueRotate}deg)` : undefined }}
+          />
         )}
         <div className="project-page__info">
           <h1 className={`project-page__title ${italiana.className}`}>{project.title}</h1>

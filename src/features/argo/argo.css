@@ -33,7 +33,7 @@
   flex-direction: column;
   align-items: center;
   min-height: 100svh;
-  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.1em)
+  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.85rem)
     max(1rem, env(safe-area-inset-right)) max(5rem, env(safe-area-inset-bottom))
     max(1rem, env(safe-area-inset-left));
 }
@@ -170,6 +170,13 @@
   animation-delay: calc(var(--label-delay) + var(--index) * var(--label-stagger));
 }
 
+/* The low tier uses one soft layer behind the links instead of two animated full-screen filters. */
+.argo-hub[data-quality="low"] .argo-hub__blur-base {
+  background: #02091366;
+  backdrop-filter: blur(min(4px, var(--columns-blur, 0px)));
+}
+.argo-hub[data-quality="low"] .argo-hub__blur-edge { display: none; }
+
 /* Tall, narrow screens stack the three sections. */
 @media (max-width: 700px), (max-width: 1024px) and (orientation: portrait) {
   .argo-hub { padding-inline: 1.25rem; }
@@ -260,7 +267,7 @@
   align-items: center;
   justify-content: space-between;
   /* Under the back star, where the other sections' titles sit. */
-  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.1em) 1.5rem
+  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.85rem) 1.5rem
     max(2.4rem, env(safe-area-inset-bottom));
   pointer-events: none;
 }
@@ -345,8 +352,25 @@
   flex-direction: column;
   align-items: center;
   gap: 1.1rem;
+}
+.argo-design__copy {
+  max-width: 620px;
+  text-align: center;
   animation: argo-fade-in var(--design-fade) linear;
 }
+.argo-zoom {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  align-self: start;
+  padding: 0;
+  border: 0;
+  border-radius: var(--design-radius, 50%);
+  background: none;
+  cursor: zoom-in;
+}
+.argo-design .argo-zoom { align-self: center; }
+.argo-zoom:focus-visible { outline: 2px solid white; outline-offset: -3px; }
 .argo-design__image {
   display: block;
   max-width: 100%;
@@ -357,17 +381,16 @@
   box-shadow: 0 24px 70px rgb(0 0 0 / 0.55);
   user-select: none;
 }
-.argo-design__copy { max-width: 620px; text-align: center; }
 .argo-design h2 { margin: 0.5rem 0 0; font-size: calc(clamp(1.3rem, 2.6vw, 1.9rem) * var(--argo-heading-scale)); }
 .argo-design .argo-prose { font-size: calc(0.96rem * var(--argo-body-scale)); }
 .argo-design .argo-prose p { margin: 0.6rem 0 0; line-height: 1.7; }
 
-.argo-designs__progress { display: flex; justify-content: center; margin-top: 0.9rem; }
+.argo-designs__progress { display: flex; max-width: 100%; justify-content: center; margin-top: 0.9rem; }
 /* A 2px line with a comfortable area around it to press. */
 .argo-designs__progress button {
   position: relative;
   width: calc(34px + 0.4rem);
-  height: 1.6rem;
+  height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -381,6 +404,7 @@
   background: rgb(255 255 255 / 0.14);
   transition: background 260ms ease;
 }
+.argo-designs__progress button:hover::before { background: #ffffff77; }
 .argo-designs__progress button[aria-current="true"]::before {
   background: var(--argo-caustic);
   box-shadow: 0 0 8px rgb(188 216 255 / 0.5);
@@ -393,8 +417,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--arrow-size);
-  height: var(--arrow-size);
+  width: max(44px, var(--arrow-size));
+  height: max(44px, var(--arrow-size));
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -441,7 +465,7 @@
   border-top: 1px solid rgb(255 255 255 / 0.08);
 }
 .argo-log__entry:first-of-type { border-top: 0; }
-.argo-log__thumb { width: var(--log-thumb); height: var(--log-thumb); overflow: hidden; border-radius: 50%; }
+.argo-log__thumb { display: block; width: var(--log-thumb); height: var(--log-thumb); overflow: hidden; border-radius: 50%; }
 .argo-log__thumb :is(canvas, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .argo-log__copy { min-width: 0; padding-top: 0.2rem; }
 .argo-log__copy .argo-kicker { margin-bottom: 0.7rem; }
@@ -467,7 +491,7 @@
   .argo__route,
   .argo-slide[data-state],
   .argo-columns span,
-  .argo-design { animation: none; }
+  .argo-design__copy { animation: none; }
   .argo-slide[data-state="leaving"] { display: none; }
   .argo__route, .argo-slide, .argo-readout, .argo-arrow, .argo-arrow * { transition: none; }
 }
