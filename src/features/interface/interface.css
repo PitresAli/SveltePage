@@ -1,4 +1,4 @@
-/* Interface: the one light page. Cover image, title, glass-tile image grid. */
+/* Interface: the one light page. Cover image, title, alternating scroll studies. */
 
 .interface {
   min-height: 100svh;
@@ -26,7 +26,7 @@
   background: none;
   cursor: zoom-in;
   height: min(var(--cover-height), 980px);
-  min-height: 420px;
+  min-height: 260px;
   padding: calc(var(--common-navigation-top) + 60px) 0 20px;
   box-sizing: border-box;
 }
@@ -41,7 +41,7 @@
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: clamp(210px, 32vh, 340px);
+  min-height: clamp(120px, 20svh, 230px);
   padding: 28px 0;
   box-sizing: border-box;
 }
@@ -65,71 +65,46 @@
   margin: 0 auto;
 }
 
-.interface__footer {
-  display: flex;
-  justify-content: space-between;
-  max-width: var(--gallery-width);
-  margin: 56px auto 0;
-  color: #656565;
-  font: 11px/1.4 system-ui, sans-serif;
-  letter-spacing: 0.12em;
-}
 
-/* ── The glass-tile grid ── */
-.soft-grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--grid-columns, 4), minmax(0, 1fr));
-  gap: 0;
-  width: 100%;
-  isolation: isolate;
-  background: #fff;
+.interface__cover img, .interface__study img {
+  mask-image: radial-gradient(ellipse closest-side, #000 var(--feather), transparent 100%);
 }
-.soft-grid canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  pointer-events: none;
-}
-.soft-grid[data-ready="true"] canvas { opacity: 1; }
-.soft-grid button {
-  position: relative;
-  z-index: 2;
+.interface__gallery { padding-block: 10svh; }
+.interface__study {
   display: block;
-  width: 100%;
-  min-width: 0;
-  aspect-ratio: 1;
-  margin: 0;
+  width: 76%;
+  height: min(72svh, 64vw);
+  background: none;
   padding: 0;
-  border: 0;
-  background: transparent;
+  margin-block: var(--interval);
+  border: none;
   cursor: zoom-in;
-  -webkit-tap-highlight-color: transparent;
 }
-.soft-grid img {
-  display: block;
+.interface__study:nth-child(even) { margin-left: auto; }
+.interface__study img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: var(--grid-radius, 14px);
+  transition: scale .7s ease;
 }
-/* Once the canvas has drawn, it shows the images and these only take the clicks. */
-.soft-grid[data-ready="true"] img { opacity: 0; }
-.soft-grid button:focus-visible {
-  outline: 2px solid #222;
-  outline-offset: -5px;
-  border-radius: var(--grid-radius);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .interface__study:hover img { scale: 1.04; }
 }
-
-@media (max-width: 700px) {
-  .interface { padding-inline: max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-left)); }
-  .interface__cover {
-    min-height: 300px;
-    height: min(var(--cover-height), 108vw, 64svh);
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .interface__study {
+      animation: study-drift linear both;
+      animation-timeline: view();
+    }
+    @keyframes study-drift {
+      from { transform: translateY(var(--drift)); opacity: 0; }
+      37%, 63% { opacity: 1; }
+      to { transform: translateY(calc(-1 * var(--drift))); opacity: 0; }
+    }
   }
-  .interface__statement { min-height: 0; padding: 1rem 0 3rem; }
-  .soft-grid { grid-template-columns: repeat(var(--grid-columns-narrow, 2), minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .interface__study { width: 92%; height: 90vw; }
+  .interface__statement h1 { font-size: 8vw; }
+  .interface__gallery { padding-block: 0; }
 }

@@ -1,13 +1,13 @@
 /* ARGO: one underwater world, fixed behind four pages. */
 
 .argo {
-  --argo-display: var(--font-pavanam), sans-serif;
+  --argo-display: var(--font-body), sans-serif;
   position: relative;
   min-height: 100svh;
   isolation: isolate;
   background: var(--argo-bg-bottom);
   color: var(--argo-text);
-  font-family: var(--font-pavanam), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
 }
 .argo ::selection { background: var(--argo-caustic); color: #000; }
 
@@ -184,49 +184,6 @@
 }
 
 /* ── Type shared by the three section pages ── */
-.argo-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-  width: 100%;
-  margin-bottom: 1.25rem;
-}
-.argo-head h1,
-.argo-challenges__title {
-  margin: 0;
-  color: var(--argo-text);
-  font-family: var(--argo-display);
-  font-size: calc(clamp(1.7rem, 4vw, 2.5rem) * var(--argo-title-scale));
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-.argo-head span,
-.argo-designs__hint {
-  color: var(--argo-text-dim);
-  font-size: 0.68rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-}
-.argo-kicker {
-  display: block;
-  color: var(--argo-text-dim);
-  font-size: 0.64rem;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-}
-.argo-design h2,
-.argo-log__copy h2 {
-  color: var(--argo-text);
-  font-family: var(--argo-display);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-
 .argo-prose { font-size: calc(0.97rem * var(--argo-body-scale)); }
 .argo-prose :is(p, li) { color: var(--argo-text-dim); line-height: 1.75; }
 .argo-prose p { margin: 0 0 0.8rem; }
@@ -256,242 +213,117 @@
   text-underline-offset: 3px;
 }
 
-/* ── Challenges: the cells are in the world; this is the title and the readout ── */
-.argo-challenges {
+.argo-drum {
+  --radius: 34svh;
   position: fixed;
   inset: 0;
-  z-index: 10;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  /* Under the back star, where the other sections' titles sit. */
-  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.85rem) 1.5rem
-    max(2.4rem, env(safe-area-inset-bottom));
-  pointer-events: none;
-}
-.argo-challenges__title {
-  font-size: calc(clamp(1.6rem, 3.5vw, 2.3rem) * var(--argo-title-scale));
-  letter-spacing: 0.08em;
-  line-height: 1.1;
-  text-align: center;
-}
-.argo-readout {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 3.2rem;
-  font-size: calc(1rem * var(--argo-readout-scale));
-  text-align: center;
-  opacity: 0;
-  transition: opacity 240ms ease;
-}
-.argo-readout[data-shown="true"] { opacity: 1; }
-.argo-readout__class { font-size: 0.62em; letter-spacing: 0.32em; text-transform: uppercase; }
-.argo-readout__title {
-  color: var(--argo-text);
-  font-family: var(--argo-display);
-  font-size: 1.05em;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* Without WebGL there are no cells to click, so the same challenges become a plain grid. */
-.argo-challenge-grid {
-  position: relative;
-  z-index: 11;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 1rem;
-  width: min(100%, 960px);
-  margin: 4.5rem auto 0;
-  padding: 0;
-  list-style: none;
+  place-items: center;
+  perspective: 88svh;
+  touch-action: none;
+  overflow: hidden;
 }
-.argo-challenge-grid button {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--argo-text);
-  font: inherit;
-  letter-spacing: 0.05em;
-  text-align: left;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.argo-challenge-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 28px; }
-.argo-challenge-grid small { display: block; margin-top: 0.2rem; font-size: 0.62rem; letter-spacing: 0.32em; }
-
-/* ── Designs: one decision at a time ── */
-.argo-designs {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  max-width: var(--designs-width);
-  margin: 0 auto;
-}
-.argo-designs__story {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-}
-.argo-designs__viewport { min-width: 0; overflow: hidden; touch-action: pan-y; }
-.argo-design {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.1rem;
-}
-.argo-design__copy {
-  max-width: 620px;
-  text-align: center;
-  animation: argo-fade-in var(--design-fade) linear;
-}
-.argo-zoom {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  align-self: start;
-  padding: 0;
-  border: 0;
-  border-radius: var(--design-radius, 50%);
-  background: none;
-  cursor: zoom-in;
-}
-.argo-design .argo-zoom { align-self: center; }
-.argo-zoom:focus-visible { outline: 2px solid white; outline-offset: -3px; }
-.argo-design__image {
-  display: block;
-  max-width: 100%;
-  max-height: var(--design-height);
-  object-fit: contain;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  border-radius: var(--design-radius);
-  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55);
-  user-select: none;
-}
-.argo-design h2 { margin: 0.5rem 0 0; font-size: calc(clamp(1.3rem, 2.6vw, 1.9rem) * var(--argo-heading-scale)); }
-.argo-design .argo-prose { font-size: calc(0.96rem * var(--argo-body-scale)); }
-.argo-design .argo-prose p { margin: 0.6rem 0 0; line-height: 1.7; }
-
-.argo-designs__progress { display: flex; max-width: 100%; justify-content: center; margin-top: 0.9rem; }
-/* A 2px line with a comfortable area around it to press. */
-.argo-designs__progress button {
-  position: relative;
-  width: calc(34px + 0.4rem);
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.argo-designs__progress button::before {
-  content: "";
+.argo-drum button {
   position: absolute;
-  inset: calc(50% - 1px) 0.2rem;
-  border-radius: 1px;
-  background: rgb(255 255 255 / 0.14);
-  transition: background 260ms ease;
-}
-.argo-designs__progress button:hover::before { background: #ffffff77; }
-.argo-designs__progress button[aria-current="true"]::before {
-  background: var(--argo-caustic);
-  box-shadow: 0 0 8px rgb(188 216 255 / 0.5);
-}
-.argo-designs__progress button:focus-visible { outline: 1px solid var(--argo-caustic); outline-offset: -4px; }
-.argo-designs__hint { margin: 0.3rem 0 0; text-align: center; }
-
-.argo-arrow {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: max(44px, var(--arrow-size));
-  height: max(44px, var(--arrow-size));
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
+  width: min(84vw, 1050px);
+  height: 23svh;
+  display: grid;
+  place-content: center;
+  gap: .55rem;
+  color: white;
+  font: 400 calc(clamp(1.35rem, 3.2vw, 3rem) * var(--argo-heading-scale)) var(--argo-display);
+  letter-spacing: .16em;
   background: transparent;
-  color: var(--argo-text);
+  border: none;
   cursor: pointer;
-  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
-  -webkit-tap-highlight-color: transparent;
+  backface-visibility: hidden;
+  /* The label travels around the drum, counter-tilting to stay legible. */
+  --angle: var(--turn);
+  transform: translateZ(calc(-1 * var(--radius))) rotateX(var(--angle)) translateZ(var(--radius)) rotateX(calc(-.76 * var(--angle)));
+  font-weight: 300;
 }
-.argo-arrow::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at center, currentColor 0%, transparent 65%);
-  filter: blur(10px);
-  opacity: 0;
-  transition: opacity 260ms ease;
-  pointer-events: none;
+.argo-drum small {
+  font-size: calc(1rem * var(--argo-readout-scale));
+  color: #c4dbef;
+  letter-spacing: .04em;
+  text-transform: none;
 }
-.argo-arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.argo-arrow__ring { opacity: 0; transition: opacity 260ms ease, stroke-dashoffset 500ms cubic-bezier(0.4, 0, 0.2, 1); }
-.argo-arrow__chevron { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1); }
-.argo-arrow:focus-visible { outline: none; transform: scale(1.05); }
-.argo-arrow:focus-visible::before { opacity: 0.14; }
-.argo-arrow:focus-visible .argo-arrow__ring { opacity: 1; }
-.argo-arrow:active { transform: scale(0.94); }
-@media (hover: hover) {
-  .argo-arrow:hover { transform: scale(1.05); }
-  .argo-arrow:hover::before { opacity: 0.14; }
-  .argo-arrow:hover .argo-arrow__ring { opacity: 1; stroke-dashoffset: -434; }
-  .argo-arrow:hover .argo-arrow__chevron { transform: translateX(4px); }
-  .argo-arrow:active { transform: scale(0.94); }
+.argo-drum[data-dragging] button { transition: none; }
+.argo-drum button[data-active=false] { filter: blur(2px); color: #a4c4d7; }
+.argo-drum button[data-active=false] small { opacity: 0; }
+.argo-drum button small { transition: opacity calc(var(--travel) * .5); }
+.argo-drum button:focus-visible { outline: none; text-shadow: 0 0 14px #bdeaff; }
+.argo-journal { margin: 5svh auto; width: 92%; max-width: 38rem; }
+.argo-mission {
+  margin: clamp(2rem, 11svh, 9rem) auto;
+  width: min(91%, 47rem);
+  font: 300 calc(clamp(1.3rem, 2.45vw, 2.4rem) * var(--argo-body-scale))/1.5 var(--argo-display);
+  letter-spacing: -.025em;
+  text-wrap: pretty;
 }
-
-/* ── Build log ── */
-.argo-log { display: flex; flex-direction: column; width: 100%; max-width: var(--log-width); margin: 0 auto; }
-.argo-log__entry {
-  display: grid;
-  grid-template-columns: var(--log-thumb) 1fr;
-  align-items: start;
-  gap: clamp(1.5rem, 4vw, 3rem);
-  padding: var(--log-spacing) 0;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
+.argo-mission p + p { margin: 1.8em 0 0 12%; font-size: .76em; color: var(--argo-text-dim); }
+.argo:not([data-page="hub"]) .page-header { position: absolute; }
+.argo .page-header__title { scale: var(--argo-title-scale); padding-bottom: .28em; }
+.argo[data-page="log"] .argo__content, .argo[data-page="designs"] .argo__content {
+  padding-top: calc(var(--common-navigation-top) + var(--common-navigation-height) + clamp(4rem, 8vw, 8rem));
 }
-.argo-log__entry:first-of-type { border-top: 0; }
-.argo-log__thumb { display: block; width: var(--log-thumb); height: var(--log-thumb); overflow: hidden; border-radius: 50%; }
-.argo-log__thumb :is(canvas, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
-.argo-log__copy { min-width: 0; padding-top: 0.2rem; }
-.argo-log__copy .argo-kicker { margin-bottom: 0.7rem; }
-.argo-log__copy h2 { margin: 0 0 0.9rem; font-size: calc(clamp(1.25rem, 2.6vw, 1.8rem) * var(--argo-heading-scale)); }
-
-@media (max-width: 768px) {
-  /* The image takes the full width; the arrows sit under it, either side of the segments. */
-  .argo-designs__story { grid-template-columns: 1fr 1fr; gap: 0.6rem 1rem; }
-  .argo-designs__viewport { grid-column: 1 / -1; grid-row: 1; }
-  .argo-designs__story .argo-arrow[data-direction="prev"] { justify-self: end; }
-  .argo-designs__story .argo-arrow[data-direction="next"] { justify-self: start; }
-}
-
 @media (max-width: 640px) {
-  .argo__content { padding-bottom: max(3rem, env(safe-area-inset-bottom)); }
-  .argo-challenges { padding-inline: 1rem; }
-  .argo-challenges__title { font-size: calc(clamp(1.4rem, 6.5vw, 2rem) * var(--argo-title-scale)); }
-  .argo-head { flex-direction: column; align-items: flex-start; }
-  .argo-log__entry { grid-template-columns: 1fr; gap: 1.2rem; }
+  .argo .page-header__title { font-size: min(10vw, 3rem); }
 }
+.argo .argo-journal h2 {
+  font: 400 calc(clamp(1.5rem, 3vw, 2.4rem) * var(--argo-heading-scale))/1.12 var(--argo-display);
+  margin: .6rem 0 1rem;
+}
+.argo time { color: var(--argo-caustic); letter-spacing: .16em; font-size: .76rem; }
 
+.argo-journal {
+  container-type: inline-size;
+  position: relative;
+  padding-block: 7%;
+}
+.argo-journal canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.argo-journal article {
+  display: grid;
+  grid-template-columns: 31% 38% 31%;
+  align-items: center;
+  min-height: 24cqw;
+}
+.argo-lens {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-block: -18%;
+  padding: 0;
+  background: transparent center / cover;
+  border: none;
+  cursor: zoom-in;
+  transform: translateX(20%);
+}
+.argo-journal article:nth-of-type(even) .argo-lens { transform: translateX(-20%); }
+.argo-caption { grid-column: 3; grid-row: 1; text-align: left; padding: 1rem 0 1rem calc(5cqw + var(--note-gap)); }
+.argo-journal article:nth-of-type(even) .argo-caption { grid-column: 1; text-align: right; padding-inline: 0 calc(5cqw + var(--note-gap)); }
+.argo-caption span { color: var(--argo-caustic); font-size: .92rem; }
+.argo .argo-journal article h2 { font-size: calc(clamp(1.1rem, 2.2cqw, 1.85rem) * var(--argo-heading-scale)); }
+.argo-journal .argo-prose p { margin: 0; line-height: 1.45; }
+.argo-journal article:has(button) .argo-prose { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@container (max-width: 800px) {
+  .argo-journal article { grid-template-columns: 30% 40% 30%; min-height: 26cqw; }
+  .argo-journal .argo-prose { font-size: .85rem; }
+}
+@container (max-width: 630px) {
+  .argo-journal article { display: flex; gap: .75rem; min-height: 42cqw; }
+  .argo-journal article:nth-of-type(even) { flex-direction: row-reverse; }
+  .argo-journal article .argo-lens, .argo-journal article:nth-of-type(even) .argo-lens { flex: 0 0 54%; margin: -4% 0; transform: none; }
+  .argo-journal article .argo-caption, .argo-journal article:nth-of-type(even) .argo-caption { padding: .5rem 0; }
+  .argo .argo-journal article h2 { margin: .35rem 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 720px) {
+  .argo-drum { --radius: 31svh; }
+  .argo-drum button { width: 86vw; font-size: 5vw; }
+  .argo-drum small { font-size: .83rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .argo__route,
-  .argo-slide[data-state],
-  .argo-columns span,
-  .argo-design__copy { animation: none; }
-  .argo-slide[data-state="leaving"] { display: none; }
-  .argo__route, .argo-slide, .argo-readout, .argo-arrow, .argo-arrow * { transition: none; }
+  .argo-drum *, .argo__route, .argo-slide, .argo-columns span { transition: none; animation: none; }
 }

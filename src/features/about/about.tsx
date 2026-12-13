@@ -69,6 +69,7 @@ export function About() {
         "--about-leading": text.leading,
         "--about-weight": text.weight,
         "--about-fade": text.fade,
+        "--night-veil": text.darkness,
         "--about-shadow": text.shadow,
         "--about-edge": `${text.edge}%`,
         "--about-offset": `${text.offset}rem`,

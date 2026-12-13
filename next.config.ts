@@ -35,6 +35,7 @@ const contentSecurityPolicy = [
   .join("; ");
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   cacheComponents: true,
   images: {
     formats: ["image/avif", "image/webp"],

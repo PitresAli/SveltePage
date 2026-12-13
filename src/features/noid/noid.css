@@ -71,22 +71,6 @@
 }
 .noid-film .noid-film__stage:focus-visible { outline-color: #fff; outline-offset: -6px; }
 
-.noid-film__play {
-  display: grid;
-  place-items: center;
-  width: clamp(64px, 9vmin, 92px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.95);
-  box-shadow: 0 4px 24px rgb(0 0 0 / 0.3);
-  color: #111;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.noid-film__play svg { width: 46%; height: 46%; margin-left: 5%; }
-@media (hover: hover) {
-  .noid-film__stage:hover .noid-film__play { transform: scale(1.06); }
-}
-
 .noid-film__error {
   position: absolute;
   inset: auto 0 calc(50% - 5.5rem);
@@ -98,24 +82,25 @@
 
 .noid-film__controls {
   position: absolute;
-  bottom: max(40px, env(safe-area-inset-bottom) + 16px);
+  bottom: max(24px, env(safe-area-inset-bottom) + 16px);
   left: 50%;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  width: min(420px, 92vw);
   max-width: calc(100% - 24px);
   box-sizing: border-box;
-  padding: 8px 16px;
+  padding: 2px 10px;
   border-radius: 50px;
-  background: rgb(255 255 255 / 0.95);
-  box-shadow: 0 4px 24px rgb(0 0 0 / 0.3);
+  background: rgb(4 5 8 / .66);
+  backdrop-filter: blur(12px);
   opacity: 0;
   pointer-events: none;
   transform: translateX(-50%);
   transition: opacity 0.3s ease;
 }
 .noid-film[data-controls="true"] .noid-film__controls,
-.noid-film__controls:focus-within { opacity: 1; pointer-events: auto; }
+.noid-film__controls:has(:focus-visible) { opacity: 1; pointer-events: auto; }
 
 .noid-film__controls button {
   flex: none;
@@ -127,17 +112,17 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: #111;
+  color: #eee;
   cursor: pointer;
   transition: background 0.2s;
 }
 .noid-film__controls button:hover { background: rgb(0 0 0 / 0.08); }
-.noid-film__controls svg { width: 28px; height: 28px; }
-.noid-film__controls :is(button, [role="slider"]):focus-visible { outline-color: #111; }
+.noid-film__controls svg { width: 20px; height: 20px; }
+.noid-film__controls :is(button, [role="slider"]):focus-visible { outline-color: #eee; }
 
 .noid-film__bar {
   position: relative;
-  flex: 0 1 200px;
+  flex: 1;
   min-width: 60px;
   height: 44px;
   cursor: pointer;
@@ -148,27 +133,27 @@
 .noid-film__bar::after {
   content: "";
   position: absolute;
-  top: 8px;
+  top: 21px;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 2px;
   border-radius: 2px;
-  background: rgb(0 0 0 / 0.15);
+  background: rgb(255 255 255 / .25);
 }
 .noid-film__bar::after {
-  background: #111;
+  background: #eee;
   transform: scaleX(var(--film-progress, 0));
   transform-origin: left;
   transition: transform 0.1s linear;
 }
 .noid-film__bar span {
   position: absolute;
-  top: 4px;
+  top: 18px;
   left: calc(var(--film-progress, 0) * 100%);
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #111;
+  background: #eee;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
   transform: translateX(-50%);
   transition: left 0.1s linear;
@@ -179,7 +164,7 @@
 
 .noid-film__time {
   min-width: 40px;
-  color: #333;
+  color: #ddd;
   font: 12px var(--noid-body-font), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -191,25 +176,19 @@
   z-index: 3000;
   box-sizing: border-box;
   width: 100%;
-  /* The star sits on the same line as on every other page, and as the toolbox control. */
-  padding: var(--common-navigation-top) max(clamp(16px, 3vw, 26px), env(safe-area-inset-right)) clamp(12px, 1.25vw, 18px)
-    max(clamp(16px, 3vw, 26px), env(safe-area-inset-left));
-  background: var(--noid-bg);
-  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.6s ease, opacity 0.6s ease;
+  padding: max(6px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  transition: transform .6s ease, opacity .6s ease;
 }
-.noid-header::after {
+.noid-header::before {
   content: "";
   position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: var(--noid-header-fade);
-  background: linear-gradient(to bottom, var(--noid-bg), transparent);
+  z-index: -1;
+  inset: 0 0 calc(-1 * var(--noid-header-fade));
+  background: var(--noid-bg);
   opacity: var(--noid-header-opacity);
+  mask-image: linear-gradient(black, #000f 22%, #000e 35%, #000b 50%, #0006 67%, #0002 85%, transparent);
   pointer-events: none;
 }
-.noid[data-dark="true"] .noid-header { background: rgb(0 0 0 / 0.94); }
-.noid[data-dark="true"] .noid-header::after { background: linear-gradient(to bottom, rgb(0 0 0 / 0.94), transparent); }
 .noid-header[data-hidden="true"] { opacity: 0; pointer-events: none; transform: translateY(-100%); }
 
 /* A fixed-height row: the pill is taller and overhangs it, so showing and hiding it never moves the page. */
@@ -435,11 +414,20 @@
   cursor: pointer;
   transition: color 0.3s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.noid-top svg { width: 100%; max-width: 600px; height: 18px; }
-.noid[data-dark="true"] .noid-top { color: #555; }
-@media (hover: hover) {
-  .noid-top:hover { color: #888; transform: scale(1.02); }
+/* A pull cord rises back into the page. */
+.noid-top { flex-direction: column; gap: .6rem; color: var(--noid-text); font: 400 .9rem var(--noid-body-font); }
+.noid-top::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 54px;
+  background: linear-gradient(transparent, currentColor);
+  transform-origin: top;
+  transition: transform .55s cubic-bezier(.15,.8,.25,1);
 }
+.noid-top:is(:hover,:focus-visible)::before { transform: scaleY(.65); }
+.noid-top span { transition: transform .55s ease; }
+.noid-top:is(:hover,:focus-visible) span { transform: translateY(-14px); }
 
 /* ── Process navigator ── */
 .noid-nav { position: relative; display: block; width: 100%; }
@@ -525,8 +513,8 @@
 }
 .noid[data-dark="true"] .noid-nav__info-field { background: linear-gradient(to top, rgb(0 0 0 / 0.7) 0%, rgb(0 0 0 / 0.3) 100%); }
 
-.noid-nav__info-content { position: absolute; inset: 0; animation: noid-info-in 120ms ease both; }
-@keyframes noid-info-in { from { opacity: 0; } }
+.noid-nav__info-content { position: absolute; inset: 0; animation: noid-info-in 260ms ease both; }
+@keyframes noid-info-in { from { opacity: 0; transform: translateY(5px); } }
 
 .noid-nav__info-title {
   position: absolute;
@@ -580,7 +568,7 @@
   position: static;
   max-width: 100%;
   margin-bottom: 12px;
-  font-size: min(var(--noid-panel-title-size), 13vw);
+  font-size: min(var(--noid-panel-title-size), 10vw);
   line-height: 1.1;
   text-align: left;
 }

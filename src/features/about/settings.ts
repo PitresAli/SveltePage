@@ -90,6 +90,7 @@ const schema = {
       width: slider("Column width (rem)", 39, 18, 70, 1),
       leading: slider("Line height", 1.375, 1, 2, 0.025),
       weight: slider("Weight", 500, 300, 800, 10),
+      darkness: slider("Night veil", 1, 0, 1, 0.01),
       fade: slider("Brightness at the bottom", 0.86, 0, 1),
       shadow: slider("Shadow", 0.6, 0, 1),
       edge: slider("Edge fade (%)", 10, 0, 30, 1, 6),

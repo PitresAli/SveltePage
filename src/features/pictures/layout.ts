@@ -1,3 +1,4 @@
+import { lensDistance, loneRadius } from "@/lib/render/voronoi";
 /**
  * Voronoi balloon layout.
  *
@@ -29,6 +30,8 @@ export type Cell = {
   width: number;
   height: number;
   photoIndex: number;
+  /** Optional local neighbours for isolated lenses in a staggered sequence. */
+  field?: { centers: number[]; gap: number; smoothness: number };
 };
 
 export type Layout = {
@@ -304,34 +307,6 @@ export function fitLoneLens(layout: Layout, top: number, height: number, margin 
     centers: [layout.centers[0], centre + shift],
     smoothness: (fitted + layout.gap / 2) / 4,
   };
-}
-
-/** Radius of the circle the shader draws when there is only one lens. */
-const loneRadius = (layout: Layout) => layout.smoothness * 4 - layout.gap * 0.5;
-
-/** Polynomial smooth minimum. Must match the shader's. */
-function smin(a: number, b: number, k: number) {
-  if (k < 0.001) return Math.min(a, b);
-  const h = Math.max(k - Math.abs(a - b), 0) / k;
-  return Math.min(a, b) - h * h * k * 0.25;
-}
-
-/** Signed distance from (x, y) to lens `index`: negative inside. Mirrors `sdOrganicVoronoi` in the shader. */
-export function lensDistance(layout: Layout, index: number, x: number, y: number) {
-  const { centers } = layout;
-  const count = centers.length / 2;
-  const distToThis = Math.hypot(x - centers[index * 2], y - centers[index * 2 + 1]);
-  if (count === 1) return distToThis - loneRadius(layout);
-
-  let distToOthers = Infinity;
-  let found = false;
-  for (let j = 0; j < count; j++) {
-    if (j === index) continue;
-    const dist = Math.hypot(x - centers[j * 2], y - centers[j * 2 + 1]);
-    distToOthers = found ? smin(distToOthers, dist, layout.smoothness) : dist;
-    found = true;
-  }
-  return (distToThis - distToOthers) * 0.5 + layout.gap * 0.5;
 }
 
 /** The lens under a point, or -1. Only the lens with the nearest centre can contain it. */

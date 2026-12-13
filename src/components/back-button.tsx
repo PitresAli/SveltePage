@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent, useId, useRef, useState } from "react";
+import { type MouseEvent, type PointerEvent, useId, useRef, useState } from "react";
 import { useEclipse } from "@/lib/eclipse";
 import { useNavigation } from "./navigation";
 
@@ -49,12 +49,17 @@ export function BackButton({
     className: "back-button",
     "data-hovered": hovered,
     "aria-label": label,
-    onMouseMove: handleMove,
-    onMouseEnter: () => {
+    onPointerMove: handleMove,
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      handleMove(event);
       setHovered(true);
       setRipple((count) => count + 1);
     },
-    onMouseLeave: () => setHovered(false),
+    onPointerLeave: () => setHovered(false),
+    onPointerCancel: () => setHovered(false),
+    onPointerUp: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === "touch") setHovered(false);
+    },
   };
 
   const star = (

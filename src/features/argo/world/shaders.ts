@@ -238,11 +238,14 @@ export const LIGHT_FRAGMENT = `
     uniform float uSoftness;
     uniform float uTurbulence;
     uniform float uFloorGlow;
+    uniform sampler2D uSlide;
+    uniform float uSlideLight, uSlideAspect, uShaftAspect;
     void main() {
         float depth = 1.0 - vUv.y;
         float waves = sin(vUv.x * 19.0 + uTime * 0.72 + uPhase)
             + 0.46 * sin(vUv.x * 37.0 - uTime * 0.51 + uPhase * 1.7);
         float bend = waves * uTurbulence * (0.018 + depth * 0.07);
+        if (uShaftAspect > 0.0) bend *= .23;
         float halfWidth = max(0.008, uSourceWidth * 0.5 + depth * uSpread * 0.5);
         float edge = halfWidth - abs(vUv.x - 0.5 - bend);
         float volume = smoothstep(-uSoftness, uSoftness, edge);
@@ -256,168 +259,34 @@ export const LIGHT_FRAGMENT = `
         vec2 floorUv = vec2((vUv.x - 0.5 - bend) / max(halfWidth * 1.5, 0.01), (vUv.y - 0.12) / 0.075);
         float floorPool = exp(-dot(floorUv, floorUv) * 2.0) * uFloorGlow;
         float alpha = (volume * 0.32 + source * 0.95 + floorPool) * uIntensity;
-        if (alpha < 0.002) discard;
-        gl_FragColor = vec4(uColor * (0.9 + source * 0.45), alpha);
-    }`;
+        vec3 radiance = uColor * (0.9 + source * 0.45) * alpha;
+        if (uSlideLight > 0.001) {
+            vec2 p = vec2((depth - .68) * uShaftAspect, vUv.x - .5 - bend * .085);
+            p.x += .006 * waves * uTurbulence;
+            vec2 uv = p / vec2(.74 * uSlideAspect, .74) + .5;
 
-/** One challenge cell: an image inside a smooth Voronoi boundary, lit by the same caustics as the floor. */
-export const CELL_VERTEX = `
-varying vec2 vWorld;
-varying vec2 vLayer;
-uniform vec2 uThisCenter;
-uniform float uQuadSize;
-
-void main() {
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
-    vWorld = worldPos.xy;
-    vLayer = uThisCenter + position.xy * uQuadSize;
-    gl_Position = projectionMatrix * viewMatrix * worldPos;
-}
-`;
-
-export const CELL_FRAGMENT = `
-precision highp float;
-varying vec2 vWorld;
-varying vec2 vLayer;
-
-uniform sampler2D uTexture;
-uniform float uHovered;
-uniform vec4 uTint;
-uniform vec3 uAccent;
-
-// Voronoi parameters in world units
-uniform vec2 uThisCenter;
-uniform vec2 uAllCenters[16];
-uniform int uCellCount;
-uniform int uThisCellIndex;
-uniform float uGap;
-uniform float uSmoothness;
-uniform float uMaxRadius;
-
-// Customizable parameters from toolbox
-uniform float uBrightness;
-uniform float uContrast;
-uniform float uSaturation;
-uniform float uAmbient;
-uniform float uFogBlend;
-uniform float uTintStrength;
-uniform float uCellCausticIntensity;
-uniform float uRimWidth;
-uniform float uRimIntensity;
-uniform float uHoverGlow;
-uniform float uEdgeSoftness;
-uniform float uDiscOpacity;
-uniform float uLayerOpacity;
-
-// Caustics & underwater uniforms shared with sea floor
-uniform float uTime, uCausticIntensity, uCausticScale, uCausticFlow, uWaveAmplitude, uWavePacket, uWavePeriod;
-uniform float uNormalStrength, uSeabedDepth, uWaterIor, uSunX, uSunY, uSunSize;
-uniform float uFocusThreshold, uFocusRange, uCausticSharpness, uHaloStrength, uAbsorption;
-uniform float uStretchX, uStretchY;
-uniform vec3 uCausticColor, uFogColor;
-uniform float uFogEnabled, uFogDensity, uFogScattering, uFogAnisotropy, uFogDepthFalloff;
-
-// Common caustics definition
-${CAUSTIC_GLSL}
-
-float smin(float a, float b, float k) {
-    if (k < 0.0001) return min(a, b);
-    float h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h * h * k * 0.25;
-}
-
-float smax(float a, float b, float k) {
-    if (k < 0.0001) return max(a, b);
-    float h = max(k - abs(a - b), 0.0) / k;
-    return max(a, b) + h * h * k * 0.25;
-}
-
-float sdOrganicVoronoi(vec2 p) {
-    float distToThis = length(p - uThisCenter);
-
-    float distToOthers = 10000.0;
-    bool foundOther = false;
-
-    for (int i = 0; i < 16; i++) {
-        if (i >= uCellCount) break;
-        if (i == uThisCellIndex) continue;
-
-        vec2 otherCenter = uAllCenters[i];
-        float distToOther = length(p - otherCenter);
-
-        if (!foundOther) {
-            distToOthers = distToOther;
-            foundOther = true;
-        } else {
-            distToOthers = smin(distToOthers, distToOther, uSmoothness);
+            // Project the slide onto the floor and scatter its colours along
+            // the same rays. Samples converge toward the narrow emitter.
+            vec2 ray = vec2(.48 + depth * .15, (vUv.x - .5 - bend) / (halfWidth * 2.) + .5);
+            vec3 scatter = texture2D(uSlide, clamp(ray, .02, .98), 6.).rgb;
+            vec3 hue = (scatter + .055) / (.055 + max(scatter.r, max(scatter.g,scatter.b)));
+            radiance *= mix(vec3(1.), hue * 1.28, min(.82, uSlideLight * 2.));
+            uv.x = .5 + (uv.x - .5) * (1. + (uv.y - .5) * .38);
+            uv.y += .012 * waves;
+            float rim = length((uv - .5) * vec2(1.02, 1.08));
+            float falloff = pow(1.0 - smoothstep(.015,.485,rim), 1.35);
+            vec3 photo = texture2D(uSlide, uv, smoothstep(.1,.45,rim) * 4.).rgb;
+            float luma = dot(photo, vec3(.2126,.7152,.0722));
+            float light = uSlideLight * falloff * (.36 + .64 * volume);
+            radiance += mix(vec3(luma),photo,.46) * uColor * light * 1.65;
+            alpha += light;
         }
-    }
-
-    if (!foundOther) {
-        return distToThis - uMaxRadius;
-    }
-
-    float voronoiSDF = (distToThis - distToOthers) * 0.5 + uGap * 0.5;
-    float outerSDF = distToThis - uMaxRadius;
-    float k = max(uSmoothness * 0.5, 0.008);
-    return smax(voronoiSDF, outerSDF, k);
-}
-
-void main() {
-    float sdf = sdOrganicVoronoi(vLayer);
-
-    // Alpha mask along the organic Voronoi boundary
-    float alpha = smoothstep(0.0, -max(uEdgeSoftness, 0.002), sdf) * uDiscOpacity * uLayerOpacity;
-    if (alpha <= 0.001) discard;
-
-    // Aspect-correct texture sampling centered on uThisCenter
-    vec2 localOffset = vLayer - uThisCenter;
-    vec2 texUv = localOffset / (uMaxRadius * 2.0) + vec2(0.5);
-    texUv = clamp(texUv, 0.0, 1.0);
-
-    vec4 texColor = texture2D(uTexture, texUv);
-    vec3 col = texColor.rgb;
-
-    // Brightness, contrast, saturation
-    col *= uBrightness;
-    col = (col - 0.5) * uContrast + 0.5;
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(luma), col, uSaturation);
-    col = max(col, vec3(0.0));
-
-    // Ambient glow
-    col += uAccent * uAmbient;
-
-    // Theme color tint
-    if (uTint.a > 0.0) {
-        col = mix(col, uTint.rgb, uTint.a * uTintStrength);
-    }
-
-    // Hover brightening
-    if (uHovered > 0.01) {
-        col *= (1.0 + uHovered * 0.28);
-    }
-
-    // Luminous organic rim along the Voronoi boundary
-    float rim = smoothstep(-max(uRimWidth, 0.005), 0.0, sdf);
-    vec3 rimColor = mix(uAccent, vec3(1.0), 0.4);
-    col += rimColor * rim * (uRimIntensity + uHovered * uHoverGlow);
-
-    // ─── PHYSICAL SEA FLOOR CAUSTICS ON CELLS ───
-    float caustic = argoCaustic(vLayer, uSeabedDepth, uTime) * uCausticIntensity;
-    col += uCausticColor * caustic * uCellCausticIntensity;
-
-    // Underwater optical depth / fog transmittance
-    if (uFogBlend > 0.001) {
-        float opticalDepth = uFogEnabled * uFogDensity * uSeabedDepth;
-        float transmittance = exp(-opticalDepth);
-        float g = clamp(uFogAnisotropy, -0.85, 0.85);
-        float phase = (1.0 - g * g) / pow(max(1.0 + g * g - 1.44 * g, 0.05), 1.5);
-        float scatter = (1.0 - transmittance) * uFogScattering * (0.24 + phase * 0.16) * uFogDepthFalloff;
-        vec3 foggedCol = col * transmittance + uFogColor * scatter;
-        col = mix(col, foggedCol, uFogBlend);
-    }
-
-    gl_FragColor = vec4(col, alpha);
-}
-`;
+        if (uShaftAspect > 0.) {
+            float veil = smoothstep(0.,.21,depth) * (1.-smoothstep(.72,1.,depth))
+                * (1.-smoothstep(.23,.49,abs(vUv.x-.5)));
+            radiance *= veil;
+            alpha *= veil;
+        }
+        if (alpha < 0.002) discard;
+        gl_FragColor = vec4(radiance / alpha, alpha);
+    }`;

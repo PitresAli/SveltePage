@@ -1319,6 +1319,8 @@ void main() {
     vec4 finalColor = mix(clearColor, tintedColor, glassBlend * effectStrength);
     finalColor = mix(clearColor, finalColor, u_transition);
 
+    // A grazing reflection follows the glass boundary without moving the image.
+    finalColor.rgb += vec3(.32,.44,.55) * u_hovered * pow(edgeDistInv, 4.0);
     // 3D curvature lighting
     float hIntensity = u_lightingIntensity * 0.1;
     float highlight3D = pow(max(0.0, cos(angle - 2.09)), 4.0) * hIntensity;

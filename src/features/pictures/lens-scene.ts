@@ -142,7 +142,7 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
     preserveDrawingBuffer: true,
     powerPreference: "high-performance",
   });
-  if (!context) throw new Error("WebGL2 is unavailable");
+  if (!context || context.isContextLost()) throw new Error("WebGL2 is unavailable");
   // A const binding keeps the non-null type inside the closures below.
   const gl = context;
 
@@ -174,7 +174,7 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
   /** Shared intermediate for the vertical blur pass. */
   let scratch: Target | null = null;
 
-  const lenses: Lens[] = sources.slice(0, MAX_CELLS).map((src) => {
+  const lenses: Lens[] = sources.map((src) => {
     const lens: Lens = {
       image: null,
       texture: null,
@@ -369,11 +369,16 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
     glass.float("u_shineStrength", values.light.shine);
     glass.float("u_lightingIntensity", values.light.lighting);
     glass.float("u_quality", quality === "high" ? 3 : quality === "medium" ? 2 : 1);
-    for (let i = 0; i < layout.centers.length; i++) centers[i] = layout.centers[i] * pixelRatio;
-    glass.vec2s("u_allCenters", centers);
-    glass.int("u_cellCount", layout.cells.length);
-    glass.float("u_gap", layout.gap * pixelRatio);
-    glass.float("u_smoothness", layout.smoothness * pixelRatio);
+    let previousField: Layout["cells"][number]["field"];
+    function bindField(field: NonNullable<typeof previousField>) {
+      if (field === previousField) return;
+      previousField = field;
+      for (let i = 0; i < field.centers.length; i++) centers[i] = field.centers[i] * pixelRatio;
+      glass.vec2s("u_allCenters", centers);
+      glass.int("u_cellCount", field.centers.length / 2);
+      glass.float("u_gap", field.gap * pixelRatio);
+      glass.float("u_smoothness", field.smoothness * pixelRatio);
+    }
 
     const brightness = values.hover.brightness - 1;
     function drawLens(index: number) {
@@ -387,10 +392,12 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, lens.blur.texture);
       glass.vec2("u_resolution", box.width, box.height);
-      glass.vec2("u_boundsOffset", box.x, box.y);
+      const local = layout.cells[index].field;
+      bindField(local ?? layout);
+      glass.vec2("u_boundsOffset", local ? 0 : box.x, local ? 0 : box.y);
       glass.vec2("u_textureSize", lens.textureWidth, lens.textureHeight);
       glass.vec2("u_textureSizeOld", lens.textureWidth, lens.textureHeight);
-      glass.int("u_thisCellIndex", index);
+      glass.int("u_thisCellIndex", local ? 0 : index);
       glass.float("u_hovered", lens.hover);
       glass.float("u_transition", lens.transition);
       glass.vec4("u_tint", lens.tint);
@@ -521,7 +528,8 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
       hBlur.dispose();
       glass.dispose();
       gl.deleteBuffer(quad);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      // React may reactivate this same canvas after a route change.
+      if (!canvas.isConnected) gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
 }

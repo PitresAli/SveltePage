@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { LoadingLogo } from "@/components/loading-logo";
 import { publishedMediaPath } from "@/lib/content";
 
 const FILM = publishedMediaPath("/videos/projects/noid/FinalRender.webm");
@@ -19,7 +18,7 @@ const FILM_POSTER = "/videos/projects/noid/FinalRender-poster.webp";
 export const FILM_POSTER_SMALL = "/videos/projects/noid/FinalRender-poster-small.webp";
 
 export type FilmHandle = {
-  /** Start (or resume) the film. This is what first downloads it. */
+  /** Start (or resume) the film. Used when reopening from the header. */
   play(): void;
 };
 
@@ -31,8 +30,8 @@ function formatTime(seconds: number) {
 }
 
 /**
- * The NOID film, filling the screen over the page. It opens on its poster and
- * downloads nothing until the visitor presses play. Scrolling, swiping up,
+ * The NOID film, filling the screen over the page. It starts muted behind the poster
+ * and shows controls on interaction. Scrolling, swiping up,
  * Escape or the exit button put it away; the page keeps a pill in its header
  * to bring it back.
  */
@@ -59,16 +58,16 @@ export function Film({
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const wheel = useRef({ travelled: 0, at: 0 });
   const drag = useRef<{ y: number; id: number } | null>(null);
-  // The video element exists only once the visitor has asked to play.
-  const [requested, setRequested] = useState(false);
+  // Mount the muted player immediately on film-first visits.
+  const [requested, setRequested] = useState(open);
   const [status, setStatus] = useState<Status>("idle");
   const [seconds, setSeconds] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
 
   const playing = status === "playing";
-  const controlsShown = !playing || active || scrubbing;
+  const controlsShown = active || scrubbing;
 
   function play() {
     const element = video.current;
@@ -101,8 +100,8 @@ export function Film({
   }, []);
 
   useEffect(() => {
-    if (requested) video.current?.play().catch(() => setStatus("paused"));
-  }, [requested]);
+    if (requested && open) video.current?.play().catch(() => setStatus("paused"));
+  }, [requested, open]);
 
   // Open: take the keyboard, so Space plays and Escape leaves. Put away: stop the film where it is.
   useEffect(() => {
@@ -220,9 +219,10 @@ export function Film({
           ref={video}
           className="noid-film__video"
           poster={FILM_POSTER}
+          autoPlay={open}
           playsInline
           muted
-          onPlaying={() => { setStatus("playing"); stir(); }}
+          onPlaying={() => setStatus("playing")}
           onWaiting={() => setStatus((current) => (current === "playing" ? "loading" : current))}
           onPause={(event) => setStatus(event.currentTarget.ended ? "ended" : "paused")}
           onEnded={() => setStatus("ended")}
@@ -242,21 +242,11 @@ export function Film({
         type="button"
         className="noid-film__stage"
         aria-label={playing ? "Pause the film" : status === "ended" ? "Play the film again" : "Play the film"}
-        onClick={toggle}
-      >
-        {status === "loading" ? (
-          <LoadingLogo label="Loading the film" />
-        ) : (
-          !playing && (
-            <span className="noid-film__play" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </span>
-          )
-        )}
-      </button>
-
+        onClick={() => {
+          if (!controlsShown && playing) stir();
+          else toggle();
+        }}
+      />
       {status === "failed" && (
         <p className="noid-film__error" role="alert">
           The film could not be played.

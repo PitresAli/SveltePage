@@ -46,6 +46,13 @@ const arrangement = (
   );
 
 export const projectsSettings = createSettings("projects", {
+  projection: section("Disc projection", {
+    delay: slider("Settle before exposure (ms)", 2100, 0, 5000, 100),
+    feather: slider("Edge feather (%)", 29, 5, 50, 1),
+    brightness: slider("Light", 0.78, 0, 1),
+    spin: toggle("Turn artwork with disc", true),
+    duration: slider("Reveal (ms)", 950, 100, 2500, 50),
+  }),
   covers: section("Covers", {
     width: slider("Cover width (px)", 400, 300, 800, 10),
     expandedHeight: slider("Expanded height (px)", 620, 400, 1000, 10),
@@ -118,7 +125,7 @@ export const projectsSettings = createSettings("projects", {
   }),
   tablet: arrangement("Square / tablet", {
     focusX: [0.5, 0.3, 0.7],
-    focusY: [0.5, 0.2, 0.65],
+    focusY: [0.46, 0.2, 0.65],
     arcRadius: [0.55, 0.15, 0.55],
     coverGap: [12, 6, 28],
     spotlightGap: [33.5, 12, 40],
@@ -132,11 +139,11 @@ export const projectsSettings = createSettings("projects", {
   }),
   phone: arrangement("Mobile / narrow", {
     focusX: [0.5, 0.3, 0.7],
-    focusY: [0.43, 0.15, 0.55],
+    focusY: [0.465, 0.15, 0.55],
     arcRadius: [0.56, 0.2, 0.65],
     coverGap: [7.5, 6, 32],
     spotlightGap: [26, 12, 44],
-    spotlightScale: [1, 1, 1.3],
+    spotlightScale: [1.18, 1, 1.3],
     rotation: 90,
     infoWidth: [1, 0.65, 1],
     infoBottom: [0.02, 0, 0.1],

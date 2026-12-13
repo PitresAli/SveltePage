@@ -94,9 +94,11 @@ export function Home() {
       const y = Math.floor((clientY - rect.top) * map.height / rect.height);
       if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue;
       if (map.alpha[(y * map.width + x) * 4 + 3] <= 20) continue;
+      const targetX = x * element.offsetWidth / map.width;
+      const targetY = y * element.offsetHeight / map.height;
       const glow = glows.current.get(corner.id);
-      if (glow) Object.assign(glow, { targetX: x, targetY: y });
-      else glows.current.set(corner.id, { x, y, targetX: x, targetY: y });
+      if (glow) Object.assign(glow, { targetX, targetY });
+      else glows.current.set(corner.id, { x: targetX, y: targetY, targetX, targetY });
       return corner;
     }
     return null;
@@ -215,7 +217,7 @@ export function Home() {
             const corner = explore(event.clientX, event.clientY);
             touch.current = null;
             setHovered(null);
-            if (corner && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 32) go(corner);
+            if (corner) go(corner);
           }}
           onLostPointerCapture={() => {
             touch.current = null;
@@ -292,11 +294,12 @@ export function Home() {
             }}
             className="home__corner"
             data-corner={corner.id}
-            data-lit={lit === corner.id}
+            data-lit={hovered === corner.id}
             style={{
-              opacity: lit === corner.id ? cornerSettings.opacity * theme.opacity : 0,
+              opacity: hovered === corner.id ? cornerSettings.opacity * theme.opacity : 0,
               "--glow-radius": `${(theme.glowSize * cornerSettings.glow) / cornerSettings.scale}px`,
               "--glow-colour": theme.glowColor,
+              "--origin": corner.maskOrigin,
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- hit-tested pixel for pixel, and reused as a CSS mask */}
@@ -320,13 +323,10 @@ export function Home() {
             key={corner.id}
             href={corner.route}
             data-corner={corner.id}
-            onFocus={() => setHovered(corner.id)}
+            onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setHovered(corner.id); }}
             onBlur={() => setHovered(null)}
-            onPointerDown={() => setHovered(corner.id)}
+            onPointerDown={() => setHovered(null)}
             onPointerCancel={() => setHovered(null)}
-            onClick={(event) => {
-              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setClicked(corner.id);
-            }}
           >
             {corner.label}
           </SiteLink>

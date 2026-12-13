@@ -8,7 +8,6 @@ import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
 import { gallerySources, interfaceContent } from "@/lib/content";
 import { useSettings } from "@/lib/toolbox/settings";
-import { type GridImage, ImageGrid } from "./image-grid";
 import { interfaceGrade, interfaceSettings, interfaceToolbox } from "./settings";
 import "./interface.css";
 
@@ -17,18 +16,13 @@ const sono = Sono({ subsets: ["latin"], axes: ["MONO"], variable: "--font-sono",
 
 const [cover, ...rest] = interfaceContent.images;
 
-const gallery: GridImage[] = rest.map((src, index) => ({
+const gallery = rest.map((src, index) => ({
   ...gallerySources(src),
   alt: `Interface gallery image ${index + 1}`,
 }));
 
-/**
- * The Interface project page: a light page (the only one on the site) with a
- * cover image, the project's title, and a grid of images set in glass tiles
- * that open in the lightbox.
- */
 export function Interface() {
-  const { title, grid, page } = useSettings(interfaceSettings);
+  const { title, motion, page } = useSettings(interfaceSettings);
   const [open, setOpen] = useState<number | null>(null);
 
   // The rest of the site is black behind its pages; this one is light all the way down, overscroll included.
@@ -52,8 +46,9 @@ export function Interface() {
         "--title-color": title.color,
         "--title-tracking": `${title.tracking}em`,
         "--title-mono": title.mono,
-        "--grid-columns": grid.columns,
-        "--grid-columns-narrow": grid.columnsNarrow,
+        "--drift": motion.drift + "svh",
+        "--feather": motion.feather + "%",
+        "--interval": motion.interval + "svh",
       }}
     >
       <PageChrome toolboxTitle="Interface toolbox" settings={interfaceToolbox} href="/projects" />
@@ -73,13 +68,14 @@ export function Interface() {
         </section>
 
         <section id="image-grid" className="interface__gallery" aria-label="Interface project images">
-          <ImageGrid images={gallery} options={grid} onSelect={setOpen} />
+          {gallery.map(({ src, thumbnail, alt }, i) => (
+            <button type="button" className="interface__study" key={src + i} onClick={() => setOpen(i)}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- CMS media with separate preview */}
+              <img src={thumbnail || src} alt={alt} loading="lazy"
+                onError={e => { if (e.currentTarget.getAttribute("src") !== src) e.currentTarget.src = src; }} />
+            </button>
+          ))}
         </section>
-
-        <footer className="interface__footer">
-          <span>INTERFACE</span>
-          <span>2026</span>
-        </footer>
       </SceneGrade>
 
       {open !== null && (

@@ -9,10 +9,8 @@ import { diagnoseWebGL2 } from "@/lib/render/canvas";
 import { getDevice, type Quality } from "@/lib/render/device";
 import type { Tick } from "@/lib/render/ticker";
 import type { Scene } from "@/lib/render/use-scene";
-import { argoChallenges } from "../content";
 import { argoSettings, type ArgoValues } from "../settings";
 import { applyWorldUniforms, createCausticUniforms } from "./caustics";
-import { SeaBedChallenges } from "./sea-bed-challenges";
 import {
   CAMERA_LENS_SHADER,
   CAUSTIC_GLSL,
@@ -24,7 +22,7 @@ import {
   PARTICLE_FRAGMENT,
   PARTICLE_VERTEX,
 } from "./shaders";
-import { challengePointer, stage } from "./stage";
+import { stage } from "./stage";
 
 const HULL_URL = "/models/argo-hull.glb";
 const PARTICLE_COUNT = 200;
@@ -32,9 +30,7 @@ const PARTICLE_COUNT = 200;
 const FRAME_MS = 1000 / 60;
 /** Share of the pixel ratio the low quality tier draws at. */
 const LOW_QUALITY_SCALE = 0.85;
-/** Clicks on these are for the page's own controls, not the sea bed. */
-const INTERFACE = "button, a, input, select, label, dialog, .toolbox, .toolbox-trigger";
-const { degToRad, lerp, clamp, smoothstep } = THREE.MathUtils;
+const { degToRad, clamp } = THREE.MathUtils;
 
 /**
  * The hull as the scene wants it: centred and scaled so its bounding sphere
@@ -103,71 +99,10 @@ function createHullMaterial(uniforms: Record<string, THREE.IUniform>) {
   return material;
 }
 
-// The liquid pass's noise, repeated on the CPU so a pointer can be traced back through the warp.
-const fract = (value: number) => value - Math.floor(value);
-function hash21(x: number, y: number) {
-  const px = fract(x * 123.34);
-  const py = fract(y * 456.21);
-  const d = px * (px + 45.32) + py * (py + 45.32);
-  return fract((px + d) * (py + d));
-}
-function noise2(x: number, y: number) {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  let fx = fract(x);
-  let fy = fract(y);
-  fx = fx * fx * (3 - 2 * fx);
-  fy = fy * fy * (3 - 2 * fy);
-  const a = lerp(hash21(ix, iy), hash21(ix + 1, iy), fx);
-  const b = lerp(hash21(ix, iy + 1), hash21(ix + 1, iy + 1), fx);
-  return lerp(a, b, fy);
-}
-function fbm(x: number, y: number, complexity: number) {
-  let value = 0;
-  let amplitude = 0.5;
-  for (let i = 0; i < 5; i += 1) {
-    if (i >= complexity + 1) break;
-    value += noise2(x, y) * amplitude;
-    const nextX = (0.8 * x - 0.6 * y) * 2.03 + 17.1;
-    y = (0.6 * x + 0.8 * y) * 2.03 + 17.1;
-    x = nextX;
-    amplitude *= 0.5;
-  }
-  return value;
-}
-
-/** Where a point on screen (-1..1) lands in the scene once the lens and the liquid warp have bent it. */
-function throughLens(point: THREE.Vector2, elapsed: number, aspect: number, { cameraLens: lens, liquidFilter: liquid }: ArgoValues) {
-  let { x, y } = point;
-  if (lens.enabled) {
-    let px = (x - lens.centerX) * aspect;
-    let py = y - lens.centerY;
-    const r2 = px * px + py * py;
-    const factor = 1 + lens.strength * r2 + lens.cubicStrength * r2 * r2;
-    px = (px * factor) / Math.max(lens.zoom, 0.01);
-    py = (py * factor) / Math.max(lens.zoom, 0.01);
-    x = px / aspect + lens.centerX;
-    y = py + lens.centerY;
-  }
-  if (liquid.enabled) {
-    const ux = x * 0.5 + 0.5;
-    const uy = y * 0.5 + 0.5;
-    const t = elapsed * liquid.speed * 0.12;
-    const wx = fbm(ux * liquid.scale + t, uy * liquid.scale - t * 0.7, liquid.complexity) - 0.5;
-    const wy = fbm(ux * liquid.scale + 19.4 - t * 0.6, uy * liquid.scale - 7.2 + t, liquid.complexity) - 0.5;
-    const edge = Math.min(0.5 - Math.abs(ux - 0.5), 0.5 - Math.abs(uy - 0.5));
-    const safeEdge = smoothstep(edge, 0, 0.055);
-    x = (ux + wx * liquid.strength * 0.075 * safeEdge) * 2 - 1;
-    y = (uy + wy * liquid.strength * 0.075 * safeEdge) * 2 - 1;
-  }
-  return point.set(x, y);
-}
-
 /**
  * The underwater world behind all four ARGO pages: a sea floor lit by
  * refracted sunlight, drifting particles, the hull riding the swell, three
- * light shafts for the hub's last slide and the challenge cells on the sea
- * bed, all seen through a liquid warp. Which of those are on stage follows
+ * light shafts for the hub's last slide, all seen through a liquid warp. Which of those are on stage follows
  * `stage`; every number comes from the toolbox.
  */
 export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSignal): Promise<Scene> {
@@ -223,8 +158,6 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
   scene.add(floor);
 
   let needsDraw = true;
-  // A cell's image arriving is a reason to redraw even when nothing is moving.
-  const seaBed = new SeaBedChallenges(scene, camera, argoChallenges, () => (needsDraw = true));
 
   const sun = new THREE.DirectionalLight(0xffffff, 3.8);
   sun.target.position.set(0, 0, 0);
@@ -281,6 +214,10 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       uIntensity: { value: 0 },
       uTime: { value: 0 },
       uPhase: { value: index * 2.1 },
+      uSlide: { value: null as THREE.Texture | null },
+      uSlideLight: { value: 0 },
+      uSlideAspect: { value: 1 },
+      uShaftAspect: { value: 0 },
       uSourceWidth: { value: 0.18 },
       uSpread: { value: 0.25 },
       uSoftness: { value: 0.08 },
@@ -309,6 +246,28 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
   const lightProjection = new THREE.Vector3();
   const lightRay = new THREE.Vector3();
   let lightVisible = 0;
+  let requested = "";
+  let slide: THREE.Texture | null = null;
+  let pending: THREE.Texture | null = null;
+  let exposure = 0;
+  let focusLight = 1;
+  let candidate = "";
+  let steadySince = 0;
+  const loader = new THREE.TextureLoader();
+
+  function requestSlide(src: string) {
+    requested = src;
+    pending?.dispose();
+    pending = null;
+    if (!src || src === slide?.name) return;
+    loader.load(src, texture => {
+      if (requested !== src || signal.aborted) return texture.dispose();
+      texture.colorSpace = THREE.SRGBColorSpace;
+      pending?.dispose();
+      pending = texture;
+      needsDraw = true;
+    }, undefined, () => { /* Keep the beam visible if CMS media is missing. */ });
+  }
 
   let exitProgress = 0;
   // Arriving straight on a section: the hull is already gone.
@@ -320,10 +279,6 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
   let tugY = 0;
   let posed = false;
 
-  // Where the pointer is on the canvas, -1..1 with y up, or null when it is elsewhere.
-  let pointer: THREE.Vector2 | null = null;
-  const raycaster = new THREE.Raycaster();
-  const ray = new THREE.Vector2();
   let aspect = 1;
   let cssWidth = 1;
   let cssHeight = 1;
@@ -334,47 +289,6 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
   let lastSettings: ArgoValues | null = null;
   let lastTick: Tick | null = null;
   let lastElapsed = -1;
-  let cursorSet = false;
-
-  const picking = () => stage.page === "challenges" && !stage.leavingSection;
-
-  function locate(event: MouseEvent) {
-    if (event.target instanceof Element && event.target.closest(INTERFACE)) return null;
-    const rect = canvas.getBoundingClientRect();
-    return new THREE.Vector2(
-      ((event.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1,
-      -((event.clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1,
-    );
-  }
-
-  /** The challenge cell under a point on screen, or -1. */
-  function cellAt(point: THREE.Vector2, elapsed: number, settings: ArgoValues) {
-    raycaster.setFromCamera(throughLens(ray.copy(point), elapsed, aspect, settings), camera);
-    return seaBed.cellAt(raycaster);
-  }
-
-  function onPointerMove(event: PointerEvent) {
-    pointer = picking() ? locate(event) : null;
-  }
-  function onPointerGone(event: PointerEvent) {
-    // A finger leaves no pointer behind; a mouse only when it leaves the window.
-    if (event.type === "pointerleave" || event.pointerType !== "mouse") pointer = null;
-  }
-  function onClick(event: MouseEvent) {
-    if (!picking()) return;
-    const point = locate(event);
-    if (!point) return;
-    // Hit-tested here rather than taken from the last frame, so a tap opens the cell it landed on.
-    const index = cellAt(point, Math.max(lastElapsed, 0), argoSettings.get());
-    if (index >= 0) challengePointer.pick(index);
-  }
-  window.addEventListener("pointermove", onPointerMove, { passive: true });
-  window.addEventListener("pointerdown", onPointerMove, { passive: true });
-  window.addEventListener("pointerup", onPointerGone, { passive: true });
-  window.addEventListener("pointercancel", onPointerGone, { passive: true });
-  document.documentElement.addEventListener("pointerleave", onPointerGone, { passive: true });
-  window.addEventListener("click", onClick);
-
   /** Match the drawing buffer to the canvas, under both the device's budget and the toolbox's cap. */
   function applySize(settings: ArgoValues) {
     appliedCap = settings.render.pixelRatio;
@@ -445,7 +359,7 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       Math.sin(elevation) * 8,
     );
     sun.color.set(sunSettings.color);
-    sun.intensity = sunSettings.intensity * Math.max(0, 1 - Math.max(exitProgress, routeExitProgress) * motion.exitDim);
+    sun.intensity = sunSettings.intensity * Math.max(0, 1 - Math.max(exitProgress, routeExitProgress * 0.3) * motion.exitDim);
 
     const onHub = stage.page === "hub";
     const exitTarget = onHub && stage.lastSlide ? 1 : 0;
@@ -484,7 +398,7 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       rig.position.y = approach(rig.position.y, v.positionY + centerHeight * motion.heave - tugY * motion.dragShift, rate);
       rig.position.z = v.positionZ;
       rig.scale.setScalar(v.scale);
-      hull.visible = v.enabled && routeExitProgress < 0.995;
+      hull.visible = v.enabled && onHub;
       hullMaterial.color.set(v.color);
       hullMaterial.roughness = v.roughness;
       hullMaterial.metalness = v.metalness;
@@ -500,6 +414,22 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
     burst = approach(burst, burstTarget, dust.shakeAttack);
     burstTarget *= dust.shakeDecay ** frames;
 
+    const challenges = stage.page === "challenges" && !stage.leavingSection;
+    const source = challenges ? stage.challengeImage : "";
+    if (candidate !== source) {
+      candidate = source;
+      steadySince = tick.timestamp;
+      focusLight = .32;
+    }
+    if (source !== requested && (!source || tick.timestamp - steadySince > 115)) requestSlide(source);
+    focusLight = approach(focusLight, 1, .075);
+    if (pending && exposure < .008) {
+      slide?.dispose();
+      slide = pending;
+      slide.name = requested;
+      pending = null;
+    }
+    exposure = approach(exposure, slide && slide.name === source ? settings.cylinder.image : 0, .17);
     const lightRate = Math.min(1, 0.025 + columnLights.transitionSpeed);
     lightVisible = approach(lightVisible, columnLights.enabled ? exitTarget : 0, lightRate);
     const hoveredColumn = exitTarget === 0 ? -1 : stage.hoveredColumn;
@@ -518,14 +448,14 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       lightRay.copy(lightProjection).sub(camera.position);
       const planeT = Math.abs(lightRay.z) > 0.0001 ? (0.6 - camera.position.z) / lightRay.z : 0;
       const columnX = camera.position.x + lightRay.x * planeT;
-      const target = lightVisible * (hoveredColumn === index ? columnLights.hoverBrightness : columnLights.idleGlow);
+      const horizontal = challenges && index === 1;
+      const target = horizontal && columnLights.enabled ? settings.cylinder.beam * 5 * focusLight : lightVisible * (hoveredColumn === index ? columnLights.hoverBrightness : columnLights.idleGlow);
       light.level = approach(light.level, target, lightRate);
       light.mesh.position.set(
         columnX + (index - 1) * columnLights.gap + columnLights.offsetX,
         lightTop - lightHeight * 0.5 + columnLights.offsetY,
         0.65 + columnLights.offsetZ,
       );
-      light.mesh.rotation.z = degToRad(columnLights.rotationZ);
       light.mesh.scale.set(lightWidth, lightHeight, 1);
       light.uniforms.uColor.value.set(columnLights.color);
       light.uniforms.uIntensity.value = Math.min(1, Math.max(0, light.level) * 0.2);
@@ -535,7 +465,26 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       light.uniforms.uSoftness.value = columnLights.edgeSoftness;
       light.uniforms.uTurbulence.value = columnLights.turbulence;
       light.uniforms.uFloorGlow.value = columnLights.floorGlow;
-      light.mesh.visible = columnLights.showShaft && light.level > 0.003 && stage.page !== "challenges";
+      light.uniforms.uSlideLight.value = horizontal ? exposure : 0;
+      if (horizontal) {
+        // Aim the hub shaft across the camera plane. Its pool catches the photograph.
+        const length = halfHeight * aspect * 2 * columnLights.coneLength;
+        const width = Math.min(halfHeight * 1.65, length * .92);
+        light.mesh.position.set(0, 0, 0).unproject(camera);
+        light.mesh.quaternion.copy(camera.quaternion);
+        light.mesh.rotateZ(Math.PI / 2 + degToRad(columnLights.rotationZ));
+        light.mesh.scale.set(width, length, 1);
+        light.uniforms.uShaftAspect.value = length / width;
+        light.uniforms.uSlide.value = slide;
+        if (slide && slide.image instanceof HTMLImageElement) {
+          light.uniforms.uSlideAspect.value = slide.image.naturalWidth / slide.image.naturalHeight;
+        }
+      } else {
+        light.uniforms.uShaftAspect.value = 0;
+        light.uniforms.uSlide.value = null;
+        light.mesh.rotation.set(0, 0, degToRad(columnLights.rotationZ));
+      }
+      light.mesh.visible = columnLights.showShaft && (light.level > 0.003 || (horizontal && exposure > .001)) && (!challenges || horizontal);
     });
 
     particleGeometry.setDrawRange(0, dust.enabled ? Math.min(PARTICLE_COUNT, Math.floor(dust.count)) : 0);
@@ -562,14 +511,6 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
     lensPass.uniforms.uAspect.value = aspect;
     lensPass.uniforms.uCenter.value.set(cameraLens.centerX, cameraLens.centerY);
 
-    const active = picking();
-    const hit = active && pointer ? cellAt(pointer, elapsed, settings) : -1;
-    challengePointer.setPointed(hit);
-    if (cursorSet !== hit >= 0) {
-      cursorSet = hit >= 0;
-      document.body.style.cursor = cursorSet ? "pointer" : "";
-    }
-    moved += seaBed.update(active, active ? challengePointer.hovered() : -1, aspect, elapsed, settings, ease);
 
     // With ambient motion off and nothing easing, the last frame is still right.
     if (!needsDraw && moved < 1e-5) return;
@@ -592,19 +533,13 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       if (lastTick) frame({ ...lastTick, delta: 0 });
     },
     dispose() {
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerdown", onPointerMove);
-      window.removeEventListener("pointerup", onPointerGone);
-      window.removeEventListener("pointercancel", onPointerGone);
-      document.documentElement.removeEventListener("pointerleave", onPointerGone);
-      window.removeEventListener("click", onClick);
-      if (cursorSet) document.body.style.cursor = "";
-      challengePointer.setPointed(-1);
-      seaBed.dispose();
       floor.geometry.dispose();
       floor.material.dispose();
       particleGeometry.dispose();
       particles.material.dispose();
+      requested = "";
+      pending?.dispose();
+      slide?.dispose();
       lightGeometry.dispose();
       for (const light of lights) light.mesh.material.dispose();
       hullGeometry?.dispose();

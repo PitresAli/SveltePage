@@ -126,7 +126,7 @@ export function Noid({ className }: { className?: string }) {
 
   function backToTop() {
     reachedEnd.current = true;
-    scroller.current?.scrollTo({ top: 0, behavior: "auto" });
+    scroller.current?.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
   /** Fade the lightbox out before unmounting it, as the original did. */
@@ -297,9 +297,7 @@ export function Noid({ className }: { className?: string }) {
                 </footer>
               )}
               <button type="button" className="noid-top" aria-label="Back to top" onClick={backToTop}>
-                <svg viewBox="0 0 100 30" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <polyline points="10,25 50,5 90,25" />
-                </svg>
+                <span>back to top</span>
               </button>
             </div>
           </div>

@@ -185,6 +185,7 @@ body {
   height: var(--common-navigation-height);
   transition: transform 500ms;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .back-button[data-hovered="true"] { transform: scale(1.1); }
 .back-button__image {

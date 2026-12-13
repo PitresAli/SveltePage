@@ -1,23 +1,25 @@
-/* The toolbox: one look on every page, whatever the page behind it is doing. */
-
 .toolbox-trigger {
   position: fixed;
-  top: var(--common-navigation-top);
-  right: max(1rem, env(safe-area-inset-right));
+  top: env(safe-area-inset-top);
+  right: env(safe-area-inset-right);
   z-index: 3000;
   display: grid;
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 1px solid #ffffff35;
-  border-radius: 50%;
-  background: #09090bcc;
-  color: #fff;
+  background: transparent;
   cursor: pointer;
-  transition: transform 300ms ease, border-color 200ms ease;
+  border: 0;
 }
-.toolbox-trigger:hover { border-color: #ffffff80; }
-.toolbox-trigger[aria-expanded="true"] { transform: rotate(90deg); }
+.toolbox-trigger span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 6px white, 0 0 3px 1px #0009;
+  transition: transform .3s;
+}
+.toolbox-trigger:is(:hover,:focus-visible,[aria-expanded=true]) span { transform: scale(1.7); }
 
 .toolbox {
   position: fixed;

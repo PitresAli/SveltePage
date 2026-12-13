@@ -161,7 +161,10 @@ export const argoLogItems = argoLogData.items.map((item, index) => {
   let key = id;
   for (let suffix = 2; usedLogKeys.has(key); suffix++) key = `${id}-${index + 1}-${suffix}`;
   usedLogKeys.add(key);
-  return { ...item, id, key, title: item.title || "Untitled entry", image: assetPath(item.image) };
+  const media: { image?: string; images?: string[] } = item as { image?: string; images?: string[] };
+  const paths = [media.image ?? "", ...(media.images ?? [])];
+  const images = [...new Set(paths.filter(Boolean).map(path => assetPath(path)).filter(Boolean))];
+  return { ...item, id, key, title: item.title || "Untitled entry", image: images[0] ?? "", images };
 });
 export type ArgoLogEntry = (typeof argoLogItems)[number];
 
@@ -176,13 +179,7 @@ export const interfaceContent = {
   titleWeight: inRange(interfaceData.titleWeight, 315, 200, 800),
   titleColor: /^#[0-9a-f]{6}$/i.test(interfaceData.titleColor) ? interfaceData.titleColor : "#111111",
   images: interfaceData.images.map((src) => assetPath(src)).filter(Boolean),
-  gridOptions: {
-    seam: inRange(interfaceData.gridOptions.seam, 3, 1, 16),
-    radius: inRange(interfaceData.gridOptions.radius, 14, 0, 40),
-    bevel: inRange(interfaceData.gridOptions.bevel, 18, 4, 40),
-    lift: inRange(interfaceData.gridOptions.lift, 10, 0, 24),
-    shadow: inRange(interfaceData.gridOptions.shadow, 0.2, 0, 0.5),
-  },
+
 };
 
 export const contactContent = contactData;

@@ -1,22 +1,14 @@
-# ARGO page content
+# ARGO content
 
-Edit the ARGO project copy and entries in the page-specific Sveltia CMS editors
-at `/admin/`.
+Edit in Sveltia at /admin/. The ARGO hub reads argo.json for its title, statement,
+section links and Mission paragraphs. Separate paragraphs with a blank line.
+Mission keeps /projects/argo/designs and the overview field for existing links and data.
 
-- `src/lib/content/argo.json` holds the landing statement and the three section
-  labels.
-- `src/lib/content/argo-challenges.json` holds the challenge cells. The list
-  order is the display order; entries support categories and Markdown copy.
-- `src/lib/content/argo-designs.json` holds design decisions. The list order is
-  the display order, with dates available as metadata.
-- `src/lib/content/argo-log.json` holds build log entries, newest first by
-  default. Reordering the list changes the display order.
+Challenges follow argo-challenges.json in order up to displayCount. The cylinder
+uses classKey for the heading and title for the short line. Replace the six
+AI-generated study-*.webp placeholders under Challenges with real project photos.
+The lightbox also includes the design notes from argo-designs.json.
 
-The underwater challenge renderer supports 6 to 16 cells. Keep its
-`displayCount` in `argo.json` at or below the number of challenge entries so
-every visible cell has matching content. Challenge categories control the
-existing glass tint. Markdown supports bold, italic, code, links, lists, and
-subheadings; it does not accept raw HTML.
-
-The older Markdown entry files are retained as migration history and are no
-longer read by the site. The JSON files above are the active content source.
+Log sorts argo-log.json newest first. Each entry opens only its own photographs.
+Set the cover in Image and arrange additional photos in More images in this log.
+The first available image becomes the cover. Entries without images show their full text.

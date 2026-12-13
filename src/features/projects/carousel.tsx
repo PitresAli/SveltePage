@@ -74,7 +74,8 @@ export function Carousel({
   function slot(distance: number): CSSProperties {
     const angle = angleFor(distance, arc);
     const { x, y } = positionFor(angle, frame.layout, arc, mode);
-    const scale = distance === 0 ? arc.spotlightScale : 1;
+    const fit = widescreen ? 1 : Math.min(1, frame.layout.width / 550, frame.layout.height / 1080);
+    const scale = fit * (distance === 0 ? arc.spotlightScale : 1);
     return {
       transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(-50%, -50%) rotate(${arc.rotation - angle}deg) scale(${scale})`,
       zIndex: distance === 0 ? 100 : Math.round(50 - Math.abs(angle)),
@@ -94,6 +95,7 @@ export function Carousel({
         width: frame.layout.width,
         height: frame.layout.height,
         transform: `translate(-50%, -50%) scale(${frame.scale})`,
+        "--disc-axis": arc.rotation + "deg",
         "--cover-width": `${covers.width}px`,
         "--collapsed-height": `${covers.collapsedHeight}px`,
         "--expanded-height": `${covers.expandedHeight}px`,

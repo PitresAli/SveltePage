@@ -226,15 +226,7 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
         aria-expanded={open}
         onClick={() => { setOpen(!open); setDragging(false); }}
       >
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          {open ? <path d="M5 5l14 14M19 5 5 19" strokeLinecap="round" /> : (
-            <>
-              <path d="M2 7h4m5 0h11M2 17h11m5 0h4" strokeLinecap="round" />
-              <circle cx="8.5" cy="7" r="2.5" />
-              <circle cx="15.5" cy="17" r="2.5" />
-            </>
-          )}
-        </svg>
+        <span aria-hidden="true" />
       </button>
 
       {open && (

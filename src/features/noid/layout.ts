@@ -70,9 +70,7 @@ export function progressOf(layout: Layout, step: number) {
  * it lingers near whole numbers.
  */
 export function staircase(x: number) {
-  const whole = Math.round(x);
-  const rest = x - whole;
-  return whole + (Math.abs(rest) * 2) ** 3 * 0.5 * Math.sign(rest);
+  return x - (0.32 * Math.sin(2 * Math.PI * x)) / (2 * Math.PI);
 }
 
 /**
@@ -95,7 +93,9 @@ export class Spring {
     const dt = (Math.min(delta, 1000 / 30) * 60) / 1000;
     const offset = this.target - this.current;
     const velocity = (this.current - this.last) / (dt || 1 / 60);
-    const change = (velocity + stiffness * offset - damping * velocity) * dt;
+    const change = damping === 1
+      ? offset * (1 - (1 - stiffness) ** dt)
+      : (velocity + stiffness * offset - damping * velocity) * dt;
     this.last = this.current;
     if (Math.abs(change) < precision && Math.abs(offset) < precision) {
       this.current = this.target;

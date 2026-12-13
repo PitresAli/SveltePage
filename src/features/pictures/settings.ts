@@ -3,11 +3,8 @@ import { createSettings } from "@/lib/toolbox/settings";
 import { createGrade } from "@/lib/toolbox/shared";
 
 /** The original layout engine's per-width defaults (its BREAKPOINTS table). */
-const BREAKPOINTS = {
-  desktop: { seed: 42, relaxation: 14, gap: 24, radius: 64, clearX: 0.5, clearY: 0.12, clearRadius: 0.15, spread: 0.85 },
-  tablet: { seed: 77, relaxation: 12, gap: 20, radius: 48, clearX: 0.5, clearY: 0.1, clearRadius: 0.18, spread: 0.8 },
-  phone: { seed: 13, relaxation: 10, gap: 8, radius: 32, clearX: 0.5, clearY: 0.08, clearRadius: 0.22, spread: 0.75 },
-} as const;
+const baseLayout = { seed: 42, relaxation: 14, gap: 24, radius: 64, clearX: 0.5, clearY: 0.12, clearRadius: 0.15, spread: 0.85 };
+const BREAKPOINTS = { desktop: baseLayout, tablet: baseLayout, phone: baseLayout } as const;
 
 export type Breakpoint = keyof typeof BREAKPOINTS;
 
@@ -73,7 +70,7 @@ export const picturesSettings = createSettings("pictures", {
     opacity: slider("Tint opacity", 0.2, 0, 1),
   }, GLASS),
   hover: section("Hover and tap", {
-    brightness: slider("Brightness", 1.05, 1, 1.5, 0.01, 1.1),
+    brightness: slider("Brightness", 1.05, 1, 1.5, 0.01),
     tintBoost: slider("Tint boost", 0.12, 0, 0.6),
     ease: slider("Ease (ms)", 200, 20, 1000, 10),
     preview: toggle("First tap previews, second opens", true),
@@ -96,7 +93,7 @@ export const picturesSettings = createSettings("pictures", {
     // Off, as on the live site, where the idle star field is switched off.
     show: select("Show", "never", ["never", "behind the lenses", "when idle"]),
     opacity: slider("Opacity", 1, 0, 1),
-    count: slider("Stars", 2500, 100, 6000, 100, 1500),
+    count: slider("Stars", 2500, 100, 6000, 100),
     size: slider("Star size", 1, 0.3, 3),
     distortion: slider("Edge distortion", 0.35, 0, 1),
     idle: slider("Idle after (s)", 30, 3, 120, 1),

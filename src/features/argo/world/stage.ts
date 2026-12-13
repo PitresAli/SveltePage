@@ -1,8 +1,7 @@
 /**
  * The link between the four ARGO pages and the one world drawn behind them.
  * Pages write plain fields here and the scene reads them every frame, so
- * nothing re-renders on the way; what the scene finds under the pointer comes
- * back through `challengePointer`.
+ * nothing re-renders on the way.
  */
 
 export type ArgoPage = "hub" | "challenges" | "designs" | "log";
@@ -14,6 +13,7 @@ export function pageFromPath(pathname: string): ArgoPage {
 }
 
 export const stage = {
+  challengeImage: "",
   page: "hub" as ArgoPage,
   /** The hub is on its last slide: the hull dims and the column lights come on. */
   lastSlide: false,
@@ -39,38 +39,3 @@ export function setStage(change: Partial<typeof stage>) {
 export function resetStage() {
   setStage({ lastSlide: false, hoveredColumn: -1, openingSection: false, leavingSection: false, tugX: 0, tugY: 0 });
 }
-
-const listeners = new Set<() => void>();
-let pointed = -1;
-let focused = -1;
-let pick: ((index: number) => void) | null = null;
-
-function change(update: () => void) {
-  const before = challengePointer.hovered();
-  update();
-  if (challengePointer.hovered() !== before) for (const listener of listeners) listener();
-}
-
-/**
- * Which challenge cell is lit: the one the scene's ray cast finds under the
- * pointer, or failing that the one whose hidden button has keyboard focus.
- */
-export const challengePointer = {
-  hovered: () => (pointed >= 0 ? pointed : focused),
-  subscribe(listener: () => void) {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  },
-  /** Called by the scene with what its ray cast hit, or -1. */
-  setPointed: (index: number) => change(() => (pointed = index)),
-  /** Called by the page as focus moves between the cells' buttons. */
-  setFocused: (index: number) => change(() => (focused = index)),
-  /** The page's handler for a click or tap on a cell. Returns the unsubscribe. */
-  onPick(handler: (index: number) => void) {
-    pick = handler;
-    return () => {
-      if (pick === handler) pick = null;
-    };
-  },
-  pick: (index: number) => pick?.(index),
-};

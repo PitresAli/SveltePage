@@ -1,92 +1,156 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lightbox } from "@/components/lightbox";
-import { argoPageTitles } from "@/lib/content";
-import { argoChallenges, argoPhoto } from "./content";
-import { useWorldStatus } from "./argo-shell";
-import { challengePointer } from "./world/stage";
+import { useSettings } from "@/lib/toolbox/settings";
+import { argoChallenges, argoDesigns, argoPhoto } from "./content";
+import { ticker } from "@/lib/render/ticker";
+import { setStage } from "./world/stage";
+import { argoSettings } from "./settings";
 
-const title = argoPageTitles.challenges ?? "Challenges";
-const images = argoChallenges.map(argoPhoto);
-const accent = ([r, g, b]: readonly [number, number, number]) => `rgb(${r} ${g} ${b} / 0.95)`;
+const illustrated = [...argoChallenges, ...argoDesigns].filter(note => note.image);
+const photos = illustrated.map(argoPhoto);
+const count = argoChallenges.length;
 
-/**
- * The challenges, as glass cells lying on the sea bed. The cells themselves
- * are drawn by the world; this page adds the title, the readout that names
- * the cell under the pointer, a button per cell for the keyboard, and the
- * lightbox a cell opens. Without WebGL the cells become a plain grid.
- */
 export function ArgoChallenges() {
-  const status = useWorldStatus();
-  const hovered = useSyncExternalStore(challengePointer.subscribe, challengePointer.hovered, () => -1);
-  const [active, setActive] = useState<number | null>(null);
-  const opening = useRef(0);
-
-  function open(index: number) {
-    window.clearTimeout(opening.current);
-    // A beat for the cell's glow to answer the press before the lightbox covers it.
-    opening.current = window.setTimeout(() => setActive(index), 80);
+  const { cylinder } = useSettings(argoSettings);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [position, setPosition] = useState(0);
+  const step = Math.round(position);
+  const motion = useRef({ position: 0, speed: 0, target: 0, held: false });
+  function setStep(next: number) {
+    Object.assign(motion.current, { target: next, speed: 0, held: false });
   }
 
-  const onPick = useEffectEvent(open);
-
+  useEffect(() => ticker.add("argo-cylinder", ({ delta, still }) => {
+    const m = motion.current;
+    if (m.held || zoom !== null || (m.position === m.target && !m.speed)) return;
+    if (still) {
+      m.position = m.target;
+      m.speed = 0;
+    } else {
+      const dt = Math.min(delta, 64) / 1000;
+      if (Math.abs(m.speed) > 1.4) {
+        // Freewheel with viscous drag, then catch the nearest detent.
+        const decay = Math.exp(-cylinder.friction * dt);
+        m.position += m.speed * (1 - decay) / cylinder.friction;
+        m.speed *= decay;
+        m.target = Math.round(m.position + m.speed * .19);
+      } else {
+        const rate = 8500 / cylinder.travel;
+        const x = m.position - m.target;
+        const decay = Math.exp(-rate * dt);
+        m.position = m.target + x * decay;
+        m.speed = 0;
+        if (Math.abs(m.position - m.target) < .001) m.position = m.target;
+      }
+    }
+    setPosition(m.position);
+  }), [cylinder, zoom]);
+  const selected = argoChallenges[((step % count) + count) % count];
   useEffect(() => {
-    const stop = challengePointer.onPick((index) => onPick(index));
-    return () => {
-      stop();
-      challengePointer.setFocused(-1);
-      window.clearTimeout(opening.current);
-    };
-  }, []);
-
-  const named = argoChallenges[hovered];
+    setStage({ challengeImage: selected?.image ?? "" });
+    return () => setStage({ challengeImage: "" });
+  }, [selected]);
+  const drum = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = drum.current;
+    if (root?.contains(document.activeElement)) {
+      root.querySelector<HTMLButtonElement>("[data-active=true]")?.focus({ preventScroll: true });
+    }
+  }, [step]);
+  const start = useRef<{ y: number; pointer: number; at: number; position: number } | null>(null);
+  const wheel = useRef({ at: -1000, force: 0 });
+  const drag = useRef(false);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (zoom !== null || (e.target instanceof Element && e.target.closest(".toolbox,dialog,input,textarea"))) return;
+      if (!["ArrowDown","ArrowUp","ArrowLeft","ArrowRight"].includes(e.key)) return;
+      e.preventDefault();
+      setStep(step + (["ArrowDown","ArrowRight"].includes(e.key) ? 1 : -1));
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [zoom, step]);
 
   return (
     <>
-      <div className="argo-challenges">
-        <h1 className="argo-challenges__title">{title}</h1>
-        <div className="argo-readout" data-shown={named !== undefined} aria-live="polite">
-          {named && (
-            <>
-              <span className="argo-readout__class" style={{ color: accent(named.theme.accent) }}>
-                {named.theme.label}
-              </span>
-              <span className="argo-readout__title">{named.title}</span>
-            </>
-          )}
-        </div>
-      </div>
-
-      <ul className={status === "failed" ? "argo-challenge-grid" : "sr-only"}>
-        {argoChallenges.map((challenge, index) => (
-          <li key={challenge.id}>
-            <button
-              type="button"
-              onFocus={() => challengePointer.setFocused(index)}
-              onBlur={() => challengePointer.setFocused(-1)}
-              onClick={() => open(index)}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- a small thumbnail that may come from the media bucket */}
-              {status === "failed" && <img src={challenge.image} alt="" loading="lazy" />}
-              <span>
-                {challenge.title} <small style={{ color: accent(challenge.theme.accent) }}>{challenge.theme.label}</small>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {active !== null && (
-        <Lightbox
-          images={images}
-          index={active}
-          onIndexChange={setActive}
-          onClose={() => setActive(null)}
-          title={title}
-          displayFont="var(--font-pavanam)"
-        />
-      )}
+    <div ref={drum} className="argo-drum" role="region" aria-label="Challenges" style={{
+      "--travel": cylinder.travel + "ms",
+    }}
+      onWheel={e => {
+        if (zoom !== null || e.ctrlKey || !e.deltaY) return;
+        const m = motion.current;
+        const w = wheel.current;
+        const dy = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 600 : 1);
+        const fresh = e.timeStamp - w.at > 170 || Math.sign(w.force) !== Math.sign(dy);
+        w.at = e.timeStamp;
+        if (fresh) w.force = 0;
+        const prior = Math.abs(w.force);
+        w.force += dy;
+        const direction = Math.sign(dy);
+        if (Math.abs(w.force) >= 225) {
+          const impulse = Math.min(22, (prior < 225 ? 4 : 0) + Math.abs(dy) * .022);
+          m.speed = direction * Math.min(22, Math.max(0, m.speed * direction) + impulse);
+          m.target = step + direction;
+        } else if (prior < 10 && Math.abs(w.force) >= 10) {
+          setStep(step + direction);
+        }
+      }}
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        const m = motion.current;
+        start.current = { y: e.clientY, pointer: e.pointerId, at: e.timeStamp, position: m.position };
+        drag.current = Math.abs(m.speed) > 1;
+        m.held = true;
+        m.speed = 0;
+      }}
+      onPointerMove={e => {
+        const origin = start.current;
+        if (origin?.pointer !== e.pointerId) return;
+        const dy = origin.y - e.clientY;
+        if (!drag.current && Math.abs(dy) < 7) return;
+        drag.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        motion.current.position = origin.position + dy / (e.currentTarget.clientHeight * .245);
+        setPosition(motion.current.position);
+      }}
+      onPointerCancel={() => { start.current = null; setStep(step); }}
+      onPointerUp={e => {
+        const origin = start.current;
+        if (origin?.pointer !== e.pointerId) return;
+        start.current = null;
+        const dy = origin.y - e.clientY;
+        const speed = dy / Math.max(45, e.timeStamp - origin.at);
+        const nudge = Math.abs(dy) > 24 && Math.round(origin.position) === step;
+        setStep(step + (nudge ? Math.sign(dy) : 0));
+        if (drag.current && Math.abs(speed) > .85) motion.current.speed = Math.max(-22, Math.min(22, speed * 7));
+      }}>
+      {argoChallenges.map((item, i) => {
+        const offset = ((i - step % count + count + Math.floor(count / 2)) % count) - Math.floor(count / 2);
+        const distance = offset + step - position;
+        const angle = Math.max(-90, Math.min(90, distance * cylinder.pitch));
+        const active = !offset;
+        return (
+          <button key={item.id} type="button" aria-current={active} tabIndex={active ? 0 : -1}
+            aria-hidden={Math.abs(offset) > 1} data-active={active}
+            style={{ "--turn": -angle + "deg",
+              opacity: Math.max(0, Math.cos(angle * Math.PI / 180)) ** 3.6,
+              filter: "blur(" + Math.min(5, Math.abs(distance) * 2.2).toFixed(2) + "px)",
+              pointerEvents: Math.abs(offset) <= 1 ? "auto" : "none",
+              transition: "none" }}
+            onClick={e => {
+              if (drag.current && e.detail !== 0) return;
+              if (!active) setStep(step + offset);
+              else if (item.image) setZoom(illustrated.indexOf(item));
+            }}>
+            <span>{item.theme.label}</span>
+            <small>{item.title}</small>
+          </button>
+        );
+      })}
+    </div>
+      {zoom !== null && <Lightbox images={photos} index={zoom} title="Challenges" onIndexChange={setZoom} onClose={() => setZoom(null)} />}
     </>
   );
 }

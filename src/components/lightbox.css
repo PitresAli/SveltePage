@@ -22,16 +22,23 @@ dialog.lightbox::backdrop { background: #000; }
 
 .lightbox__back {
   position: fixed;
-  top: var(--common-navigation-top);
+  top: 48px;
   left: 50%;
-  z-index: 2;
+  z-index: 10000;
   transform: translateX(-50%);
   filter: brightness(1.6) contrast(1.1);
+  transition: filter .3s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lightbox__back:hover { filter: brightness(2) contrast(1.2) drop-shadow(0 0 12px #fff9); }
+}
+@media (max-width: 640px) {
+  .lightbox__back { top: max(16px, env(safe-area-inset-top)); }
 }
 
 .lightbox__stage {
   position: absolute;
-  inset: calc(var(--common-navigation-top) + 38px) 0 0;
+  inset: 86px 0 0;
   box-sizing: border-box;
   margin: 0 clamp(16px, 2.5vw, 32px) clamp(16px, 2.5vh, 32px);
   padding: 24px clamp(24px, 4vw, 60px) 80px;
@@ -43,7 +50,7 @@ dialog.lightbox::backdrop { background: #000; }
   user-select: none;
 }
 
-.lightbox__frame { position: relative; overflow: hidden; width: 100%; height: 100%; cursor: zoom-in; touch-action: none; }
+.lightbox__frame { position: relative; width: 100%; height: 100%; cursor: zoom-in; touch-action: none; }
 .lightbox__stage[data-zoomed="true"] .lightbox__frame { cursor: grab; }
 .lightbox__stage[data-panning="true"] .lightbox__frame { cursor: grabbing; }
 
@@ -61,7 +68,7 @@ dialog.lightbox::backdrop { background: #000; }
 
 .lightbox__panel {
   position: absolute;
-  top: calc(var(--common-navigation-top) + 38px);
+  top: 86px;
   right: clamp(16px, 2.5vw, 32px);
   bottom: clamp(16px, 2.5vh, 32px);
   z-index: 1;
@@ -73,7 +80,8 @@ dialog.lightbox::backdrop { background: #000; }
   padding: clamp(52px, 8vh, 88px) clamp(28px, 3.5vw, 60px) clamp(28px, 4vh, 48px);
   overflow: hidden;
   border-radius: 0 20px 20px 0;
-  background: #101013;
+  background: rgb(12 12 16 / 0.45);
+  backdrop-filter: blur(32px) saturate(180%);
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.45);
 }
 
@@ -137,7 +145,7 @@ dialog.lightbox::backdrop { background: #000; }
   .lightbox__title { font-size: 1.75rem; }
 }
 
-@media (max-width: 700px), (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 800px) {
   dialog.lightbox { display: flex; flex-direction: column; overflow-y: auto; }
   .lightbox__stage {
     position: relative;
@@ -145,8 +153,8 @@ dialog.lightbox::backdrop { background: #000; }
     flex: none;
     height: min(var(--lightbox-mobile-height), 500px);
     min-height: 250px;
-    margin: calc(var(--common-navigation-top) + 56px) 16px 0;
-    padding: 0;
+    margin: 72px 16px 0;
+    padding: 24px 16px 64px;
   }
   .lightbox__panel {
     position: relative;
@@ -159,8 +167,7 @@ dialog.lightbox::backdrop { background: #000; }
     border-radius: 20px;
   }
   .lightbox__title { font-size: clamp(2rem, 8vw, 3rem); margin-bottom: 12px; }
-  .lightbox__text { flex: none; padding: 0; overflow: visible; margin-bottom: 12px; }
-  .lightbox__thumbnails button + button { margin-left: 6px; }
+  .lightbox__text { flex: none; max-height: 240px; margin-bottom: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

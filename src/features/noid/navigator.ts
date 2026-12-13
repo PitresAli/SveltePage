@@ -85,7 +85,7 @@ export function createNavigator(
   const count = images.length;
   const tickerId = `noid-navigator-${++instances}`;
   const focus = new Spring(0);
-  const hover = new Spring(0);
+  const hover = images.map(() => new Spring(0));
 
   let values = noidSettings.get();
   let layout: Layout = computeLayout({ ...values.geometry, decay: values.scroll.decay }, count);
@@ -95,8 +95,6 @@ export function createNavigator(
   let state = INITIAL_STATE;
   let selected = 0;
   let hovered = -1;
-  /** The cell the hover spring is acting on; it outlives `hovered` while the spring relaxes. */
-  let hoverCell = -1;
   let pending = -1;
   let panel = false;
   let pointer: { x: number; y: number } | null = null;
@@ -113,6 +111,9 @@ export function createNavigator(
 
   // Measured from the DOM on scroll and resize; everything per-frame works from these.
   let parallaxY = 0;
+  let focusY = 0;
+  let anchorOffset = 0;
+  let viewportTop = 0;
   let writtenParallaxY = Number.NaN;
   let stackLeft = 0;
   let stackTop = 0;
@@ -226,9 +227,10 @@ export function createNavigator(
     // Where the stack's top must be for `target` to sit on the focus line.
     const top = viewHeight * scroll.focusLine - target * scale;
     // The stack is centred in its viewport by CSS; this is the offset from there.
-    parallaxY = top - viewHeight / 2 + stackHeight / 2;
+    focusY = viewHeight * scroll.focusLine;
+    viewportTop = viewportRect.top;
+    anchorOffset = focusY - viewHeight / 2 + stackHeight / 2;
     stackLeft = viewportRect.left;
-    stackTop = viewportRect.top + top;
 
     // The info panel is fixed to the screen, so it waits for the first cell to
     // show (its top is cut off above the track) and retires before the closing copy.
@@ -270,9 +272,14 @@ export function createNavigator(
   /** Lay the cells out for the current spring values. */
   function arrange() {
     const { minHeight, maxHeight, decay } = layout;
+    const position = Math.max(0, Math.min(count - 1, focus.current));
+    const a = Math.floor(position);
+    const b = Math.min(count - 1, a + 1);
+    const t = position - a;
     let growth = 0;
     for (let i = 0; i < count; i++) {
-      const act = Math.max(decay ** Math.abs(i - focus.current), i === hoverCell ? hover.current : 0, 0);
+      const light = (1 - t) * decay ** Math.abs(i - a) + t * decay ** Math.abs(i - b);
+      const act = light + (1 - light) * hover[i].current * 0.36;
       const height = minHeight + act * (maxHeight - minHeight);
       activity[i] = act;
       heights[i] = height * openness[i];
@@ -284,6 +291,11 @@ export function createNavigator(
       tops[i] = y;
       y += heights[i];
     }
+    // Track the actual artwork centres as neighbours expand and contract.
+    const center = (i: number) => tops[i] + (heights[i] + layout.slant) / 2;
+    const shift = ((1 - t) * center(a) + t * center(b)) * stackWidth / STACK_WIDTH;
+    parallaxY = anchorOffset - shift;
+    stackTop = viewportTop + focusY - shift;
   }
 
   function hit(x: number, y: number) {
@@ -301,12 +313,7 @@ export function createNavigator(
   function setHovered(next: number) {
     if (next === hovered) return;
     hovered = next;
-    if (next === -1) {
-      hover.target = 0;
-    } else {
-      hoverCell = next;
-      hover.target = 1;
-    }
+    hover.forEach((spring, i) => { spring.target = i === next ? 1 : 0; });
     redraw();
   }
 
@@ -390,8 +397,11 @@ export function createNavigator(
     if (measureDue) measure();
 
     const { scroll } = values;
-    const focusAtRest = focus.step(tick.delta, scroll.springStiffness, scroll.springDamping, getDevice().isMobile ? 0.02 : 0.01);
-    const hoverAtRest = hover.step(tick.delta, scroll.hoverStiffness, 1, 0.01);
+    const focusAtRest = focus.step(tick.delta, scroll.springStiffness, scroll.springDamping, 0.001);
+    let hoverAtRest = true;
+    for (const spring of hover) {
+      if (!spring.step(tick.delta, scroll.hoverStiffness, 1, 0.002)) hoverAtRest = false;
+    }
     const openingDone = stepOpening(tick.timestamp);
     let atRest = focusAtRest && hoverAtRest && openingDone;
 

@@ -307,7 +307,7 @@
 }
 [data-mode="widescreen"] .projects-info__year { margin-bottom: 19px; }
 
-/* Tablet: in the bottom right corner, on a soft pane. */
+/* Tablet: in the bottom right corner. */
 [data-mode="tablet"] > .projects__frame > .projects-info {
   right: 0;
   bottom: var(--info-bottom);
@@ -318,8 +318,7 @@
   justify-self: end;
   width: min(100%, 40rem);
   padding: 16px 18px 18px;
-  border-radius: 14px;
-  backdrop-filter: blur(12px);
+
 }
 [data-mode="tablet"] .projects-info__title { font-size: calc(clamp(3rem, 5.5vw, 4.6rem) * var(--title-scale)); }
 [data-mode="tablet"] .projects-info__year {
@@ -360,3 +359,22 @@
   .projects-info__entry[data-state], .projects-info { animation-duration: 1ms; animation-delay: 0s; }
   .cover-slot, .cover-slot[data-spotlight], .cover, .cover__turn { transition: none; }
 }
+
+/* Counter-rotate the projection while the foil and spindle turn beneath it. */
+.cover__exposure {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 82%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(calc(-1 * var(--disc-axis) - var(--rotation, 0deg)));
+  mask-image: radial-gradient(closest-side, transparent 12%, #000 29% calc(100% - var(--feather)), transparent 99%);
+  mix-blend-mode: screen;
+  opacity: var(--exposure);
+  animation: disc-expose ease-in-out both;
+}
+.cover__exposure[data-spin=true] { transform: translate(-50%, -50%) rotate(calc(-1 * var(--disc-axis))); }
+@keyframes disc-expose { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cover__exposure { animation-name: none; } }

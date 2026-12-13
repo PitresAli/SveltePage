@@ -150,7 +150,7 @@
 }
 .home__nav a[data-corner="TL"] { top: 0; left: 0; }
 /* The top-right corner belongs to the toolbox, so this name sits beside it. */
-.home__nav a[data-corner="TR"] { top: 0; right: 3.75rem; }
+.home__nav a[data-corner="TR"] { top: 0; right: 0; }
 .home__nav a[data-corner="BL"] { bottom: 0; left: 0; }
 .home__nav a[data-corner="BR"] { right: 0; bottom: 0; }
 .home__nav a:focus-visible {
@@ -161,18 +161,25 @@
 }
 
 @media (hover: none), (any-pointer: coarse), (max-width: 639px) {
+  /* Original highlights are 340 x 245 at a 400px eclipse height. */
+  .home__scene { --touch-eclipse: min(var(--eclipse-size), 59vw, 44svh); }
+  /* Three of the four renders are opaque. Fade out the additive light
+     before their black margins, while keeping desktop compositing intact. */
+  .home__eclipse { mask-image: radial-gradient(ellipse closest-side, #000 94%, transparent 101%); }
+  .home__eclipse-glow { mask: center / contain no-repeat; }
+  .home__corner { mask-image: radial-gradient(ellipse farthest-side at var(--origin), black 78%, transparent 100%); }
   .home__corner {
-    width: min(50vw, 48svh, 340px);
+    width: calc(var(--touch-eclipse) * .85);
     transition-duration: min(var(--corner-fade), 180ms);
   }
   .home__corner img { width: 100%; }
-  .home__centre { --eclipse-height: min(var(--eclipse-size), 59vw, 44svh); }
-  .home__label { font-size: calc(min(9vw, 8svh) * var(--label-size)); transition-duration: min(var(--label-fade), 160ms); }
+  .home__centre { --eclipse-height: var(--touch-eclipse); }
+  .home__label, .home__curved { display: none; }
   .home__nav a {
     display: grid;
     place-items: center;
     min-height: 48px;
-    font-size: clamp(0.9rem, 4vw, 1.15rem);
+    font-size: calc(clamp(1.25rem, 5.8vw, 2rem) * var(--label-size));
     transition: opacity 180ms ease;
     -webkit-tap-highlight-color: transparent;
     color: rgb(255 255 255 / 0.86);
@@ -181,7 +188,7 @@
   }
   /* Level with the toolbox, which is 48px tall. */
   .home__nav a[data-corner="TL"],
-  .home__nav a[data-corner="TR"] { top: calc(var(--common-navigation-top) - max(1rem, env(safe-area-inset-top))); }
+  .home__nav a[data-corner="TR"] { top: 1.6rem; }
 }
 
 .home[data-fallback="true"] .home__nav a { color: white; pointer-events: auto; }

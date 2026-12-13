@@ -1,6 +1,7 @@
 "use client";
 
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef } from "react";
+import { BackButton } from "@/components/back-button";
 import type { ContactItem } from "@/lib/content";
 
 const opensInPlace = (href: string) => /^(mailto:|tel:)/i.test(href);
@@ -11,47 +12,6 @@ export function openContact(href: string) {
   else window.open(href, "_blank", "noopener,noreferrer");
 }
 
-function DialogBody({ item, onClose }: { item: ContactItem; onClose: () => void }) {
-  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
-
-  async function copyValue() {
-    try {
-      await navigator.clipboard.writeText(item.copyValue);
-      setCopy("copied");
-    } catch {
-      // Clipboard access can be refused; the value stays on screen to select by hand.
-      setCopy("failed");
-    }
-  }
-
-  return (
-    <>
-      <strong id="contact-dialog-title">{item.label}</strong>
-      <div className="contact-dialog__value">{item.copyValue}</div>
-      <button type="button" onClick={copyValue} aria-live="polite">
-        {copy === "copied" ? "Copied" : "Copy to clipboard"}
-      </button>
-      {copy === "failed" && <small role="status">Copy blocked. Select the text above to copy it manually.</small>}
-      <a
-        href={item.href}
-        target={opensInPlace(item.href) ? undefined : "_blank"}
-        rel="noopener noreferrer"
-        onClick={onClose}
-      >
-        {item.href.startsWith("mailto:") ? "Open mail app" : item.href.startsWith("tel:") ? "Call" : "Open directly"}
-      </a>
-      <button type="button" className="contact-dialog__close" onClick={onClose}>
-        Close
-      </button>
-    </>
-  );
-}
-
-/**
- * The copy-or-open dialog for one contact. A modal `<dialog>`, so the browser
- * traps focus inside it, closes it on Escape and returns focus to the word
- * that opened it.
- */
 export function ContactDialog({ item, onClose }: { item: ContactItem | null; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -70,9 +30,10 @@ export function ContactDialog({ item, onClose }: { item: ContactItem | null; onC
   return (
     <dialog ref={dialog} className="contact-dialog" aria-labelledby="contact-dialog-title" onCancel={onClose} onClick={onBackdrop}>
       {item && (
-        <div className="contact-dialog__card">
-          <DialogBody key={item.href} item={item} onClose={onClose} />
-        </div>
+        <>
+          <BackButton label="Back" onClick={onClose} />
+          <p id="contact-dialog-title">{item.label}: <span>{item.copyValue}</span></p>
+        </>
       )}
     </dialog>
   );

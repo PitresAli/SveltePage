@@ -85,6 +85,7 @@ collections:
         - { name: visible, label: Show in project carousel, widget: boolean, default: true }
         - name: images
           label: Project images
+          hint: The first image appears on the selected disc.
           widget: list
           min: 1
           field: { name: image, label: Image, widget: image }
@@ -171,8 +172,9 @@ collections:
       file: src/lib/content/argo.json
       fields:
       - { name: title, label: Page title, widget: string }
+      - { name: overview, label: Mission paragraphs, widget: text }
       - { name: statement, label: Project statement, widget: text }
-      - { name: displayCount, label: Challenge cells shown, widget: number, value_type: int, min: 6, max: 16, hint: "Set this to the number of challenge entries to show, up to 16." }
+      - { name: displayCount, label: Challenges on the cylinder, widget: number, value_type: int, min: 6, max: 16, hint: "Set this to the number of challenge entries to show, up to 16." }
       - name: sections
         label: Page sections
         widget: list
@@ -210,13 +212,13 @@ collections:
         - { name: body, label: Description, widget: markdown }
 
   - name: argo-designs
-    label: ARGO decisions and designs
+    label: ARGO design decisions
     media_folder: /public/uploads/argo/designs
     public_folder: /uploads/argo/designs
     files:
     - name: argo-designs
-      label: Design decisions
-      preview_path: projects/argo
+      label: Decisions in Challenges
+      preview_path: projects/argo/challenges
       file: src/lib/content/argo-designs.json
       fields:
       - name: items
@@ -239,7 +241,7 @@ collections:
     files:
     - name: argo-log
       label: Build log entries
-      preview_path: projects/argo
+      preview_path: projects/argo/log
       file: src/lib/content/argo-log.json
       fields:
       - name: items
@@ -251,6 +253,12 @@ collections:
         - { name: title, label: Title, widget: string }
         - { name: date, label: Date, widget: datetime, type: date, required: false }
         - { name: image, label: Image, widget: image, required: false }
+        - name: images
+          label: More images in this log
+          hint: The cover appears first. Drag these images to change their order.
+          widget: list
+          required: false
+          field: { name: image, label: Image, widget: image }
         - { name: body, label: Log entry, widget: markdown }
 
   - name: interface
@@ -272,16 +280,6 @@ collections:
         widget: list
         min: 1
         field: { name: image, label: Image, widget: image }
-      - name: gridOptions
-        label: Gallery interaction settings
-        widget: object
-        fields:
-        - { name: seam, label: Seam blend, widget: number, min: 1, max: 16, step: 0.5 }
-        - { name: radius, label: Corner rounding, widget: number, min: 0, max: 40, step: 1 }
-        - { name: bevel, label: Bevel width, widget: number, min: 4, max: 40, step: 1 }
-        - { name: lift, label: Hover depth, widget: number, min: 0, max: 24, step: 1 }
-        - { name: shadow, label: Neighbor shadow, widget: number, min: 0, max: 0.5, step: 0.01 }
-
   - name: contact
     label: Contact
     files:
@@ -304,7 +302,7 @@ collections:
           - { name: label, label: Label, widget: string }
           - { name: text, label: Display text, widget: string }
           - { name: href, label: Destination URL, widget: string, pattern: ['^(https?://|mailto:|tel:)', 'Use a secure web, email, or telephone link.'] }
-          - { name: copyValue, label: Optional text to copy first, widget: string, required: false }
+          - { name: copyValue, label: Text to show in the detail view (leave blank for a direct link), widget: string, required: false }
         - name: mobile
           label: Mobile links
           widget: list
@@ -315,7 +313,7 @@ collections:
           - { name: label, label: Label, widget: string }
           - { name: text, label: Display text, widget: string }
           - { name: href, label: Destination URL, widget: string, pattern: ['^(https?://|mailto:|tel:)', 'Use a secure web, email, or telephone link.'] }
-          - { name: copyValue, label: Optional text to copy first, widget: string, required: false }
+          - { name: copyValue, label: Text to show in the detail view (leave blank for a direct link), widget: string, required: false }
 
   - name: experimental-projects
     label: Experimental projects

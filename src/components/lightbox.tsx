@@ -1,9 +1,13 @@
 "use client";
 
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import { Inter, Italiana } from "next/font/google";
 import { BackButton } from "./back-button";
 import { LoadingLogo } from "./loading-logo";
 import "./lightbox.css";
+
+const display = Italiana({ subsets: ["latin"], weight: "400", display: "swap" });
+const body = Inter({ subsets: ["latin"], display: "swap" });
 
 export type LightboxImage = {
   src: string;
@@ -40,8 +44,8 @@ export function Lightbox({
   onClose,
   title = "Gallery",
   loop = false,
-  displayFont = "var(--heading-font)",
-  bodyFont = "var(--font-body)",
+  displayFont = display.style.fontFamily,
+  bodyFont = body.style.fontFamily,
   panelWidth = 33,
   mobileStageHeight = 50,
 }: {

@@ -1,12 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { argoPageTitles } from "@/lib/content";
 import { PageChrome } from "@/components/page-header";
 import { useNavigation, usePageReady } from "@/components/navigation";
 import { SceneGrade } from "@/components/scene-grade";
 import { getDevice } from "@/lib/render/device";
-import { type SceneStatus, useScene } from "@/lib/render/use-scene";
+import { useScene } from "@/lib/render/use-scene";
 import { useSettings } from "@/lib/toolbox/settings";
 import { argoGrade, argoSettings, argoToolbox } from "./settings";
 import { createArgoWorld } from "./world/scene";
@@ -15,11 +16,6 @@ import "./argo.css";
 
 /** Where the hub's last slide is, which is where a section's back star leads. */
 const HUB_SECTIONS = "/projects/argo?slide=3";
-
-const WorldStatus = createContext<SceneStatus>("pending");
-
-/** Whether the world behind the page is drawing; pages with content that lives in it need to know. */
-export const useWorldStatus = () => use(WorldStatus);
 
 /**
  * Everything the four ARGO pages share: the underwater world, which stays
@@ -68,6 +64,7 @@ export function ArgoShell({ children }: { children: ReactNode }) {
   return (
     <div
       className="argo"
+      data-page={page}
       style={{
         "--argo-bg-top": colors.bgTop,
         "--argo-bg-bottom": colors.bgBottom,
@@ -87,6 +84,7 @@ export function ArgoShell({ children }: { children: ReactNode }) {
       </SceneGrade>
 
       <PageChrome
+        title={page === "hub" ? undefined : argoPageTitles[page]?.toLowerCase()}
         toolboxTitle="ARGO toolbox"
         settings={argoToolbox}
         href={page === "hub" ? "/projects" : HUB_SECTIONS}
@@ -95,7 +93,7 @@ export function ArgoShell({ children }: { children: ReactNode }) {
 
       <main className="argo__content" data-page={page} data-leaving={leaving === pathname}>
         <div key={pathname} className="argo__route">
-          <WorldStatus value={status}>{children}</WorldStatus>
+          {children}
         </div>
       </main>
     </div>

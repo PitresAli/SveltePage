@@ -4,6 +4,7 @@ import { type Device, getDevice } from "@/lib/render/device";
 import type { Tick } from "@/lib/render/ticker";
 import type { Scene } from "@/lib/render/use-scene";
 import { rgb } from "@/lib/toolbox/schema";
+import { surfaceStars } from "./surface-stars";
 import { createBloom } from "./bloom";
 import * as glsl from "./earth-shaders";
 import { createLiquidField } from "./liquid-field";
@@ -61,14 +62,10 @@ function connectionSpeed(): "slow" | "medium" | "fast" {
   return type === "3g" ? "medium" : "fast";
 }
 
-/**
- * Which earth textures to download: 1K on low-quality devices and slow
- * connections, 4K only on a capable desktop, 2K otherwise. His "Texture data"
- * setting can force a tier, but a phone or tablet never gets 4K.
- */
+/** Pick the first download. Automatic mode refines it after the first frame. */
 export function textureTier(setting: ContactValues["planet"]["textureQuality"], device: Device): TextureTier {
   const capable = !device.isMobile && !device.isLowEnd && !device.hasTouch;
-  if (setting !== "auto") return setting === "high" && !capable ? "balanced" : setting;
+  if (setting !== "auto") return setting;
   const speed = connectionSpeed();
   if (speed === "slow" || device.quality === "low") return "low";
   return device.quality === "high" && capable && speed === "fast" ? "high" : "balanced";
@@ -288,9 +285,10 @@ export async function createEarthScene(
   // aborted meanwhile never leaves a second renderer on the canvas.
   const loader = new THREE.TextureLoader();
   const initial = contactSettings.get();
+  const names = ["daymap", "nightmap", "clouds", "normal_map", "specular_map"];
   const [textures] = await Promise.all([
     Promise.all(
-      ["daymap", "nightmap", "clouds", "normal_map", "specular_map"].map((name) => loader.loadAsync(texturePath(tier, name))),
+      names.map((name) => loader.loadAsync(texturePath(tier, name))),
     ),
     // Also warms the cache, so the words are built before the first frame.
     loadOutlineFont(outlineFontUrl(initial.text.fontFamily, initial.text.fontWeight)),
@@ -371,7 +369,8 @@ export async function createEarthScene(
   };
   const sphere = new THREE.SphereGeometry(RADIUS, SEGMENTS, SEGMENTS);
   const earthMesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(sphere, earthMaterial);
-  tiltGroup.add(earthMesh);
+  const surface = surfaceStars(RADIUS, signal, () => { needsRender = true; });
+  tiltGroup.add(earthMesh, surface.points);
 
   // ── Clouds ──
   const cloudUniforms = {
@@ -459,6 +458,36 @@ export async function createEarthScene(
   let regionsDirty = true;
   let regionsSentAt = 0;
   let needsRender = true;
+  let upgrading = false;
+  let pixelRatio = 1;
+
+  async function refineTextures() {
+    const connection = "connection" in navigator ? navigator.connection as { saveData?: boolean } : null;
+    if (initial.planet.textureQuality !== "auto" || connection?.saveData) return;
+    const limit = renderer.capabilities.maxTextureSize;
+    const target = limit >= 4096 ? "high" : limit >= 2048 ? "balanced" : "low";
+    if (tier === "high" || target === "low") return;
+    // Replace one map at a time to keep the globe interactive during the upgrade.
+    for (const index of [1, 0, 2, 3, 4]) {
+      if (signal.aborted) return;
+      const path = texturePath(target, names[index]);
+      if (path === texturePath(tier, names[index])) continue;
+      const next = await loader.loadAsync(path).catch(() => null);
+      if (!next) continue;
+      if (signal.aborted) { next.dispose(); return; }
+      next.anisotropy = maxAnisotropy;
+      switch (index) {
+        case 0: earthMaterial.map = next; break;
+        case 1: earthMaterial.emissiveMap = next; break;
+        case 2: cloudMaterial.alphaMap = earthUniforms.tClouds.value = next; break;
+        case 3: earthMaterial.normalMap = next; break;
+        case 4: earthMaterial.roughnessMap = next; break;
+      }
+      textures[index].dispose();
+      textures[index] = next;
+      needsRender = true;
+    }
+  }
   /** Scales and slides the finished picture so the words stay on screen (see `solveFit`). */
   const fit = new THREE.Matrix4();
   const point = new THREE.Vector3();
@@ -575,7 +604,8 @@ export async function createEarthScene(
     sunDirection.value.copy(sunLight.position).normalize();
 
     earthUniforms.uTerminatorWidth.value = planet.dayNightBlend;
-    earthUniforms.uNightIntensity.value = maps.nightEmissive * 2.5;
+    earthUniforms.uNightIntensity.value = maps.nightEmissive *
+      (values.surface.source === "stars" ? 0 : values.surface.source === "hybrid" ? .32 : 2.5);
     earthUniforms.uBrightness.value = maps.brightness;
     earthUniforms.uContrast.value = maps.contrast;
     earthUniforms.uDayVibrancy.value = maps.dayVibrancy;
@@ -619,6 +649,7 @@ export async function createEarthScene(
     const earthRotation = degToRad(values.planet.rotationY) + spinEarth;
     const cloudOffset = degToRad(values.clouds.rotation) + spinClouds;
     earthMesh.rotation.y = earthRotation;
+    surface.points.rotation.y = earthRotation;
     cloudsMesh.rotation.y = earthRotation + cloudOffset;
     earthUniforms.uCloudRotation.value = cloudOffset;
   }
@@ -711,21 +742,20 @@ export async function createEarthScene(
   /** Tell the page where the words are, with his small optical allowance around the glyphs. */
   function sendRegions() {
     regionsDirty = false;
-    if (!textGroup.visible) return link.onRegions([]);
-    link.onRegions(
-      lines.map((line) => {
-        const { box, outline } = measure(line, line.hover);
-        return {
-          outline,
-          box: {
-            left: Math.max(0, box.left - 0.012),
-            top: Math.max(0, box.top - 0.015),
-            right: Math.min(1, box.right + 0.012),
-            bottom: Math.min(1, box.bottom + 0.015),
-          },
-        };
-      }),
-    );
+    const regions = !textGroup.visible ? [] : lines.map((line) => {
+      const { box, outline } = measure(line, line.hover);
+      return {
+        outline,
+        box: {
+          left: Math.max(0, box.left - 0.012),
+          top: Math.max(0, box.top - 0.015),
+          right: Math.min(1, box.right + 0.012),
+          bottom: Math.min(1, box.bottom + 0.015),
+        },
+      };
+    });
+    surface.shade(regions);
+    link.onRegions(regions);
   }
 
   /** The camera for a globe of `size`, with the fit applied. */
@@ -861,6 +891,7 @@ export async function createEarthScene(
       device = getDevice();
       applySettings();
     }
+    surface.update(values.surface, tick.elapsed, pixelRatio);
     if (link.keepOut !== keepOut) {
       keepOut = link.keepOut;
       layoutDirty = true;
@@ -907,7 +938,7 @@ export async function createEarthScene(
         time: tick.elapsed * 0.001,
       });
     const sunSweeping = textGroup.visible && sun.enabled && Math.abs(sun.speed) > 0.0001;
-    const ambient = liquidMoved || (!tick.still && (spinning || sunSweeping));
+    const ambient = liquidMoved || (!tick.still && (spinning || sunSweeping || (surface.points.visible && values.surface.speed > 0)));
 
     const wordsAnimating = updateTextUniforms(tick);
 
@@ -934,8 +965,10 @@ export async function createEarthScene(
     needsRender = false;
 
     renderer.render(scene, camera);
+    if (!upgrading) { upgrading = true; void refineTextures(); }
     const layers = [
       { object: earthMesh, amount: bloomAmounts.planet },
+      { object: surface.points, amount: bloomAmounts.surface },
       { object: cloudsMesh, amount: bloomAmounts.clouds },
       { object: atmosphereMesh, amount: bloomAmounts.atmosphere },
       { object: textGroup, amount: bloomAmounts.text },
@@ -954,11 +987,13 @@ export async function createEarthScene(
       width = nextWidth;
       height = nextHeight;
       renderer.setSize(width, height, false);
+      pixelRatio = width / (canvas.clientWidth || width || 1);
       layoutDirty = true;
     },
     dispose() {
       textVersion++;
       disposeLines();
+      surface.dispose();
       sphere.dispose();
       atmosphereGeometry.dispose();
       for (const material of [earthMaterial, cloudMaterial, atmosphereMaterial]) material.dispose();

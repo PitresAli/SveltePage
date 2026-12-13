@@ -32,7 +32,7 @@ export type Arc = {
 export function modeFor({ width, height }: Size): Mode {
   // A phone on its side is wide but far too short for the arc-on-top layouts:
   // it gets the desktop arrangement, scaled down like a small desktop window.
-  if (width >= WIDESCREEN_MIN_WIDTH || (width > height && height < 560)) return "widescreen";
+  if (width >= WIDESCREEN_MIN_WIDTH || (width > height * 1.12)) return "widescreen";
   return width < 768 ? "phone" : "tablet";
 }
 

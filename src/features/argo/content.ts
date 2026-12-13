@@ -73,10 +73,12 @@ const logEntries = argoLogItems.map((item) => {
   const date = parseDate(item.date || item.id);
   return {
     key: item.key,
+    images: item.images,
     title: item.title,
     image: item.image,
     date,
     dateLabel: date ? dateLabel(date) : "UNDATED",
+    summaryHtml: renderMarkdownBlock(item.body.trim().split(/\n\s*\n/)[0]),
     bodyHtml: renderMarkdownBlock(item.body),
   };
 });

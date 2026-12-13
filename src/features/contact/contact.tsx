@@ -31,7 +31,7 @@ const link: SceneLink = { items: ITEMS.desktop, hovered: -1, covered: true, keep
 
 const subscribeNever = () => () => {};
 
-const labelFor = (item: ContactItem) => (item.copyValue.trim() ? `Contact via ${item.label}` : `Open ${item.label}`);
+const labelFor = (item: ContactItem) => (item.copyValue?.trim() ? `Contact via ${item.label}` : `Open ${item.label}`);
 
 function Stars({ bloom }: { bloom: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -182,7 +182,7 @@ export function Contact() {
 
   function open(item: ContactItem) {
     setHovered(-1);
-    if (item.copyValue.trim()) setActive(item);
+    if (item.copyValue?.trim()) setActive(item);
     else openContact(item.href);
   }
 
@@ -201,7 +201,7 @@ export function Contact() {
       <div className="contact__reveal" data-visible={!covered}>
         <SceneGrade settings={contactGrade} className="contact__scene">
           {stars.enabled && <Stars bloom={device.quality !== "low" && bloom.stars > 0} />}
-          {planet.enabled && textures && <Globe key={textures.tier} tier={textures.tier} onStatus={setGlobeStatus} />}
+          {planet.enabled && textures && <Globe key={textures.key} tier={textures.tier} onStatus={setGlobeStatus} />}
 
           <section
             ref={stage}
@@ -284,9 +284,9 @@ export function Contact() {
                       <feFuncG type="linear" slope="1.25" intercept="-0.05" />
                       <feFuncB type="linear" slope="1.25" intercept="-0.05" />
                     </feComponentTransfer>
-                    <feGaussianBlur stdDeviation="3" />
+                    <feGaussianBlur stdDeviation={3 + bloom[layer] * .35} />
                     <feComponentTransfer>
-                      <feFuncA type="linear" slope={Math.min(1, bloom[layer] / 2)} />
+                      <feFuncA type="linear" slope={bloom[layer] / 2} />
                     </feComponentTransfer>
                     <feBlend in2="SourceGraphic" mode="screen" />
                   </filter>

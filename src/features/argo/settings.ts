@@ -285,95 +285,13 @@ export const argoSettings = createSettings(
     ),
 
     // ── Challenges ──
-    cells: section(
-      "Layout & geometry",
-      {
-        maxRadius: slider("Cell size (radius)", d.challenges.maxRadius, 80, 320, 2),
-        spacing: slider("Cell spacing", d.challenges.spacing, 0.8, 1.5, 0.01),
-        gap: slider("Cell gap", d.challenges.gap, 0, 50, 1),
-        smoothness: slider("Organic smoothness", d.challenges.smoothness, 10, 120, 1),
-        offsetY: slider("Vertical offset (Y)", d.challenges.offsetY, -1, 1, 0.01),
-        offsetX: slider("Horizontal offset (X)", d.challenges.offsetX, -1.5, 1.5, 0.01),
-        // added
-        fitWidth: slider("Width used (landscape)", 0.84, 0.4, 1, 0.01),
-        fitHeight: slider("Height used (landscape)", 0.66, 0.3, 1, 0.01),
-        fitWidthPortrait: slider("Width used (portrait)", 0.88, 0.4, 1, 0.01),
-        fitHeightPortrait: slider("Height used (portrait)", 0.76, 0.3, 1, 0.01),
-        reveal: slider("Reveal speed", 0.045, 0.01, 0.4, 0.005),
-        stagger: slider("Reveal stagger", 0.09, 0, 0.3, 0.01),
-      },
-      "Challenges",
-    ),
-    layer: section(
-      "3D seabed placement",
-      {
-        positionX: slider("Position X", d.challenges.layerPositionX, -5, 5, 0.05),
-        positionY: slider("Position Y", d.challenges.layerPositionY, -5, 5, 0.05),
-        positionZ: slider("Position Z", d.challenges.layerPositionZ, -8, 4, 0.05),
-        rotationX: slider("Tilt X", d.challenges.layerRotationX, -89, 89, 1),
-        rotationY: slider("Tilt Y", d.challenges.layerRotationY, -89, 89, 1),
-        rotationZ: slider("Rotation Z", d.challenges.layerRotationZ, -180, 180, 1),
-        scaleX: slider("Scale X", d.challenges.layerScaleX, 0.25, 3, 0.01),
-        scaleY: slider("Scale Y", d.challenges.layerScaleY, 0.25, 3, 0.01),
-      },
-      "Challenges",
-    ),
-    cellLook: section(
-      "Illumination & color",
-      {
-        brightness: slider("Image brightness", d.challenges.brightness, 0.5, 4, 0.05),
-        contrast: slider("Contrast", d.challenges.contrast, 0.5, 2.5, 0.02),
-        saturation: slider("Saturation", d.challenges.saturation, 0, 3, 0.05),
-        ambient: slider("Ambient glow", d.challenges.ambient, 0, 1, 0.01),
-        fogBlend: slider("Underwater fog blend", d.challenges.fogBlend, 0, 1, 0.01),
-        tintStrength: slider("Theme tint strength", d.challenges.tintStrength, 0, 1, 0.02),
-      },
-      "Challenges",
-    ),
-    cellCaustics: section(
-      "Caustics on the cells",
-      {
-        enabled: toggle("Enabled", d.challenges.causticEnabled),
-        color: color("Color", d.challenges.causticColor),
-        intensity: slider("Caustic intensity", d.challenges.causticIntensity, 0, 4, 0.05),
-        stretchX: slider("Stretch X", d.challenges.causticStretchX, 0.1, 5, 0.01),
-        stretchY: slider("Stretch Y", d.challenges.causticStretchY, 0.1, 5, 0.01),
-        speed: slider("Speed", d.challenges.causticSpeed, 0, 3, 0.01),
-        scale: slider("Pattern scale", d.challenges.causticScale, 0.25, 6, 0.01),
-        flow: slider("Cross-wave flow", d.challenges.causticFlow, 0, 4, 0.01),
-        sharpness: slider("Focus sharpness", d.challenges.causticSharpness, 0.2, 8, 0.01),
-        pulseAmount: slider("Pulse amount", d.challenges.causticPulseAmount, 0, 0.9, 0.01),
-        pulsePeriod: slider("Pulse period", d.challenges.causticPulsePeriod, 3, 30, 0.5),
-        normalStrength: slider("Normal strength", d.challenges.causticNormalStrength, 0.1, 4, 0.01),
-        surfaceAmplitude: slider("Surface amplitude", d.challenges.causticSurfaceAmplitude, 0.1, 3, 0.01),
-        depth: slider("Projection depth", d.challenges.causticDepth, 0.5, 8, 0.01),
-        waterIor: slider("Water IOR", d.challenges.causticWaterIor, 1.01, 1.6, 0.001),
-        sunX: slider("Sun X", d.challenges.causticSunX, -1, 1, 0.01),
-        sunY: slider("Sun Y", d.challenges.causticSunY, -1, 1, 0.01),
-        sunSize: slider("Sun size", d.challenges.causticSunSize, 0.05, 3, 0.01),
-        focusThreshold: slider("Focus threshold", d.challenges.causticFocusThreshold, 0.2, 6, 0.01),
-        focusRange: slider("Focus range", d.challenges.causticFocusRange, 0.05, 6, 0.01),
-        haloStrength: slider("Soft halo", d.challenges.causticHaloStrength, 0, 0.8, 0.01),
-        absorption: slider("Absorption", d.challenges.causticAbsorption, 0, 1.5, 0.01),
-      },
-      "Challenges",
-    ),
-    rim: section(
-      "Border rim & hover",
-      {
-        width: slider("Rim width", d.challenges.rimWidth, 0.02, 0.3, 0.005),
-        intensity: slider("Rim intensity", d.challenges.rimIntensity, 0, 3, 0.05),
-        hoverGlow: slider("Hover glow", d.challenges.hoverGlow, 0, 3, 0.05),
-        hoverScale: slider("Hover scale", d.challenges.hoverScale, 1, 1.25, 0.01),
-        edgeSoftness: slider("Edge softness", d.challenges.edgeSoftness, 0.005, 0.1, 0.005),
-        discOpacity: slider("Disc opacity", d.challenges.discOpacity, 0.1, 1, 0.01),
-        // added
-        hoverSpeed: slider("Hover response", 0.2, 0.02, 1, 0.01),
-      },
-      "Challenges",
-    ),
-
-    // ── Pages (challenges title, designs and log) ──
+    cylinder: section("Challenge cylinder", {
+      beam: slider("Beam light", 0.31, 0, 1),
+      image: slider("Image light", 0.36, 0, 1),
+      pitch: slider("Depth angle", 49, 40, 65, 1),
+      friction: slider("Spin resistance", 1.85, .75, 4, .05),
+      travel: slider("Rotation (ms)", 820, 150, 1400, 10),
+    }, "Pages"),
     pages: section(
       // added
       "Page type",
@@ -385,43 +303,12 @@ export const argoSettings = createSettings(
       },
       "Pages",
     ),
-    designs: section(
-      // added
-      "Designs carousel",
-      {
-        width: slider("Content width (px)", 960, 560, 1400, 10),
-        imageHeight: slider("Image height (% of screen)", 64, 30, 90, 1, 56),
-        radius: slider("Image corner radius (px)", 6, 0, 40, 1),
-        arrow: slider("Arrow size (px)", 56, 36, 96, 1, 48),
-        fade: slider("Change fade (ms)", 320, 0, 1500, 10),
-      },
-      "Pages",
-    ),
     log: section(
       // added
       "Build log",
       {
-        width: slider("Content width (px)", 920, 560, 1400, 10),
-        thumb: slider("Thumbnail size (px)", 190, 80, 320, 2, 130),
-        spacing: slider("Space between entries (rem)", 2.2, 0.5, 5, 0.1, 1.8),
-        highlight: slider("Glass highlight bias", 0.75, 0, 1.5, 0.01),
-      },
-      "Pages",
-    ),
-    glass: section(
-      "Log · glass thumbnails",
-      {
-        refThickness: slider("Refraction thickness", d.glass.refThickness, 10, 120, 1),
-        refFactor: slider("Refraction factor", d.glass.refFactor, 1, 3, 0.01),
-        dispersionR: slider("Dispersion R", d.glass.dispersionR, -0.1, 0.1, 0.001),
-        dispersionG: slider("Dispersion G", d.glass.dispersionG, -0.1, 0.1, 0.001),
-        dispersionB: slider("Dispersion B", d.glass.dispersionB, -0.1, 0.1, 0.001),
-        baseDispersion: slider("Base dispersion", d.glass.baseDispersion, 0, 20, 0.1),
-        hoverDispersion: slider("Hover dispersion", d.glass.hoverDispersion, 0, 20, 0.1),
-        blurRadius: slider("Blur radius", d.glass.blurRadius, 0, 60, 1),
-        fresnelFactor: slider("Fresnel factor", d.glass.fresnelFactor, 0, 2, 0.01),
-        glareFactor: slider("Glare factor", d.glass.glareFactor, 0, 2, 0.01),
-        shineStrength: slider("Shine strength", d.glass.shineStrength, 0, 1, 0.01),
+        width: slider("Content width (px)", 1360, 560, 1680, 10),
+        spacing: slider("Caption clearance (rem)", 1.4, 0.5, 5, 0.1, 0.7),
       },
       "Pages",
     ),
@@ -459,8 +346,6 @@ export const argoSettings = createSettings(
       },
       columns: { width: m.text.s3Width, size: m.text.s3Size },
       columnLights: m.columnLights,
-      cells: { gap: m.challenges.gap, maxRadius: m.challenges.maxRadius },
-      glass: m.glass,
     },
   },
 );

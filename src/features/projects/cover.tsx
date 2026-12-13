@@ -194,7 +194,7 @@ export function Cover({
   }, [expanded, project.slug]);
 
   const canSpin = spinnable && spotlight && phase === "open";
-  const { tone, playback } = useSettings(projectsSettings);
+  const { tone, playback, projection } = useSettings(projectsSettings);
   // Clips load for covers near the spotlight, and stay until a cover that has moved away is back at rest.
   const live = Math.abs(distance) <= playback.loadDistance || phase !== "rest";
 
@@ -304,6 +304,14 @@ export function Cover({
               <img className="cover__still" src={FIRST_FRAME} alt="" draggable={false} />
             )}
           </span>
+          {spotlight && phase === "open" && project.images[0] && (
+            // eslint-disable-next-line @next/next/no-img-element -- decorative CMS artwork projected onto the spinning media
+            <img className="cover__exposure" alt="" draggable={false} src={project.images[0]}
+              data-spin={projection.spin} style={{
+                "--exposure": projection.brightness, "--feather": projection.feather + "%",
+                animationDelay: projection.delay + "ms", animationDuration: projection.duration + "ms",
+              }} />
+          )}
         </span>
       </button>
     </div>
