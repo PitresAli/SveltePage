@@ -1,14 +1,25 @@
 "use client";
 
-import { type PointerEvent, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { type PointerEvent, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { ticker } from "@/lib/render/ticker";
 import type { Control } from "@/lib/toolbox/schema";
-import type { Profile, SettingsHandle } from "@/lib/toolbox/settings";
-import { renderSettings, typeSettings } from "@/lib/toolbox/shared";
+import { type Profile, type SettingsHandle, useSettings } from "@/lib/toolbox/settings";
+import { getTypeSettings, renderSettings } from "@/lib/toolbox/shared";
 import "./toolbox.css";
 
-/** Settings every page's toolbox ends with, after the page's own tabs. */
-const SITE_SETTINGS: readonly SettingsHandle[] = [typeSettings, renderSettings];
+function readToolboxFlag() {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has("toolbox")) return false;
+  const value = params.get("toolbox");
+  return value !== "0" && value !== "false";
+}
+
+function subscribeUrl(listener: () => void) {
+  window.addEventListener("popstate", listener);
+  return () => window.removeEventListener("popstate", listener);
+}
 
 type Entry = { handle: SettingsHandle; name: string; label: string; controls: [string, Control][] };
 
@@ -85,14 +96,21 @@ function FrameRate() {
 }
 
 /**
- * The sliders in the top-right corner of every page and the panel it opens: the
- * page's own visual parameters (from the settings it passes in) followed by
- * the site-wide Type and Render tabs. Changes apply live and are remembered
- * in the browser, separately for desktop and for phones/tablets.
+ * The sliders in the top-right corner of a page (shown only when `?toolbox` is
+ * present in the URL) and the panel it opens: the page's own visual parameters
+ * followed by this page's Type tab and the site-wide Render tab. Changes apply
+ * live for preview and are persisted only when explicitly saved.
  *
  * `settings` must be a stable array: define it at module level.
  */
 export function Toolbox({ title, settings }: { title: string; settings: readonly SettingsHandle[] }) {
+  usePathname();
+  const enabled = useSyncExternalStore(subscribeUrl, readToolboxFlag, () => false);
+  const pageId = settings[0]?.id ?? "site";
+  const pageType = getTypeSettings(pageId);
+  const allHandles = useMemo(() => [...settings, pageType, renderSettings], [settings, pageType]);
+  const { heading } = useSettings(pageType);
+
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -103,22 +121,32 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
   const noteTimer = useRef<number | undefined>(undefined);
   const trigger = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--heading-font", `"${heading.family}", sans-serif`);
+    root.setProperty("--heading-scale", String(heading.scale));
+    root.setProperty("--heading-tracking", String(heading.tracking));
+    root.setProperty("--heading-weight", String(heading.weight));
+  }, [heading]);
+
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
 
+  const shown = enabled && open;
+
   useEffect(() => {
-    if (!open) return;
-    const stops = [...settings, ...SITE_SETTINGS].map((handle) => handle.subscribe(refresh));
+    if (!shown) return;
+    const stops = allHandles.map((handle) => handle.subscribe(refresh));
     return () => stops.forEach((stop) => stop());
-  }, [open, settings]);
+  }, [shown, allHandles]);
 
   // Leaving the page (or closing the panel) ends any other-device preview.
   useEffect(() => {
-    if (!open) return;
-    return () => [...settings, ...SITE_SETTINGS].forEach((handle) => handle.preview(null));
-  }, [open, settings]);
+    if (!shown) return;
+    return () => allHandles.forEach((handle) => handle.preview(null));
+  }, [shown, allHandles]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     function endDrag() {
       setDragging(false);
     }
@@ -143,9 +171,11 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
       window.removeEventListener("pointercancel", endDrag);
       window.removeEventListener("blur", endDrag);
     };
-  }, [open]);
+  }, [shown]);
 
-  const entries: Entry[] = (open ? [...settings, ...SITE_SETTINGS] : []).flatMap((handle) =>
+  if (!enabled) return null;
+
+  const entries: Entry[] = (shown ? allHandles : []).flatMap((handle) =>
     Object.entries(handle.schema).map(([name, section]) => ({
       handle,
       name,
@@ -163,13 +193,24 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
       controls: entry.controls.filter(([, control]) => `${control.label} ${entry.label}`.toLowerCase().includes(term)),
     }))
     .filter((entry) => entry.controls.length > 0);
-  const profile = open ? settings[0]?.profile() : undefined;
-  const presets = (open ? settings : []).flatMap((handle) => handle.presets.map((name) => ({ handle, name })));
+  const profile = shown ? settings[0]?.profile() : undefined;
+  const presets = (shown ? settings : []).flatMap((handle) => handle.presets.map((name) => ({ handle, name })));
+  const hasUnsaved = shown && allHandles.some((handle) => handle.dirty());
 
   function say(message: string) {
     setNote(message);
     window.clearTimeout(noteTimer.current);
     noteTimer.current = window.setTimeout(() => setNote(""), 2400);
+  }
+
+  function save() {
+    allHandles.forEach((handle) => handle.save());
+    say("Saved");
+  }
+
+  function revert() {
+    allHandles.forEach((handle) => handle.revert());
+    say("Reverted");
   }
 
   function resetTab() {
@@ -186,7 +227,7 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
   }
 
   async function copy() {
-    const all = Object.fromEntries([...settings, ...SITE_SETTINGS].map((handle) => [handle.id, handle.read()]));
+    const all = Object.fromEntries(allHandles.map((handle) => [handle.id, handle.read()]));
     try {
       await navigator.clipboard.writeText(JSON.stringify(all, null, 2));
       say("Settings copied");
@@ -199,8 +240,7 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
     try {
       const pasted: unknown = JSON.parse(await navigator.clipboard.readText());
       if (typeof pasted !== "object" || pasted === null) throw new Error("not an object");
-      const handles = [...settings, ...SITE_SETTINGS];
-      for (const [id, values] of Object.entries(pasted)) handles.find((handle) => handle.id === id)?.merge(values);
+      for (const [id, values] of Object.entries(pasted)) allHandles.find((handle) => handle.id === id)?.merge(values);
       say("Settings applied");
     } catch {
       say("Nothing usable on the clipboard");
@@ -208,7 +248,7 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
   }
 
   function preview(next: Profile) {
-    [...settings, ...SITE_SETTINGS].forEach((handle) => handle.preview(next));
+    allHandles.forEach((handle) => handle.preview(next));
   }
 
   // Fade the panel while a slider is being dragged, so the scene behind it stays visible.
@@ -240,6 +280,12 @@ export function Toolbox({ title, settings }: { title: string; settings: readonly
           <header className="toolbox-header">
             <h2>{title}</h2>
             <div className="toolbox-actions">
+              <button type="button" className="toolbox-actions__save" disabled={!hasUnsaved} onClick={save} title="Save settings for this page">
+                Save
+              </button>
+              <button type="button" disabled={!hasUnsaved} onClick={revert} title="Revert unsaved changes">
+                Revert
+              </button>
               <button type="button" disabled={!!term} onClick={resetTab} title={"Reset " + activeTab}>
                 Reset
               </button>

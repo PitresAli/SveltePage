@@ -186,9 +186,6 @@
     text-shadow: 0 2px 18px rgb(0 0 0 / 0.95);
     pointer-events: auto;
   }
-  /* Level with the toolbox, which is 48px tall. */
-  .home__nav a[data-corner="TL"],
-  .home__nav a[data-corner="TR"] { top: 1.6rem; }
 }
 
 .home[data-fallback="true"] .home__nav a { color: white; pointer-events: auto; }

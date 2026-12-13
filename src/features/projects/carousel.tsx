@@ -119,8 +119,8 @@ export function Carousel({
             </>
           ) : (
             <>
-              <Arrow direction="left" label="Previous project" disabled={!canGoBack} onClick={() => onStep(-1)} />
-              <Arrow direction="right" label="Next project" disabled={!canGoOn} onClick={() => onStep(1)} />
+              <Arrow direction="left" label="Next project" disabled={!canGoOn} onClick={() => onStep(1)} />
+              <Arrow direction="right" label="Previous project" disabled={!canGoBack} onClick={() => onStep(-1)} />
             </>
           )}
         </div>

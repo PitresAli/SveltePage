@@ -609,9 +609,12 @@
   .noid-film__time { min-width: 32px; font-size: 10px; }
 }
 
-/* The toolbox owns the top-right corner; on a narrow screen the header's row keeps clear of it. */
+/* Keep the header row centred across narrow screens without reserving space for a hidden toolbox. */
 @media (max-width: 480px) {
-  .noid-header { padding-left: 12px; padding-right: calc(max(1rem, env(safe-area-inset-right)) + 56px); }
+  .noid-header {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
   .noid-header__row { gap: 8px; }
   .noid-header__back { margin-inline: -10px; }
 }

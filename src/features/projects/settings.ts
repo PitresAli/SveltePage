@@ -1,6 +1,16 @@
-import { section, slider, toggle } from "@/lib/toolbox/schema";
+import { section, select, slider, toggle } from "@/lib/toolbox/schema";
 import { createSettings } from "@/lib/toolbox/settings";
 import { createGrade } from "@/lib/toolbox/shared";
+
+export const DESCRIPTION_FONTS = {
+  Inter: "var(--font-body), system-ui, sans-serif",
+  Ranade: '"Ranade", sans-serif',
+  ClashDisplay: '"ClashDisplay", sans-serif',
+  System: "system-ui, -apple-system, sans-serif",
+  Monospace: "ui-monospace, SFMono-Regular, Menlo, monospace",
+} as const;
+export type DescriptionFont = keyof typeof DESCRIPTION_FONTS;
+const DESCRIPTION_FONT_NAMES = Object.keys(DESCRIPTION_FONTS) as DescriptionFont[];
 
 type Range = readonly [value: number, min: number, max: number];
 
@@ -104,6 +114,21 @@ export const projectsSettings = createSettings("projects", {
       fade: slider("Title gradient end", 0.75, 0, 1),
       yearOpacity: slider("Year opacity", 0.55, 0, 1),
       yearTracking: slider("Year tracking (em)", 0.15, 0, 0.6),
+    },
+    "Text",
+  ),
+  description: section(
+    "Description",
+    {
+      visible: toggle("Show description", true),
+      font: select("Font", "Inter", DESCRIPTION_FONT_NAMES),
+      size: slider("Size (rem)", 0.95, 0.65, 1.6, 0.02, 0.88),
+      weight: slider("Weight", 400, 200, 700, 25),
+      opacity: slider("Opacity", 0.78, 0.1, 1, 0.02),
+      tracking: slider("Tracking (em)", 0.02, -0.04, 0.25, 0.005),
+      lineHeight: slider("Line height", 1.4, 1, 2.2, 0.05),
+      gap: slider("Gap below title (px)", 8, 0, 32, 1, 6),
+      maxWidth: slider("Max width (ch)", 32, 16, 60, 1, 28),
     },
     "Text",
   ),

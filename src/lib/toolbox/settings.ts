@@ -25,6 +25,9 @@ export type SettingsHandle = {
   applyPreset(name: string): void;
   /** Back to defaults: the named sections, or everything. */
   reset(sections?: readonly string[]): void;
+  dirty(): boolean;
+  save(): void;
+  revert(): void;
   profile(): Profile;
   /** Edit and show the other device's values, or null to follow the screen again. */
   preview(profile: Profile | null): void;
@@ -71,6 +74,36 @@ function defaultsFor(schema: Schema, profile: Profile): Raw {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
+function cloneProfiles(source: Record<Profile, Raw>): Record<Profile, Raw> {
+  const out: Record<Profile, Raw> = { desktop: {}, mobile: {} };
+  for (const target of PROFILES) {
+    for (const [sectionName, section] of Object.entries(source[target])) {
+      const entries = Object.entries(section);
+      if (entries.length > 0) out[target][sectionName] = Object.fromEntries(entries);
+    }
+  }
+  return out;
+}
+
+function profilesEqual(a: Record<Profile, Raw>, b: Record<Profile, Raw>): boolean {
+  for (const target of PROFILES) {
+    const sectionsA = Object.entries(a[target]).filter(([, s]) => Object.keys(s).length > 0);
+    const sectionsB = Object.entries(b[target]).filter(([, s]) => Object.keys(s).length > 0);
+    if (sectionsA.length !== sectionsB.length) return false;
+    for (const [sectionName, sectionA] of sectionsA) {
+      const sectionB = b[target][sectionName];
+      if (!sectionB) return false;
+      const keysA = Object.keys(sectionA);
+      const keysB = Object.keys(sectionB);
+      if (keysA.length !== keysB.length) return false;
+      for (const key of keysA) {
+        if (sectionA[key] !== sectionB[key]) return false;
+      }
+    }
+  }
+  return true;
+}
+
 /**
  * A page's visual parameters: defaults from the schema, the visitor's changes
  * kept in localStorage under `toolbox:<id>`, one set per device profile.
@@ -86,6 +119,7 @@ export function createSettings<const S extends Schema>(
   const defaults = { desktop: defaultsFor(schema, "desktop"), mobile: defaultsFor(schema, "mobile") };
   // Only what differs from the defaults is stored, so a changed default still reaches returning visitors.
   const changes: Record<Profile, Raw> = { desktop: {}, mobile: {} };
+  let saved: Record<Profile, Raw> = { desktop: {}, mobile: {} };
   let previewing: Profile | null = null;
   let media: MediaQueryList | null = null;
   let snapshot = defaults.desktop;
@@ -136,26 +170,11 @@ export function createSettings<const S extends Schema>(
     } catch {
       // Unreadable storage: fall back to defaults.
     }
+    saved = cloneProfiles(changes);
     rebuild();
   }
 
-  let pending: number | undefined;
-  function persist() {
-    window.clearTimeout(pending);
-    pending = undefined;
-    window.removeEventListener("pagehide", persist);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(changes));
-    } catch {
-      // Private mode or a full quota: the change still applies for this visit.
-    }
-  }
-
   function commit() {
-    // Slider input updates the scene immediately. Only persist once the drag settles.
-    if (pending === undefined) window.addEventListener("pagehide", persist);
-    else window.clearTimeout(pending);
-    pending = window.setTimeout(persist, 160);
     notify();
   }
 
@@ -197,6 +216,27 @@ export function createSettings<const S extends Schema>(
       if (sections) for (const name of sections) delete changes[active][name];
       else changes[active] = {};
       commit();
+    },
+    dirty() {
+      load();
+      return !profilesEqual(changes, saved);
+    },
+    save() {
+      load();
+      saved = cloneProfiles(changes);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(saved));
+      } catch {
+        // Private mode or a full quota: the change still applies for this visit.
+      }
+      notify();
+    },
+    revert() {
+      load();
+      const restored = cloneProfiles(saved);
+      changes.desktop = restored.desktop;
+      changes.mobile = restored.mobile;
+      notify();
     },
     profile() {
       load();

@@ -8,7 +8,7 @@ import { contactContent, type ContactItem } from "@/lib/content";
 import { useDevice } from "@/lib/render/device";
 import { type SceneStatus, useScene } from "@/lib/render/use-scene";
 import { useSettings } from "@/lib/toolbox/settings";
-import { renderSettings, typeSettings } from "@/lib/toolbox/shared";
+import { getTypeSettings, renderSettings } from "@/lib/toolbox/shared";
 import { ContactDialog, openContact } from "./contact-dialog";
 import { createEarthScene, type SceneLink, type TextureTier, textureTier, type WordRegion } from "./earth-scene";
 import { contactGrade, contactSettings, contactToolbox } from "./settings";
@@ -28,6 +28,8 @@ const ITEMS = {
  * none of it needs to go through React.
  */
 const link: SceneLink = { items: ITEMS.desktop, hovered: -1, covered: true, keepOut: null, onRegions: () => {} };
+
+const contactType = getTypeSettings("contact");
 
 const subscribeNever = () => () => {};
 
@@ -98,7 +100,7 @@ function place(target: HTMLElement, region: WordRegion | undefined) {
 export function Contact() {
   const settings = useSettings(contactSettings);
   const profile = useSyncExternalStore(contactSettings.subscribe, contactSettings.profile, () => "desktop" as const);
-  const { heading } = useSettings(typeSettings);
+  const { heading } = useSettings(contactType);
   const renderQuality = useSettings(renderSettings).render.quality;
   const device = useDevice();
   // False while hydrating, when `device` is still the server's desktop stand-in: the globe

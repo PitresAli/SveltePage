@@ -22,8 +22,8 @@ export const renderSettings = createSettings("render", {
 
 export const HEADING_FAMILIES = ["NeueMetana", "NeueMetanaNext", "ClashDisplay", "Panchang", "Ranade"] as const;
 
-/** The display type every page title is set in. Applied as CSS variables on <html>. */
-export const typeSettings = createSettings("type", {
+/** The display type a page title is set in. Applied per page as CSS variables on <html>. */
+const typeSchema = {
   heading: section(
     "Headings",
     {
@@ -34,7 +34,24 @@ export const typeSettings = createSettings("type", {
     },
     "Type",
   ),
-});
+};
+
+export type TypeSettings = ReturnType<typeof createType>;
+const typeStores = new Map<string, TypeSettings>();
+
+function createType(page: string) {
+  return createSettings(`${page}:type`, typeSchema);
+}
+
+/** Per-page type settings, remembered separately for each page under `<page>:type`. */
+export function getTypeSettings(page: string): TypeSettings {
+  let store = typeStores.get(page);
+  if (!store) {
+    store = createType(page);
+    typeStores.set(page, store);
+  }
+  return store;
+}
 
 /** The colour grade every page's scene can be put through. See `<SceneGrade>`. */
 export const gradeSchema = {

@@ -3,26 +3,15 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { ticker } from "@/lib/render/ticker";
 import { useSettings } from "@/lib/toolbox/settings";
-import { renderSettings, typeSettings } from "@/lib/toolbox/shared";
+import { renderSettings } from "@/lib/toolbox/shared";
 
 /**
- * The small site-wide behaviours that live in the root layout: the heading
- * type chosen in the toolbox, the scroll-progress hairline and the optional
- * frame-rate readout.
+ * The small site-wide behaviours that live in the root layout: the
+ * scroll-progress hairline and the optional frame-rate readout.
  */
 export function SiteEffects() {
-  const { heading } = useSettings(typeSettings);
   const { stats } = useSettings(renderSettings).render;
   const fps = useSyncExternalStore(ticker.subscribeStats, ticker.fps, () => 0);
-
-  // Pages (including their canvases) read the heading type from the root element.
-  useEffect(() => {
-    const root = document.documentElement.style;
-    root.setProperty("--heading-font", `"${heading.family}", sans-serif`);
-    root.setProperty("--heading-scale", String(heading.scale));
-    root.setProperty("--heading-tracking", String(heading.tracking));
-    root.setProperty("--heading-weight", String(heading.weight));
-  }, [heading]);
 
   useEffect(() => {
     let frame = 0;

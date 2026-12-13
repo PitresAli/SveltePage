@@ -48,7 +48,7 @@
 
 .toolbox-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .toolbox-header h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.toolbox-actions { display: grid; width: 100%; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.toolbox-actions { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .toolbox-status { flex-basis: 100%; margin: 0; color: #ffffff8c; }
 .toolbox-status:empty { display: none; }
 
@@ -64,6 +64,13 @@
 .toolbox button { min-height: 34px; padding: 4px; cursor: pointer; }
 .toolbox button:enabled:hover { background: #ffffff20; }
 .toolbox button:disabled { opacity: 0.44; cursor: default; }
+.toolbox .toolbox-actions__save:enabled {
+  border-color: transparent;
+  background: #efeff4;
+  color: #141317;
+  font-weight: 600;
+}
+.toolbox .toolbox-actions__save:enabled:hover { background: #fff; }
 .toolbox select { max-width: 58%; padding: 4px; background: #211621; }
 
 .toolbox-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(85px, 1fr)); gap: 5px; margin-top: 10px; }

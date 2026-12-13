@@ -10,7 +10,7 @@ import { Carousel } from "./carousel";
 import { frameFor, modeFor, type Size } from "./layout";
 import { createScroller } from "./scroller";
 import { RETURNING_KEY, recall, remember, SPOTLIGHT_KEY } from "./session";
-import { projectsGrade, projectsSettings, projectsToolbox } from "./settings";
+import { DESCRIPTION_FONTS, projectsGrade, projectsSettings, projectsToolbox } from "./settings";
 import "./projects.css";
 
 /** How long to wait for the first cover's clip before showing the page with its still instead. */
@@ -25,10 +25,21 @@ type Titles = {
   since: number;
 };
 
-function Title({ project, state, onGone }: { project: Project; state: "initial" | "in" | "out"; onGone?: () => void }) {
+function Title({
+  project,
+  state,
+  showDescription,
+  onGone,
+}: {
+  project: Project;
+  state: "initial" | "in" | "out";
+  showDescription: boolean;
+  onGone?: () => void;
+}) {
   return (
     <div className="projects-info__entry" data-state={state} onAnimationEnd={onGone}>
       <h2 className="projects-info__title">{project.title}</h2>
+      {showDescription && project.description && <p className="projects-info__description">{project.description}</p>}
       <p className="projects-info__year">{project.year}</p>
     </div>
   );
@@ -120,8 +131,8 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
       if (event.target instanceof Element && event.target.closest("input, select, textarea, .toolbox")) return;
       // The keys do what the arrows on screen do: up is "next" when the arrows are stacked, as the next cover is above.
       const steps: Partial<Record<string, number>> = {
-        ArrowRight: 1,
-        ArrowLeft: -1,
+        ArrowRight: widescreen ? 1 : -1,
+        ArrowLeft: widescreen ? -1 : 1,
         ArrowUp: widescreen ? 1 : -1,
         ArrowDown: widescreen ? -1 : 1,
       };
@@ -182,7 +193,7 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
     navigate(`/projects/${project.slug}`);
   }
 
-  const { fades, title } = settings;
+  const { fades, title, description } = settings;
   const current = visibleProjects[titles.spotlight];
   const leaving = titles.leaving && visibleProjects[titles.leaving.index];
 
@@ -237,6 +248,14 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
               "--title-fade": title.fade,
               "--year-opacity": title.yearOpacity,
               "--year-tracking": `${title.yearTracking}em`,
+              "--desc-font": DESCRIPTION_FONTS[description.font],
+              "--desc-size": `${description.size}rem`,
+              "--desc-weight": description.weight,
+              "--desc-opacity": description.opacity,
+              "--desc-tracking": `${description.tracking}em`,
+              "--desc-leading": description.lineHeight,
+              "--desc-gap": `${description.gap}px`,
+              "--desc-max-width": `${description.maxWidth}ch`,
               "--wipe-in": `${title.wipeIn}ms`,
               "--wipe-delay": `${title.wipeDelay}ms`,
               "--wipe-out": `${title.wipeOut}ms`,
@@ -247,10 +266,11 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
                 key={titles.leaving.serial}
                 project={leaving}
                 state="out"
+                showDescription={description.visible}
                 onGone={() => setTitles((previous) => ({ ...previous, leaving: null }))}
               />
             )}
-            <Title key={titles.serial} project={current} state={titles.serial === 0 ? "initial" : "in"} />
+            <Title key={titles.serial} project={current} state={titles.serial === 0 ? "initial" : "in"} showDescription={description.visible} />
           </aside>
         )}
       </div>

@@ -282,6 +282,18 @@
   background-clip: text;
 }
 
+.projects-info__description {
+  max-width: var(--desc-max-width);
+  margin: var(--desc-gap) 0 10px;
+  color: rgb(255 255 255 / var(--desc-opacity));
+  font-family: var(--desc-font);
+  font-size: var(--desc-size);
+  font-weight: var(--desc-weight);
+  letter-spacing: var(--desc-tracking);
+  line-height: var(--desc-leading);
+  text-wrap: balance;
+}
+
 .projects-info__year {
   width: 100%;
   margin: 0 0 16px;
@@ -340,6 +352,10 @@
   margin-left: auto;
   font-size: calc(clamp(2rem, 9.6vw, 3.2rem) * var(--title-scale));
   overflow-wrap: anywhere;
+}
+[data-mode="phone"] .projects-info__description {
+  max-width: min(var(--desc-max-width), 76vw);
+  margin-left: auto;
 }
 [data-mode="phone"] .projects-info__year {
   margin-bottom: 10px;
