@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Pitres</title>
+  <defs>
+    <radialGradient id="eclipse">
+      <stop offset=".25" stop-color="#130407"/>
+      <stop offset=".86" stop-color="#9f2019"/>
+      <stop offset="1" stop-color="#ff8474"/>
+    </radialGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="#060507"/>
+  <ellipse cx="16" cy="16" rx="15" ry="11" fill="url(#eclipse)"/>
+  <path fill="#fff5ec" d="M16 6Q16 16 3 16Q16 16 16 26Q16 16 29 16Q16 16 16 6"/>
+</svg>

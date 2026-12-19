@@ -5,8 +5,8 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const inputPath = path.resolve(__dirname, 'static/images/NewFrontPage/Ellipse.png');
-const outputPath = path.resolve(__dirname, 'static/images/NewFrontPage/Ellipse_cropped.png');
+const inputPath = path.resolve(__dirname, '../public/images/NewFrontPage/Ellipse.png');
+const outputPath = path.resolve(__dirname, '../public/images/NewFrontPage/Ellipse_cropped.png');
 
 async function cropImage() {
     try {

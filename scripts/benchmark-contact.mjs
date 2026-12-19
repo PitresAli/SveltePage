@@ -1,4 +1,9 @@
+// Times the Contact page under three device and network profiles.
+//   pnpm build && pnpm start, then: node scripts/benchmark-contact.mjs [baseUrl]
+// Needs `playwright`, which is not a dependency of the site: install it where you run this.
 import { chromium } from 'playwright';
+
+const base = process.argv[2] ?? 'http://localhost:3000';
 
 const profiles = [
   { name: 'Desktop, local network', latency: 0, downMbps: 1000, upMbps: 1000, cpu: 1 },
@@ -30,14 +35,14 @@ for (const profile of profiles) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
 
   const started = Date.now();
-  await page.goto('http://127.0.0.1:4173/contact', { waitUntil: 'domcontentloaded', timeout: 180000 });
+  await page.goto(`${base}/contact`, { waitUntil: 'domcontentloaded', timeout: 180000 });
   const dcl = Date.now() - started;
-  await page.waitForFunction(() => document.querySelector('main[data-navigation-ready="true"]'), null, { timeout: 180000 });
+  // The navigation cover starts fading once the page reports its first frame (usePageReady) ...
+  await page.waitForSelector('.navigation-cover[data-phase="revealing"]', { state: 'attached', timeout: 180000 });
   const ready = Date.now() - started;
-  await page.waitForFunction(() => Number.parseFloat(getComputedStyle(document.querySelector('.earth-globe')).opacity) > 0.02, null, { timeout: 180000 });
-  const firstPlanet = Date.now() - started;
-  await page.waitForFunction(() => Number.parseFloat(getComputedStyle(document.querySelector('.earth-globe')).opacity) > 0.995, null, { timeout: 180000 });
-  const fullPlanet = Date.now() - started;
+  // ... and is removed when the page is fully revealed.
+  await page.waitForSelector('.navigation-cover', { state: 'detached', timeout: 180000 });
+  const revealed = Date.now() - started;
 
   const resourceData = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => ({
     name: entry.name,
@@ -69,8 +74,7 @@ for (const profile of profiles) {
     dclMs: dcl,
     navigationReadyMs: ready,
     texturesFinishedMs: Math.round(earthResponseEnd),
-    firstPlanetMs: firstPlanet,
-    fullPlanetMs: fullPlanet,
+    revealedMs: revealed,
     totalTransferMB: +(totalBytes / 1024 / 1024).toFixed(2),
     earthTransferMB: +(earthBytes / 1024 / 1024).toFixed(2),
     earthFiles: earth.map(entry => entry.name.split('/').pop()),

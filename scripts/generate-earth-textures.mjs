@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import path from 'node:path';
 
-const sourceDirectory = path.resolve('static/images/earth');
+const sourceDirectory = path.resolve('public/images/earth');
 const maps = [
   ['2k_earth_daymap.jpg', '1k_earth_daymap.webp', 78],
   ['2k_earth_nightmap.jpg', '1k_earth_nightmap.webp', 78],

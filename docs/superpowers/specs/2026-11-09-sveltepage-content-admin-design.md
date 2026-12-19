@@ -1,5 +1,11 @@
 # SveltePage content admin design
 
+> **Historical record.** Written for the original SvelteKit site and kept as it was. Since the move
+> to Next.js: `static/` is `public/`, routes live under `src/app/`, shared components under
+> `src/components/` and `src/features/`, and the editor is served by
+> `src/app/admin/[[...path]]/route.ts` from `src/lib/server/cms/`. Current instructions are in
+> `docs/superpowers/content-admin-usage.md` and `docs/content-authoring/`.
+
 **Status:** Approved for implementation; Native implementation is underway.
 
 ## Intent

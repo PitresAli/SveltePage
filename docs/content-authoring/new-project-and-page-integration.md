@@ -1,6 +1,6 @@
 # Add a project or page with CMS support
 
-The CMS is the content editor for supported page structures; Svelte components
+The CMS is the content editor for supported page structures; React components
 remain responsible for layout and behavior. Include the CMS work in the same
 change that adds a project or page feature.
 
@@ -16,14 +16,15 @@ the draft, and keep the previous object until you've checked the published
 page. Replacing, moving, or deleting an existing R2 object in **Assets** takes
 effect separately from publishing the page.
 
-The site build checks CMS media references. For a missing image, upload it in
+The site build checks CMS media references (`scripts/check-cms-media.mjs`
+runs before `next build`). For a missing image, upload it in
 the draft or choose an existing one, then save again and check the new preview.
 A failed build leaves the previous production deployment live. Pull the latest
 `main` before editing published content locally to pick up any CMS changes.
 
 ## Choose where media belongs
 
-- For local experiments, use `static/_scratch/` and reference files as
+- For local experiments, use `public/_scratch/` and reference files as
   `/_scratch/<filename>` while running the dev server. Git ignores this folder.
 - Preview uses `sveltepage-media-preview`. A preview CMS with its own password
   writes to its deployment branch. Preview can display approved published
@@ -36,6 +37,10 @@ The Worker configuration is in `infra/cloudflare-media/wrangler.jsonc`. Both
 Workers run on `workers.dev`, so the site's Vercel DNS stays in place. Vercel
 scopes the public media origins and bucket settings to their respective
 environments.
+
+The site reads the media origins from `NEXT_PUBLIC_R2_MEDIA_ORIGIN` and
+`NEXT_PUBLIC_R2_BASELINE_ORIGIN` (named `PUBLIC_R2_*` before the move to
+Next.js). They are read when the site is built, so redeploy after changing one.
 
 To enable the R2 location in Sveltia's **Assets** tab, configure
 `CMS_R2_ACCESS_KEY_ID` in the relevant Vercel environment using a Cloudflare
@@ -60,9 +65,9 @@ Use the **Projects** collection at `/admin/`:
    `visible`. The existing generic detail renderer works for the project slug;
    `hasDetailPage` is reserved for the fixed custom routes. Reorder the record
    in the list to change its position in both carousels.
-5. Preview `/projects/<slug>` locally. The existing
-   `src/routes/projects/[projectpage]/+page.svelte` route reads the shared
-   project record, so a standard detail page needs no new Svelte route.
+5. Preview `/projects/<slug>` locally. The existing generic project route
+   under `src/app/projects/` reads the shared project record, so a standard
+   detail page needs no new route.
 
 The editor uses the same generic detail route for standard project records.
 Hidden records stay addressable by slug.
@@ -76,7 +81,7 @@ If you intend to change a custom slug or add another project that needs the same
 special renderer, update its route/renderer and add an explicit route mapping;
 update the **Detail page template** options in `src/lib/server/cms/config.yml` in the
 same change. The selector chooses among renderers that already exist; adding an
-option by itself does not create a Svelte route.
+option by itself does not create a page route.
 
 ## Add a new page kind or project-specific fields
 
@@ -90,13 +95,13 @@ option by itself does not create a Svelte route.
    the Projects collection options when projects should select it.
 4. Add a starter record and migrate any existing hard-coded copy without
    changing the current page output.
-5. Import the content through `src/lib/content/index.js` or a focused adapter;
+5. Import the content through `src/lib/content/index.ts` or a focused adapter;
    normalize missing optional values before the page uses them.
 6. Preview the route with full, empty-optional, and newly added records in local
    mode. Confirm the expected files and media appear in the Git diff before
    publishing.
 
-Do not store Svelte, HTML, CSS, JavaScript, component names, or unbounded shader
+Do not store JSX, HTML, CSS, JavaScript, component names, or unbounded shader
 instructions in CMS content. A CMS field selects only from modes the renderer
 already implements.
 

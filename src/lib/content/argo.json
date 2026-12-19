@@ -7,13 +7,14 @@
     },
     {
       "href": "/projects/argo/designs",
-      "title": "Design"
+      "title": "Mission"
     },
     {
       "href": "/projects/argo/log",
       "title": "Log"
     }
   ],
+  "overview": "We're building ARGO to see underwater from the surface. The pilot steers by the live camera feed. Every movement of the vehicle changes what they can see.\n\nOur first job is to hold the camera steady. We move the ballast, adjust the foam and test the thrusters until ARGO can hover level in the water.",
   "statement": "This page holds the work being done and challenges being solved. mostly by me :^)",
   "displayCount": 6
 }

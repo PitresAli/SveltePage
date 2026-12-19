@@ -1,5 +1,10 @@
 # Sticky Gradient Header Pattern
 
+> **Port note.** The code samples and file names below are Svelte, from the original SvelteKit site,
+> and are kept as a description of the technique. In the Next.js version the shared glass pipeline is
+> `src/lib/webgl/` (shaders, multi-pass renderer, blur), each page's scene code is under
+> `src/features/<page>/`, shared chrome is in `src/components/`, and `static/` is `public/`.
+
 A polished sticky header pattern that features a frosted glass effect (backdrop blur) and a seamless gradient fade-out at the bottom, eliminating harsh border lines while maintaining content readability.
 
 ## Features

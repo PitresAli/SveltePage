@@ -7,8 +7,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 
-const imagesDir = path.join(__dirname, '../static/images');
-const mainPageImagesDir = path.join(__dirname, '../static/images/NewFrontPage');
+const imagesDir = path.join(__dirname, '../public/images');
+const mainPageImagesDir = path.join(__dirname, '../public/images/NewFrontPage');
 
 async function processDirectory(dir, options = {}) {
     console.log('Scanning directory:', dir);

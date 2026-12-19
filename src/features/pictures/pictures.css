@@ -1,0 +1,93 @@
+/* Gallery: photos seen through organic glass lenses on black, under a vignette that opens like an eye. */
+
+.pictures {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Its own stacking context, so the title and back star always sit above the scene's layers. */
+.pictures__scene { position: absolute; inset: 0; z-index: 0; }
+
+.pictures__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 4000ms ease-in-out;
+}
+.pictures__stars[data-show="behind the lenses"] { opacity: var(--stars-opacity); transition-duration: 600ms; }
+/* Left alone, the gallery gives way to the night sky; any movement brings it back. */
+.pictures__stars[data-show="when idle"] { z-index: 30; }
+.pictures__stars[data-show="when idle"][data-idle="true"] { opacity: var(--stars-opacity); }
+
+.pictures__gallery {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pictures__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+/* The keyboard's way in: an invisible button on each lens. Pointers are hit-tested against the lens shape instead. */
+.pictures__lens {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: none;
+}
+/* White on dark, so the ring reads over any photo. */
+.pictures__lens:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.9);
+  outline-offset: -8px;
+  box-shadow: inset 0 0 0 5px rgb(0 0 0 / 0.45);
+}
+
+.pictures__still { position: absolute; object-fit: cover; pointer-events: none; }
+
+.pictures__vignette {
+  /* 0 closed (a black screen) to 1 open; written by the intro. */
+  --open: 0;
+  position: absolute;
+  /* Larger than the screen, as in the original, so the ellipse's proportions carry over. */
+  inset: -20svh -20vw;
+  z-index: 20;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse calc(var(--width) * 1%) calc(var(--height) * var(--open) * 1%) at center,
+    transparent 0%,
+    transparent var(--inner),
+    rgb(0 0 0 / calc(1 + (var(--opacity) - 1) * var(--open))) var(--outer)
+  );
+}
+
+.pictures__hint {
+  position: fixed;
+  bottom: calc(30px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 300;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: rgb(0 0 0 / 0.6);
+  backdrop-filter: blur(2px);
+  color: #fff;
+  font: 1rem var(--font-body), system-ui, sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}

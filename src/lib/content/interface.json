@@ -17,12 +17,5 @@
     "/images/gallery/gallery_11.png",
     "/images/gallery/gallery_12.png",
     "/images/gallery/gallery_13.png"
-  ],
-  "gridOptions": {
-    "seam": 3,
-    "radius": 14,
-    "bevel": 18,
-    "lift": 10,
-    "shadow": 0.2
-  }
+  ]
 }

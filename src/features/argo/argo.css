@@ -1,0 +1,329 @@
+/* ARGO: one underwater world, fixed behind four pages. */
+
+.argo {
+  --argo-display: var(--font-body), sans-serif;
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+  background: var(--argo-bg-bottom);
+  color: var(--argo-text);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+.argo ::selection { background: var(--argo-caustic); color: #000; }
+
+/* The world. The gradient is what shows until the first frame, and all that shows without WebGL. */
+.argo__world {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  /* Darkened to sit near what the fogged, tone-mapped floor comes out as. */
+  background:
+    linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.6)),
+    linear-gradient(to top, var(--argo-bg-bottom), var(--argo-bg-top));
+  pointer-events: none;
+}
+.argo__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.argo__canvas[data-status="failed"] { display: none; }
+
+.argo__content {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100svh;
+  padding: calc(var(--common-navigation-top) + var(--common-navigation-height) + 0.85rem)
+    max(1rem, env(safe-area-inset-right)) max(5rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+.argo__route {
+  width: 100%;
+  transition: opacity 360ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* No fill mode: once the fade is over nothing is left on the element to isolate the blurs inside it. */
+  animation: argo-fade-in var(--argo-route-fade) cubic-bezier(0.4, 0, 0.2, 1);
+}
+.argo__content[data-leaving="true"] .argo__route { opacity: 0; }
+@keyframes argo-fade-in { from { opacity: 0; } }
+@keyframes argo-fade-out { to { opacity: 0; } }
+
+/* ── Hub: four slides in front of the hull ── */
+.argo-hub {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: clamp(4.5rem, 9svh, 7rem) clamp(1.5rem, 6vw, 6rem);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.argo-hub[data-tuggable="true"] { cursor: grab; }
+.argo-hub[data-tuggable="true"]:active { cursor: grabbing; }
+
+.argo-slide {
+  grid-area: 1 / 1;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: min(920px, 100%);
+  text-align: center;
+  text-shadow: 0 4px 28px rgb(0 2 8 / 0.96), 0 1px 4px #000;
+  transition: opacity 320ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.argo-slide[data-state="entering"] { animation: argo-fade-in var(--slide-in) linear backwards; }
+.argo-slide[data-state="leaving"] { animation: argo-fade-out var(--slide-out) linear forwards; pointer-events: none; }
+.argo-hub[data-opening="true"] .argo-slide { opacity: 0; }
+
+.argo-slide--hero { align-self: end; padding-bottom: clamp(2rem, 7svh, 5.5rem); }
+
+/* The logo sits underneath; a frosted pane cut to the same shape sits on top. */
+.argo-logo {
+  position: relative;
+  /* The last limit keeps the logo in proportion to the hull on short, wide screens. */
+  width: min(calc(var(--title-size) * 6.35 * 1rem), var(--title-max), var(--title-max-height));
+  aspect-ratio: 996 / 319;
+  isolation: isolate;
+}
+.argo-logo__base {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: calc(0.16 + 0.84 * var(--frost-transparency));
+  pointer-events: none;
+}
+.argo-logo__frost {
+  position: absolute;
+  inset: 0;
+  opacity: calc(1 - var(--frost-transparency));
+  background: var(--frost-color);
+  backdrop-filter: blur(var(--frost-blur)) saturate(1.2);
+  mask: url("/assets/projects/argo/argologo.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.argo-slide--statement { width: min(calc(var(--statement-width) * 1vw), calc(100vw - 2.5rem)); }
+.argo-statement {
+  width: 100%;
+  margin: 0;
+  color: rgb(255 255 255 / var(--statement-opacity));
+  font-family: var(--argo-display);
+  font-size: clamp(var(--statement-min), calc(var(--statement-size) * 0.8333vw), calc(var(--statement-size) * 1rem));
+  font-weight: 400;
+  line-height: var(--statement-leading);
+  overflow-wrap: anywhere;
+}
+
+/* Stepped glass behind the last slide: a light blur over everything (so the
+   hull blurs too) and the full blur at the left and right edges. */
+.argo-hub__blur { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.argo-hub__blur-base,
+.argo-hub__blur-edge { position: absolute; inset: 0; }
+.argo-hub__blur-base { backdrop-filter: blur(calc(var(--columns-blur, 0px) * var(--columns-blur-base-factor))); }
+.argo-hub__blur-edge {
+  backdrop-filter: blur(var(--columns-blur, 0px));
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    transparent var(--columns-fade),
+    transparent calc(100% - var(--columns-fade)),
+    #000 100%
+  );
+}
+
+.argo-columns {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  pointer-events: none;
+}
+.argo-columns a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  color: #fff;
+  text-decoration: none;
+  text-shadow: 0 3px 24px rgb(0 2 8 / 0.98);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.argo-columns a:focus-visible { outline: none; }
+.argo-columns a:focus-visible span { text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 1px; }
+.argo-columns span {
+  width: var(--column-text-width);
+  font-family: var(--argo-display);
+  font-size: clamp(var(--column-text-min), calc(var(--column-text-size) * 1.03125vw), calc(var(--column-text-size) * 1rem));
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  animation: argo-fade-in var(--label-fade) linear backwards;
+  animation-delay: calc(var(--label-delay) + var(--index) * var(--label-stagger));
+}
+
+/* The low tier uses one soft layer behind the links instead of two animated full-screen filters. */
+.argo-hub[data-quality="low"] .argo-hub__blur-base {
+  background: #02091366;
+  backdrop-filter: blur(min(4px, var(--columns-blur, 0px)));
+}
+.argo-hub[data-quality="low"] .argo-hub__blur-edge { display: none; }
+
+/* Tall, narrow screens stack the three sections. */
+@media (max-width: 700px), (max-width: 1024px) and (orientation: portrait) {
+  .argo-hub { padding-inline: 1.25rem; }
+  .argo-columns { grid-template-columns: 1fr; grid-template-rows: repeat(3, 1fr); }
+}
+
+/* ── Type shared by the three section pages ── */
+.argo-prose { font-size: calc(0.97rem * var(--argo-body-scale)); }
+.argo-prose :is(p, li) { color: var(--argo-text-dim); line-height: 1.75; }
+.argo-prose p { margin: 0 0 0.8rem; }
+.argo-prose ul { margin: 0 0 0.8rem; padding-left: 1.2rem; }
+.argo-prose li { margin: 0.3rem 0; line-height: 1.7; }
+.argo-prose :is(h3, h4) {
+  margin: 1.5rem 0 0.6rem;
+  color: var(--argo-text);
+  font-family: var(--argo-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.argo-prose code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.07);
+  color: rgb(255 255 255 / 0.85);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+}
+.argo-prose a {
+  color: var(--argo-text);
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.35);
+  text-underline-offset: 3px;
+}
+
+.argo-drum {
+  --radius: 34svh;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  perspective: 88svh;
+  touch-action: none;
+  overflow: hidden;
+}
+.argo-drum button {
+  position: absolute;
+  width: min(84vw, 1050px);
+  height: 23svh;
+  display: grid;
+  place-content: center;
+  gap: .55rem;
+  color: white;
+  font: 400 calc(clamp(1.35rem, 3.2vw, 3rem) * var(--argo-heading-scale)) var(--argo-display);
+  letter-spacing: .16em;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  backface-visibility: hidden;
+  /* The label travels around the drum, counter-tilting to stay legible. */
+  --angle: var(--turn);
+  transform: translateZ(calc(-1 * var(--radius))) rotateX(var(--angle)) translateZ(var(--radius)) rotateX(calc(-.76 * var(--angle)));
+  font-weight: 300;
+}
+.argo-drum small {
+  font-size: calc(1rem * var(--argo-readout-scale));
+  color: #c4dbef;
+  letter-spacing: .04em;
+  text-transform: none;
+}
+.argo-drum[data-dragging] button { transition: none; }
+.argo-drum button[data-active=false] { filter: blur(2px); color: #a4c4d7; }
+.argo-drum button[data-active=false] small { opacity: 0; }
+.argo-drum button small { transition: opacity calc(var(--travel) * .5); }
+.argo-drum button:focus-visible { outline: none; text-shadow: 0 0 14px #bdeaff; }
+.argo-journal { margin: 5svh auto; width: 92%; max-width: 38rem; }
+.argo-mission {
+  margin: clamp(2rem, 11svh, 9rem) auto;
+  width: min(91%, 47rem);
+  font: 300 calc(clamp(1.3rem, 2.45vw, 2.4rem) * var(--argo-body-scale))/1.5 var(--argo-display);
+  letter-spacing: -.025em;
+  text-wrap: pretty;
+}
+.argo-mission p + p { margin: 1.8em 0 0 12%; font-size: .76em; color: var(--argo-text-dim); }
+.argo:not([data-page="hub"]) .page-header { position: absolute; }
+.argo .page-header__title { scale: var(--argo-title-scale); padding-bottom: .28em; }
+.argo[data-page="log"] .argo__content, .argo[data-page="designs"] .argo__content {
+  padding-top: calc(var(--common-navigation-top) + var(--common-navigation-height) + clamp(4rem, 8vw, 8rem));
+}
+@media (max-width: 640px) {
+  .argo .page-header__title { font-size: min(10vw, 3rem); }
+}
+.argo .argo-journal h2 {
+  font: 400 calc(clamp(1.5rem, 3vw, 2.4rem) * var(--argo-heading-scale))/1.12 var(--argo-display);
+  margin: .6rem 0 1rem;
+}
+.argo time { color: var(--argo-caustic); letter-spacing: .16em; font-size: .76rem; }
+
+.argo-journal {
+  container-type: inline-size;
+  position: relative;
+  padding-block: 7%;
+}
+.argo-journal canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.argo-journal article {
+  display: grid;
+  grid-template-columns: 31% 38% 31%;
+  align-items: center;
+  min-height: 24cqw;
+}
+.argo-lens {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-block: -18%;
+  padding: 0;
+  background: transparent center / cover;
+  border: none;
+  cursor: zoom-in;
+  transform: translateX(20%);
+}
+.argo-journal article:nth-of-type(even) .argo-lens { transform: translateX(-20%); }
+.argo-caption { grid-column: 3; grid-row: 1; text-align: left; padding: 1rem 0 1rem calc(5cqw + var(--note-gap)); }
+.argo-journal article:nth-of-type(even) .argo-caption { grid-column: 1; text-align: right; padding-inline: 0 calc(5cqw + var(--note-gap)); }
+.argo-caption span { color: var(--argo-caustic); font-size: .92rem; }
+.argo .argo-journal article h2 { font-size: calc(clamp(1.1rem, 2.2cqw, 1.85rem) * var(--argo-heading-scale)); }
+.argo-journal .argo-prose p { margin: 0; line-height: 1.45; }
+.argo-journal article:has(button) .argo-prose { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@container (max-width: 800px) {
+  .argo-journal article { grid-template-columns: 30% 40% 30%; min-height: 26cqw; }
+  .argo-journal .argo-prose { font-size: .85rem; }
+}
+@container (max-width: 630px) {
+  .argo-journal article { display: flex; gap: .75rem; min-height: 42cqw; }
+  .argo-journal article:nth-of-type(even) { flex-direction: row-reverse; }
+  .argo-journal article .argo-lens, .argo-journal article:nth-of-type(even) .argo-lens { flex: 0 0 54%; margin: -4% 0; transform: none; }
+  .argo-journal article .argo-caption, .argo-journal article:nth-of-type(even) .argo-caption { padding: .5rem 0; }
+  .argo .argo-journal article h2 { margin: .35rem 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 720px) {
+  .argo-drum { --radius: 31svh; }
+  .argo-drum button { width: 86vw; font-size: 5vw; }
+  .argo-drum small { font-size: .83rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .argo-drum *, .argo__route, .argo-slide, .argo-columns span { transition: none; animation: none; }
+}
