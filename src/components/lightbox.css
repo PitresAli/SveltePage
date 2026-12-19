@@ -17,6 +17,7 @@ dialog.lightbox {
   color: #fff;
   animation: lightbox-in 220ms ease;
 }
+dialog.lightbox:focus { outline: none; }
 dialog.lightbox::backdrop { background: #000; }
 @keyframes lightbox-in { from { opacity: 0; } }
 
@@ -118,7 +119,292 @@ dialog.lightbox::backdrop { background: #000; }
 .lightbox__rich :is(p, li) { line-height: 1.6; white-space: normal; }
 .lightbox__rich a { color: inherit; text-decoration: underline; }
 
-.lightbox__thumbnails { display: flex; flex-shrink: 0; margin-top: auto; padding: 10px 4px 14px; overflow: auto hidden; }
+.lightbox__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.lightbox__links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.lightbox__link-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.lightbox__link-avatar {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.06);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  transition: border-color 200ms ease, transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lightbox__link-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lightbox__link-avatar[data-favicon="true"] img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.lightbox__link-avatar svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: rgb(255 255 255 / 0.65);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lightbox__link-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lightbox__link-title {
+  font-size: 0.86rem;
+  line-height: 1.25;
+  color: rgb(255 255 255 / 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lightbox__link-sub {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lightbox__link-arrow {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  color: rgb(255 255 255 / 0.42);
+  transition: color 200ms ease, transform 200ms ease;
+}
+
+.lightbox__music {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.lightbox__disc {
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.08);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  text-decoration: none;
+}
+
+.lightbox__disc[data-static="true"] {
+  cursor: default;
+}
+
+.lightbox__disc-art {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.lightbox__disc-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lightbox__disc[data-playing="true"] .lightbox__disc-art img {
+  animation: lightbox-disc-spin 14s linear infinite;
+}
+
+.lightbox__note-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: rgb(255 255 255 / 0.72);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lightbox__disc-overlay {
+  position: relative;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(4px);
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.lightbox__disc-overlay svg {
+  width: 13px;
+  height: 13px;
+  fill: #fff;
+}
+
+.lightbox__disc-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid rgb(255 255 255 / 0.3);
+  border-top-color: #fff;
+  animation: lightbox-disc-spin 0.8s linear infinite;
+}
+
+.lightbox__disc-ring {
+  position: absolute;
+  inset: 0;
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.lightbox__ring-track {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.18);
+  stroke-width: 1.5;
+}
+
+.lightbox__ring-progress {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.92);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 220ms linear;
+}
+
+.lightbox__music-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--lightbox-body-font), system-ui, sans-serif;
+}
+
+.lightbox__music-title {
+  font-size: 0.86rem;
+  line-height: 1.25;
+  color: rgb(255 255 255 / 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lightbox__music-sub {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: rgb(255 255 255 / 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lightbox__music-ext {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: rgb(255 255 255 / 0.5);
+  text-decoration: none;
+  font-size: 0.88rem;
+  transition: color 180ms ease, background-color 180ms ease;
+}
+
+.lightbox__yt-host {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lightbox__link-row:hover .lightbox__link-avatar {
+    border-color: rgb(255 255 255 / 0.58);
+    transform: scale(1.05);
+  }
+  .lightbox__link-row:hover .lightbox__link-arrow {
+    color: rgb(255 255 255 / 0.92);
+    transform: translate(2px, -2px);
+  }
+  .lightbox__disc:not([data-static="true"]):hover .lightbox__disc-overlay {
+    background: rgb(0 0 0 / 0.65);
+    transform: scale(1.06);
+  }
+  .lightbox__music-ext:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+@keyframes lightbox-disc-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.lightbox__thumbnails { display: flex; flex-shrink: 0; margin-top: 0; padding: 10px 4px 14px; overflow: auto hidden; }
 .lightbox__thumbnails button {
   flex: 0 0 48px;
   width: 48px;
@@ -172,5 +458,16 @@ dialog.lightbox::backdrop { background: #000; }
 
 @media (prefers-reduced-motion: reduce) {
   dialog.lightbox { animation: none; }
-  .lightbox__image, .lightbox__thumbnails button { transition: none; }
+  .lightbox__image,
+  .lightbox__thumbnails button,
+  .lightbox__link-row,
+  .lightbox__link-avatar,
+  .lightbox__link-arrow,
+  .lightbox__disc-overlay,
+  .lightbox__ring-progress,
+  .lightbox__music-ext { transition: none; }
+  .lightbox__disc[data-playing="true"] .lightbox__disc-art img,
+  .lightbox__disc-spinner { animation: none; }
+  .lightbox__link-row:hover .lightbox__link-avatar,
+  .lightbox__link-row:hover .lightbox__link-arrow { transform: none; }
 }

@@ -88,7 +88,7 @@ export const projectsSettings = createSettings("projects", {
   glow: section("Glow", {
     opacity: slider("Opacity", 0.25, 0, 1, 0.05),
     blur: slider("Blur (px)", 0, 0, 100, 5),
-    reach: slider("Reach (px)", 60, 0, 200, 5),
+    reach: slider("Reach (px)", 60, 0, 260, 5),
   }),
   motion: section("Motion", {
     rotation: slider("Rotation speed", 0.16, 0, 1, 0.02),
@@ -103,8 +103,55 @@ export const projectsSettings = createSettings("projects", {
     enabled: toggle("Enabled", true),
     height: slider("Top and bottom height (vh)", 25, 0, 50, 1),
     side: slider("Left edge width (vw)", 12, 0, 30, 1),
-    strength: slider("Strength", 0.95, 0, 1),
+    strength: slider("Strength", 0.45, 0, 1),
   }),
+  stage: section(
+    "Stage & light",
+    {
+      bgLift: slider("Void lift", 0.025, 0, 0.2, 0.005),
+      roomWash: slider("Room wash", 0.38, 0, 1, 0.02),
+      washSpread: slider("Wash spread", 1.15, 0.5, 2.2, 0.05),
+      titleLight: slider("Title spill light", 0.24, 0, 1, 0.02),
+      titleTint: slider("Title colour tint", 0.28, 0, 1, 0.02),
+      floorPool: slider("Floor pool", 0.18, 0, 0.8, 0.02),
+    },
+    "Atmosphere",
+  ),
+  texture: section(
+    "Texture & cursor",
+    {
+      grain: slider("Film grain", 0.07, 0, 0.35, 0.01),
+      grainSize: slider("Grain size", 1.1, 0.5, 3, 0.05),
+      cursorLight: slider("Cursor sheen", 0.14, 0, 0.5, 0.01),
+      cursorRadius: slider("Sheen radius (px)", 480, 150, 900, 10),
+      parallax: slider("Depth parallax (px)", 18, 0, 60, 1),
+    },
+    "Atmosphere",
+  ),
+  physics: section(
+    "Arc & disc physics",
+    {
+      arcFalloff: slider("Arc light falloff", 0.45, 0, 1, 0.02),
+      arcBlur: slider("Arc depth blur (px)", 1.4, 0, 6, 0.1),
+      arcRimLight: slider("Neighbor rim light", 0.28, 0, 1, 0.02),
+      discSheen: slider("Disc light sheen", 0.22, 0, 0.8, 0.02),
+    },
+    "Atmosphere",
+  ),
+  backdrop: section(
+    "Existing backdrops",
+    {
+      starsEnabled: toggle("Starfield (from Contacts)", false),
+      starsOpacity: slider("Star opacity", 0.4, 0, 1, 0.02),
+      starsDensity: slider("Star density", 1400, 100, 5000, 100),
+      starsSpeed: slider("Star drift speed", 0.12, -1, 1, 0.02),
+      skyboxEnabled: toggle("Cloud skybox (from About)", false),
+      skyboxOpacity: slider("Cloud opacity", 0.26, 0, 1, 0.02),
+      skyboxBlur: slider("Cloud soft blur (px)", 6, 0, 24, 0.5),
+      skyboxBrightness: slider("Cloud brightness", 0.36, 0.05, 1.2, 0.02),
+    },
+    "Atmosphere",
+  ),
   title: section(
     "Title and year",
     {

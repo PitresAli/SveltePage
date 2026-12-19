@@ -656,22 +656,42 @@ export async function createEarthScene(
 
   /** Put the camera where a globe of `size` belongs, blending perspective into orthographic. */
   function poseCamera(size: number) {
-    const { planet } = values;
+    const { planet, clouds, atmosphere, layout, material, surface: surfaceCfg } = values;
     const aspect = width / height;
-    const distance = 5 / (Math.max(size, 0.01) / 100);
+    const targetDistance = 5 / (Math.max(size, 0.01) / 100);
+    const safeZoom = Math.max(0.1, Number.isFinite(planet.cameraZoom) ? planet.cameraZoom : 1);
+    const cloudsRadius = RADIUS * Math.max(1, clouds.size);
+    const atmosphereRadius = RADIUS * (1 + Math.max(0, atmosphere.size) * 0.15);
+    const surfaceRadius = RADIUS * (1 + Math.max(0, surfaceCfg.altitude));
+    const textRadius = layout.wrapEnabled
+      ? RADIUS * (1 + Math.max(0, layout.wrapSurfaceOffset) + Math.max(0, material.bevelDepth) * 0.5)
+      : RADIUS;
+    const outerRadius = Math.max(RADIUS, cloudsRadius, atmosphereRadius, surfaceRadius, textRadius);
+    const nearPlane = 0.1;
+    // Keep the camera outside the planet shell (clouds, text, surface stars, atmosphere)
+    // and convert any extra closeness into optical zoom so the near plane never clips.
+    const minCameraDistance = outerRadius + nearPlane + 0.15;
+    const cameraDistance = Math.max(targetDistance, minCameraDistance);
+    const autoZoom = cameraDistance / targetDistance;
+    const effectiveZoom = safeZoom * autoZoom;
+    const viewDistance = targetDistance / safeZoom;
+
     // A scale near zero puts the camera far away. Keep the sphere inside
     // both projection ranges so it cannot suddenly cross the far plane.
-    perspCam.far = orthoCam.far = Math.max(1000, distance + 100);
-    camera.position.set(-(planet.positionX / 100) * distance * 0.5, -(planet.positionY / 100) * distance * 0.5, distance);
+    perspCam.far = orthoCam.far = Math.max(1000, cameraDistance + outerRadius + 100);
+    camera.position.set(-(planet.positionX / 100) * viewDistance * 0.5, -(planet.positionY / 100) * viewDistance * 0.5, cameraDistance);
 
     perspCam.aspect = aspect;
+    perspCam.zoom = effectiveZoom;
     perspCam.updateProjectionMatrix();
-    const viewHeight = 2 * Math.tan((45 * Math.PI) / 180 / 2) * distance;
+    const viewHeight = 2 * Math.tan((45 * Math.PI) / 180 / 2) * cameraDistance;
     orthoCam.left = (-viewHeight * aspect) / 2;
     orthoCam.right = (viewHeight * aspect) / 2;
     orthoCam.top = viewHeight / 2;
     orthoCam.bottom = -viewHeight / 2;
+    orthoCam.zoom = effectiveZoom;
     orthoCam.updateProjectionMatrix();
+    camera.zoom = effectiveZoom;
 
     const blend = planet.orthoBlend;
     if (blend <= 0) camera.projectionMatrix.copy(perspCam.projectionMatrix);

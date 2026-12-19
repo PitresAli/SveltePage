@@ -1,13 +1,13 @@
 /* ARGO: one underwater world, fixed behind four pages. */
 
 .argo {
-  --argo-display: var(--font-body), sans-serif;
+  --argo-display: "ClashDisplay", var(--font-body), sans-serif;
   position: relative;
   min-height: 100svh;
   isolation: isolate;
   background: var(--argo-bg-bottom);
   color: var(--argo-text);
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: var(--argo-display);
 }
 .argo ::selection { background: var(--argo-caustic); color: #000; }
 
@@ -128,7 +128,7 @@
 .argo-hub__blur-edge {
   backdrop-filter: blur(var(--columns-blur, 0px));
   mask-image: linear-gradient(
-    90deg,
+    var(--edge-direction, 90deg),
     #000 0%,
     transparent var(--columns-fade),
     transparent calc(100% - var(--columns-fade)),
@@ -179,6 +179,7 @@
 
 /* Tall, narrow screens stack the three sections. */
 @media (max-width: 700px), (max-width: 1024px) and (orientation: portrait) {
+  .argo-hub__blur-edge { --edge-direction: 180deg; }
   .argo-hub { padding-inline: 1.25rem; }
   .argo-columns { grid-template-columns: 1fr; grid-template-rows: repeat(3, 1fr); }
 }
@@ -242,7 +243,15 @@
   transform: translateZ(calc(-1 * var(--radius))) rotateX(var(--angle)) translateZ(var(--radius)) rotateX(calc(-.76 * var(--angle)));
   font-weight: 300;
 }
+.argo-drum__word { display: flex; justify-content: center; }
+.argo-drum__word span {
+  display: inline-block;
+  transform: scaleX(var(--magnification));
+  margin-inline: calc((var(--magnification) - 1) * .4em);
+}
+.argo .lightbox__subtitle { font-family: var(--argo-display); font-size: .95rem; }
 .argo-drum small {
+  font-weight: 400;
   font-size: calc(1rem * var(--argo-readout-scale));
   color: #c4dbef;
   letter-spacing: .04em;
@@ -255,13 +264,14 @@
 .argo-drum button:focus-visible { outline: none; text-shadow: 0 0 14px #bdeaff; }
 .argo-journal { margin: 5svh auto; width: 92%; max-width: 38rem; }
 .argo-mission {
-  margin: clamp(2rem, 11svh, 9rem) auto;
-  width: min(91%, 47rem);
-  font: 300 calc(clamp(1.3rem, 2.45vw, 2.4rem) * var(--argo-body-scale))/1.5 var(--argo-display);
-  letter-spacing: -.025em;
+  width: min(88%, 62ch);
+  margin: clamp(2rem, 7svh, 5rem) auto;
+  padding-bottom: 8svh;
+  font: 400 calc(clamp(1rem, 1.35vw, 1.25rem) * var(--argo-body-scale))/1.65 var(--argo-display);
   text-wrap: pretty;
 }
-.argo-mission p + p { margin: 1.8em 0 0 12%; font-size: .76em; color: var(--argo-text-dim); }
+.argo-mission p { margin: 0; }
+.argo-mission p + p { margin-top: 1.25em; }
 .argo:not([data-page="hub"]) .page-header { position: absolute; }
 .argo .page-header__title { scale: var(--argo-title-scale); padding-bottom: .28em; }
 .argo[data-page="log"] .argo__content, .argo[data-page="designs"] .argo__content {
@@ -281,7 +291,15 @@
   position: relative;
   padding-block: 7%;
 }
-.argo-journal canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.argo-journal canvas {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  height: 100dvh;
+  pointer-events: none;
+}
+.argo-journal .argo-caption { transform: var(--arc, none); }
 .argo-journal article {
   display: grid;
   grid-template-columns: 31% 38% 31%;
@@ -299,9 +317,9 @@
   background: transparent center / cover;
   border: none;
   cursor: zoom-in;
-  transform: translateX(20%);
+  transform: translateX(20%) var(--arc, translateY(0));
 }
-.argo-journal article:nth-of-type(even) .argo-lens { transform: translateX(-20%); }
+.argo-journal article:nth-of-type(even) .argo-lens { transform: translateX(-20%) var(--arc, translateY(0)); }
 .argo-caption { grid-column: 3; grid-row: 1; text-align: left; padding: 1rem 0 1rem calc(5cqw + var(--note-gap)); }
 .argo-journal article:nth-of-type(even) .argo-caption { grid-column: 1; text-align: right; padding-inline: 0 calc(5cqw + var(--note-gap)); }
 .argo-caption span { color: var(--argo-caustic); font-size: .92rem; }
@@ -312,17 +330,48 @@
   .argo-journal article { grid-template-columns: 30% 40% 30%; min-height: 26cqw; }
   .argo-journal .argo-prose { font-size: .85rem; }
 }
+@media (max-width: 720px) {
+  .argo-journal { width: 100%; }
+}
+.argo[data-page="log"] .lightbox__rich p + p { margin-top: 1em; }
+@media (max-width: 800px) {
+  .argo[data-page="log"] .lightbox__rich { max-height: none; font-size: 1.05rem; }
+}
 @container (max-width: 630px) {
-  .argo-journal article { display: flex; gap: .75rem; min-height: 42cqw; }
-  .argo-journal article:nth-of-type(even) { flex-direction: row-reverse; }
-  .argo-journal article .argo-lens, .argo-journal article:nth-of-type(even) .argo-lens { flex: 0 0 54%; margin: -4% 0; transform: none; }
-  .argo-journal article .argo-caption, .argo-journal article:nth-of-type(even) .argo-caption { padding: .5rem 0; }
-  .argo .argo-journal article h2 { margin: .35rem 0; overflow-wrap: anywhere; }
+  .argo-journal article {
+    grid-template-columns: 56% 44%;
+    min-height: 43cqw;
+  }
+  .argo-journal article:nth-of-type(even) { grid-template-columns: 44% 56%; }
+  .argo-journal article .argo-lens {
+    grid-column: 1;
+    margin-block: -12%;
+    transform: translateX(4%) var(--arc, translateY(0));
+  }
+  .argo-journal article:nth-of-type(even) .argo-lens {
+    grid-column: 2;
+    transform: translateX(-4%) var(--arc, translateY(0));
+  }
+  .argo-journal article .argo-caption {
+    grid-column: 2;
+    padding: .6rem 0 .6rem 3cqw;
+    overflow-wrap: anywhere;
+  }
+  .argo-journal article:nth-of-type(even) .argo-caption { padding-inline: 0 3cqw; }
+  .argo-caption span { font-size: clamp(.95rem, 4cqw, 1.1rem); }
+  .argo .argo-journal article h2 {
+    margin: .35rem 0 0;
+    font-size: calc(clamp(1.15rem, 5.5cqw, 1.65rem) * var(--argo-heading-scale));
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .argo-journal article:has(.argo-lens) .argo-prose { display: none; }
+  .argo-journal article:not(:has(.argo-lens)) .argo-caption { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
   .argo-drum { --radius: 31svh; }
-  .argo-drum button { width: 86vw; font-size: 5vw; }
-  .argo-drum small { font-size: .83rem; }
+  .argo-drum button { width: 92vw; font-size: 6vw; }
+  .argo-drum small { font-size: calc(1rem * var(--argo-readout-scale)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .argo-drum *, .argo__route, .argo-slide, .argo-columns span { transition: none; animation: none; }

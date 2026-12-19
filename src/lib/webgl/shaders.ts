@@ -1018,6 +1018,8 @@ uniform vec2 u_allCenters[MAX_CELLS];
 uniform int u_cellCount;
 uniform int u_thisCellIndex;
 uniform vec2 u_boundsOffset;
+// Optional log drum: radius, source top relative to the axis, projected top and height.
+uniform vec4 u_drum;
 uniform float u_gap;
 uniform float u_smoothness;
 
@@ -1191,6 +1193,11 @@ vec4 getTextureDispersionOrganic(
 
 void main() {
     vec2 uv = v_uv;
+    if (u_drum.x > 0.) {
+        float y = u_drum.z + (1. - uv.y) * u_drum.w;
+        float angle = asin(clamp(y / u_drum.x, -1., 1.));
+        uv.y = 1. - (u_drum.x * angle - u_drum.y) / u_resolution.y;
+    }
     // Convert to local pixel space - flip Y to match top-left origin of CSS layout
     vec2 localPixel = vec2(uv.x, 1.0 - uv.y) * u_resolution;
     vec2 globalPixel = localPixel + u_boundsOffset;

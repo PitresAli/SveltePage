@@ -5,6 +5,7 @@
  * never read the JSON directly.
  */
 import { mediaOrigin, mirroredMediaPaths, projectAssetPath } from "../media";
+import type { LightboxLink, LightboxMusic } from "../lightbox-media";
 import aboutData from "./about.json";
 import argoChallengesData from "./argo-challenges.json";
 import argoDesignsData from "./argo-designs.json";
@@ -34,6 +35,27 @@ const assetPath = (value: unknown, fallback = "") =>
   publishedMediaPath(projectAssetPath(value, externalMedia, allowScratch)) ||
   (baselineMedia && projectAssetPath(value, baselineMedia, allowScratch)) ||
   fallback;
+
+/** Either a local/R2 media asset path or an external http(s) URL. */
+function mediaOrExternalUrl(value: unknown, fallback = "") {
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return assetPath(trimmed, fallback);
+}
+
+const asText = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const asTimestamp = (value: unknown): string | number | undefined => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const text = asText(value);
+  return text || undefined;
+};
+
+type RawGalleryImage = string | { src?: unknown; thumbnail?: unknown; title?: unknown; caption?: unknown; description?: unknown };
+type RawGalleryLink = { url?: unknown; title?: unknown; subtitle?: unknown; thumbnail?: unknown };
+type RawGalleryMusic = { title?: unknown; artist?: unknown; url?: unknown; cover?: unknown; start?: unknown; end?: unknown };
+export type GalleryExtraImage = { src: string; thumbnail: string; title: string; caption: string; description: string };
 
 /** Only the bundled gallery set has guaranteed image pairs. Leave CMS uploads unchanged. */
 export function gallerySources(path: string) {
@@ -94,11 +116,69 @@ export type Project = (typeof projects)[number];
 export const visibleProjects = projects.filter((project) => project.visible);
 
 export const galleryItems = galleryData.items
-  .map((item) => ({
-    ...item,
-    src: assetPath(item.src, assetPath(item.fullSrc)),
-    fullSrc: assetPath(item.fullSrc, assetPath(item.src)),
-  }))
+  .map((item) => {
+    const extra = item as typeof item & {
+      images?: RawGalleryImage[];
+      links?: RawGalleryLink[];
+      music?: RawGalleryMusic | null;
+    };
+    const images: GalleryExtraImage[] = (Array.isArray(extra.images) ? extra.images : [])
+      .map((entry) => {
+        if (typeof entry === "string") {
+          const src = assetPath(entry);
+          return src ? { src, thumbnail: src, title: "", caption: "", description: "" } : null;
+        }
+        const src = assetPath(entry?.src);
+        if (!src) return null;
+        return {
+          src,
+          thumbnail: assetPath(entry?.thumbnail, src),
+          title: asText(entry?.title),
+          caption: asText(entry?.caption),
+          description: asText(entry?.description),
+        };
+      })
+      .filter((entry): entry is GalleryExtraImage => entry !== null);
+
+    const links: LightboxLink[] = (Array.isArray(extra.links) ? extra.links : [])
+      .map((link) => {
+        const url = asText(link?.url);
+        if (!url) return null;
+        const normalized: LightboxLink = { url };
+        const title = asText(link?.title);
+        const subtitle = asText(link?.subtitle);
+        const thumbnail = mediaOrExternalUrl(link?.thumbnail);
+        if (title) normalized.title = title;
+        if (subtitle) normalized.subtitle = subtitle;
+        if (thumbnail) normalized.thumbnail = thumbnail;
+        return normalized;
+      })
+      .filter((entry): entry is LightboxLink => entry !== null);
+
+    const rawMusic = extra.music && typeof extra.music === "object" ? extra.music : null;
+    const musicTitle = asText(rawMusic?.title);
+    const musicUrl = asText(rawMusic?.url);
+    const music: LightboxMusic | null =
+      rawMusic && (musicTitle || musicUrl)
+        ? {
+            ...(musicTitle ? { title: musicTitle } : {}),
+            ...(asText(rawMusic.artist) ? { artist: asText(rawMusic.artist) } : {}),
+            ...(musicUrl ? { url: musicUrl } : {}),
+            ...(mediaOrExternalUrl(rawMusic.cover) ? { cover: mediaOrExternalUrl(rawMusic.cover) } : {}),
+            ...(asTimestamp(rawMusic.start) !== undefined ? { start: asTimestamp(rawMusic.start) } : {}),
+            ...(asTimestamp(rawMusic.end) !== undefined ? { end: asTimestamp(rawMusic.end) } : {}),
+          }
+        : null;
+
+    return {
+      ...item,
+      src: assetPath(item.src, assetPath(item.fullSrc)),
+      fullSrc: assetPath(item.fullSrc, assetPath(item.src)),
+      images,
+      links,
+      music,
+    };
+  })
   .filter((item) => item.fullSrc);
 export type GalleryItem = (typeof galleryItems)[number];
 
@@ -145,7 +225,9 @@ export const argoChallengeItems = argoChallengesData.items.map((item, index) => 
 }));
 export type ArgoChallenge = (typeof argoChallengeItems)[number];
 
-export const argoDesignItems = argoDesignsData.items.map((item, index) => ({
+// The CMS permits an empty list until design images are available.
+const designRows: { id: string; title: string; date?: string; image: string; body: string }[] = argoDesignsData.items;
+export const argoDesignItems = designRows.map((item, index) => ({
   ...item,
   id: item.id || `design-${index + 1}`,
   title: item.title || "Untitled design",

@@ -443,6 +443,7 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
     // boundary, avoiding a visible rectangular crop.
     const quadWidth = sourceWidth + spread + 0.22;
     const lightWidth = lightHeight * quadWidth;
+    const stacked = onHub && (cssWidth <= 700 || (cssWidth <= 1024 && cssHeight >= cssWidth));
     lights.forEach((light, index) => {
       lightProjection.set((index - 1) * (2 / 3), 0, 0.5).unproject(camera);
       lightRay.copy(lightProjection).sub(camera.position);
@@ -466,16 +467,16 @@ export async function createArgoWorld(canvas: HTMLCanvasElement, signal: AbortSi
       light.uniforms.uTurbulence.value = columnLights.turbulence;
       light.uniforms.uFloorGlow.value = columnLights.floorGlow;
       light.uniforms.uSlideLight.value = horizontal ? exposure : 0;
-      if (horizontal) {
+      if (horizontal || stacked) {
         // Aim the hub shaft across the camera plane. Its pool catches the photograph.
         const length = halfHeight * aspect * 2 * columnLights.coneLength;
-        const width = Math.min(halfHeight * 1.65, length * .92);
-        light.mesh.position.set(0, 0, 0).unproject(camera);
+        const width = stacked ? halfHeight * .74 : Math.min(halfHeight * 1.65, length * .92);
+        light.mesh.position.set(0, stacked ? (1 - index) * 2 / 3 : 0, 0).unproject(camera);
         light.mesh.quaternion.copy(camera.quaternion);
         light.mesh.rotateZ(Math.PI / 2 + degToRad(columnLights.rotationZ));
         light.mesh.scale.set(width, length, 1);
         light.uniforms.uShaftAspect.value = length / width;
-        light.uniforms.uSlide.value = slide;
+        light.uniforms.uSlide.value = horizontal ? slide : null;
         if (slide && slide.image instanceof HTMLImageElement) {
           light.uniforms.uSlideAspect.value = slide.image.naturalWidth / slide.image.naturalHeight;
         }

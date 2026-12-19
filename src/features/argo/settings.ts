@@ -288,6 +288,7 @@ export const argoSettings = createSettings(
     cylinder: section("Challenge cylinder", {
       beam: slider("Beam light", 0.31, 0, 1),
       image: slider("Image light", 0.36, 0, 1),
+      bulge: slider("Horizontal lens", .33, 0, .65, .01),
       pitch: slider("Depth angle", 49, 40, 65, 1),
       friction: slider("Spin resistance", 1.85, .75, 4, .05),
       travel: slider("Rotation (ms)", 820, 150, 1400, 10),
@@ -307,6 +308,7 @@ export const argoSettings = createSettings(
       // added
       "Build log",
       {
+        curvature: slider("Cylinder curvature", .88, 0, .98, .01),
         width: slider("Content width (px)", 1360, 560, 1680, 10),
         spacing: slider("Caption clearance (rem)", 1.4, 0.5, 5, 0.1, 0.7),
       },

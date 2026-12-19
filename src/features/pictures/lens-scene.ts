@@ -22,6 +22,7 @@ import { picturesSettings } from "./settings";
 
 export type LensScene = Scene & {
   setLayout(layout: Layout): void;
+  setDrum(axis: number, radius: number, height: number): void;
   /** The photos to show as hovered: under the pointer, previewed by a tap, or focused. */
   setActive(photos: readonly number[]): void;
   /** Begin the entrance. Lenses appear from now on, as their photos arrive. */
@@ -163,6 +164,7 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
 
   let layout = EMPTY_LAYOUT;
   let pixelRatio = 1;
+  let drum: { axis: number; radius: number; height: number } | null = null;
   let active: readonly number[] = [];
   let revealed = false;
   let disposed = false;
@@ -329,6 +331,16 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
     const quality = getDevice().quality;
     const blurRadius = resolveBlurRadius(values.blur.radius, quality);
     const boxes = layout.cells.map((_, index) => boxOf(index));
+    const projection = drum;
+    const projected = projection && boxes.map(box => {
+      const radius = projection.radius * pixelRatio;
+      const top = box.y - projection.axis * pixelRatio;
+      const center = projection.height * pixelRatio / 2;
+      const project = (y: number) => radius * Math.sin(Math.max(-Math.PI/2, Math.min(Math.PI/2, y / radius)));
+      const start = Math.round(center + project(top));
+      const end = Math.round(center + project(top + box.height));
+      return { radius, top, start, height: end - start, offset: start - center };
+    });
 
     // Uploads and blurs first: they change the framebuffer, viewport and program.
     for (let index = 0; index < layout.cells.length; index++) {
@@ -386,7 +398,15 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
       if (!lens?.texture || !lens.blur || lens.opacity <= 0) return;
       const box = boxes[index];
 
-      gl.viewport(box.x, canvas.height - box.y - box.height, box.width, box.height);
+      const arc = projected?.[index];
+      if (arc) {
+        if (arc.height <= 0 || arc.start >= canvas.height || arc.start + arc.height <= 0) return;
+        gl.viewport(box.x, canvas.height - arc.start - arc.height, box.width, arc.height);
+        glass.vec4("u_drum", [arc.radius, arc.top, arc.offset, arc.height]);
+      } else {
+        gl.viewport(box.x, canvas.height - box.y - box.height, box.width, box.height);
+        glass.vec4("u_drum", [0, 0, 0, 0]);
+      }
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, lens.texture);
       gl.activeTexture(gl.TEXTURE2);
@@ -418,7 +438,7 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
 
     gl.enable(gl.BLEND);
     // Past a third of the lenses, box by box costs more than starting again.
-    if (!only || only.size * 3 > layout.cells.length) {
+    if (projection || !only || only.size * 3 > layout.cells.length) {
       gl.clear(gl.COLOR_BUFFER_BIT);
       for (let index = 0; index < layout.cells.length; index++) drawLens(index);
       return;
@@ -491,6 +511,11 @@ export function createLensScene(canvas: HTMLCanvasElement, sources: readonly str
   }
 
   return {
+    setDrum(axis, radius, height) {
+      if (drum?.axis === axis && drum.radius === radius && drum.height === height) return;
+      drum = { axis, radius, height };
+      dirty = true;
+    },
     setLayout(next) {
       layout = next;
       dirty = true;

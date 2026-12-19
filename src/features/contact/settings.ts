@@ -165,7 +165,8 @@ export const contactSettings = createSettings("contact", {
     enabled: toggle("Enabled", true),
     textureQuality: select("Texture data", "auto", ["auto", "low", "balanced", "high"]),
     timeMode: select("Time mode", "manual", ["realtime", "manual"]),
-    size: slider("Size", 200, 10, 200, 1),
+    size: slider("Size", 200, 10, 600, 1),
+    cameraZoom: slider("Camera zoom (added)", 1, 0.25, 6, 0.05),
     positionX: slider("X Offset", 30, -100, 100, 1),
     positionY: slider("Y Offset", 40, -100, 100, 1),
     tiltX: slider("Tilt X", 45.5, -90, 90, 0.5),
@@ -188,8 +189,8 @@ export const contactSettings = createSettings("contact", {
   }),
   scale: section("Scale reveal", {
     enabled: toggle("Enabled (the end scale then replaces Size)", true),
-    from: slider("Scale start", 0, 0, 200, 1),
-    to: slider("Scale end", 200, 10, 250, 1),
+    from: slider("Scale start", 0, 0, 600, 1),
+    to: slider("Scale end", 200, 10, 600, 1),
     duration: slider("Scale duration", 2000, 100, 6000, 50),
   }),
   textures: section("Day and night textures", {

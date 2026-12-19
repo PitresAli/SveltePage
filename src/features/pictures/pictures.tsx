@@ -27,14 +27,26 @@ import "./pictures.css";
 
 const photos = galleryItems;
 const sources = photos.map((photo) => photo.src);
-const lightboxImages: LightboxImage[] = photos.map((photo) => ({
-  src: photo.fullSrc,
-  thumbnail: photo.src,
-  title: photo.title,
-  subtitle: photo.subtitle,
-  description: photo.description,
-  secondaryDescription: photo.secondaryDescription,
-}));
+
+function imagesForPhoto(photo: (typeof photos)[number]): LightboxImage[] {
+  const base: LightboxImage = {
+    src: photo.fullSrc,
+    thumbnail: photo.src,
+    title: photo.title,
+    subtitle: photo.subtitle,
+    description: photo.description,
+    secondaryDescription: photo.secondaryDescription,
+  };
+  const extras: LightboxImage[] = photo.images.map((img) => ({
+    src: img.src,
+    thumbnail: img.thumbnail || img.src,
+    title: img.title || photo.title,
+    subtitle: photo.subtitle,
+    description: img.caption || img.description || photo.description,
+    secondaryDescription: img.caption ? "" : photo.secondaryDescription,
+  }));
+  return [base, ...extras];
+}
 
 /** The canvas covers the screen and holds every lens, so it is allowed several lenses' worth of pixels. */
 const MAX_CANVAS_PIXELS = 8_000_000;
@@ -118,6 +130,9 @@ export function Pictures() {
   const [size, setSize] = useState<Size | null>(null);
   const [previewed, setPreviewed] = useState(-1);
   const [opened, setOpened] = useState<number | null>(null);
+  const [slide, setSlide] = useState(0);
+  const activePhoto = opened !== null ? photos[opened] : null;
+  const activeImages = useMemo(() => (activePhoto ? imagesForPhoto(activePhoto) : []), [activePhoto]);
 
   const create = useCallback((element: HTMLCanvasElement, signal: AbortSignal) => {
     // Strict mode mounts twice on one canvas. A scene made for the abandoned mount would,
@@ -227,6 +242,7 @@ export function Pictures() {
     else if (touch && photos.length > 1 && settings.hover.preview && previewed !== photo) preview(photo);
     else {
       preview(-1);
+      setSlide(0);
       setOpened(photo);
     }
   }
@@ -296,6 +312,7 @@ export function Pictures() {
                   onClick={(event) => {
                     // Only the keyboard and assistive technology reach the button; pointers hit the gallery.
                     event.stopPropagation();
+                    setSlide(0);
                     setOpened(cell.photoIndex);
                   }}
                 />
@@ -323,14 +340,16 @@ export function Pictures() {
         </p>
       )}
 
-      {opened !== null && (
+      {activePhoto && (
         <Lightbox
-          images={lightboxImages}
-          index={opened}
-          onIndexChange={setOpened}
+          images={activeImages}
+          index={slide}
+          onIndexChange={setSlide}
           onClose={() => setOpened(null)}
-          title="Pictures"
-          loop
+          title={activePhoto.title || "Pictures"}
+          links={activePhoto.links}
+          music={activePhoto.music}
+          loop={activeImages.length > 1}
         />
       )}
     </main>

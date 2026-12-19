@@ -48,7 +48,8 @@
 }
 
 .project-page__title {
-  margin: 0 0 8px;
+  margin: 0 0 calc(8px - 0.28em);
+  padding-bottom: 0.28em;
   color: transparent;
   font-size: min(var(--title-size, 2rem), 11vw);
   line-height: 1.12;
