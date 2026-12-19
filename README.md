@@ -53,3 +53,13 @@ For WebGL or interaction changes, also directly load the affected page, inspect 
 - For reactive SVG/data-URL WebGL textures, validate image dimensions, ignore stale loads, and rasterize to an RGBA canvas before upload.
 - `CommonLightbox.svelte` is the shared image viewer used by Interface, NOID, Pictures, and ARGO Challenges. Pass image metadata, a bound index, and a close callback; wheel input zooms, while arrows, thumbnails, and touch swipes change images.
 - Prefer focused commits: stage the intended files explicitly and run `git diff --cached --check` before committing.
+
+## Git workflow
+
+Use **GitHub Flow** instead of long-lived per-page branches:
+
+- **`main` is the single source of truth** and should stay deployable. Tiny solo copy or style tweaks can go straight to `main`; the CMS `/admin/` GitHub backend also commits to `main`. Always run `git pull` before starting local work.
+- **Branch by task, not by page.** Use short-lived branches (hours to a few days) named after the change, such as `feat/lightbox-music`, `fix/mobile-header`, or `chore/a11y-audit`.
+- **Delete branches immediately on merge** (GitHub auto-deletes merged head branches). To keep a historical snapshot or fallback point, create an annotated **tag** (for example, `archive/sveltekit-main`) instead of keeping old branches alive.
+- **Use `git worktree` only temporarily** for PR reviews or parallel agent tasks, and remove the worktree once the branch is merged or archived.
+- **Use branches + PRs** for multi-file features, risky refactors, collaborator reviews, or parallel AI agent work so diffs stay easy to review before landing on `main`.
