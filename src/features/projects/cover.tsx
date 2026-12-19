@@ -154,6 +154,7 @@ export function Cover({
   startOpen,
   spinnable,
   style,
+  neighborRim = 0,
   onSelect,
   onLoaded,
 }: {
@@ -165,6 +166,8 @@ export function Cover({
   startOpen: boolean;
   spinnable: boolean;
   style: CSSProperties;
+  /** Ambient rim bounce strength cast from the spotlight onto adjacent discs. */
+  neighborRim?: number;
   onSelect(): void;
   onLoaded?(): void;
 }) {
@@ -280,7 +283,10 @@ export function Cover({
         data-dragging={dragging}
         aria-label={spotlight ? `Open ${project.title}` : `${project.title}, ${project.year}`}
         aria-current={spotlight}
-        style={{ "--glow-colour": project.glowColor || "rgba(139, 0, 0, 0.6)" }}
+        style={{
+          "--glow-colour": project.glowColor || "rgba(139, 0, 0, 0.6)",
+          "--neighbor-rim": neighborRim,
+        } as CSSProperties}
         onClick={onClick}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -288,6 +294,7 @@ export function Cover({
         onPointerCancel={onPointerEnd}
       >
         <span className="cover__glow" />
+        {neighborRim > 0.005 && <span className="cover__rim" aria-hidden="true" />}
         <span ref={turn} className="cover__turn">
           <span className="cover__media" style={{ filter: filter || undefined }}>
             {live ? (
@@ -313,6 +320,7 @@ export function Cover({
               }} />
           )}
         </span>
+        <span className="cover__sheen" aria-hidden="true" />
       </button>
     </div>
   );

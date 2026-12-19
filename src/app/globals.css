@@ -236,14 +236,14 @@ body {
   pointer-events: none;
 }
 .page-header__title {
-  margin: calc(var(--common-navigation-height) + 0.1em) 0 0;
-  padding-left: calc(var(--heading-tracking) * 0.1em);
+  margin: calc(var(--common-navigation-height) + 0.02em) 0 -0.28em;
+  padding: 0.08em 0 0.28em calc(var(--heading-tracking) * 0.1em);
   color: transparent;
   font-family: var(--heading-font);
   font-size: clamp(2.81rem, 6vw, 6.75rem);
   font-weight: var(--heading-weight);
   letter-spacing: calc(var(--heading-tracking) * 0.1em);
-  line-height: 0.95;
+  line-height: 1.08;
   transform: scale(var(--heading-scale));
   background: linear-gradient(to bottom, #fff, rgb(255 255 255 / 0.4));
   background-clip: text;

@@ -3,13 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Lightbox } from "@/components/lightbox";
 import { useSettings } from "@/lib/toolbox/settings";
-import { argoChallenges, argoDesigns, argoPhoto } from "./content";
+import { argoChallenges, argoPhoto } from "./content";
 import { ticker } from "@/lib/render/ticker";
 import { setStage } from "./world/stage";
 import { argoSettings } from "./settings";
 
-const illustrated = [...argoChallenges, ...argoDesigns].filter(note => note.image);
-const photos = illustrated.map(argoPhoto);
 const count = argoChallenges.length;
 
 export function ArgoChallenges() {
@@ -132,7 +130,7 @@ export function ArgoChallenges() {
         const angle = Math.max(-90, Math.min(90, distance * cylinder.pitch));
         const active = !offset;
         return (
-          <button key={item.id} type="button" aria-current={active} tabIndex={active ? 0 : -1}
+          <button key={item.id} type="button" aria-label={item.theme.label + ", " + item.title} aria-current={active} tabIndex={active ? 0 : -1}
             aria-hidden={Math.abs(offset) > 1} data-active={active}
             style={{ "--turn": -angle + "deg",
               opacity: Math.max(0, Math.cos(angle * Math.PI / 180)) ** 3.6,
@@ -142,15 +140,33 @@ export function ArgoChallenges() {
             onClick={e => {
               if (drag.current && e.detail !== 0) return;
               if (!active) setStep(step + offset);
-              else if (item.image) setZoom(illustrated.indexOf(item));
+              else if (item.image) setZoom(i);
             }}>
-            <span>{item.theme.label}</span>
+            <span className="argo-drum__word" aria-hidden="true">
+              {Array.from(item.theme.label).map((letter, index) => {
+                const x = (2 * index + 1) / item.theme.label.length - 1;
+                const magnification = 1 + cylinder.bulge * (1 - 2 * x * x);
+                return (
+                  <span key={index} aria-hidden="true" style={{ "--magnification": magnification }}>
+                    {letter}
+                  </span>
+                );
+              })}
+            </span>
             <small>{item.title}</small>
           </button>
         );
       })}
     </div>
-      {zoom !== null && <Lightbox images={photos} index={zoom} title="Challenges" onIndexChange={setZoom} onClose={() => setZoom(null)} />}
+      {zoom !== null && argoChallenges[zoom] && (
+        <Lightbox
+          bodyFont="ClashDisplay"
+          images={[argoPhoto(argoChallenges[zoom])]}
+          index={0}
+          title={argoChallenges[zoom].title}
+          onClose={() => setZoom(null)}
+        />
+      )}
     </>
   );
 }

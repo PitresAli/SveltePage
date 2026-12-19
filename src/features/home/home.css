@@ -49,8 +49,8 @@
   position: absolute;
   left: 50%;
   z-index: 40;
-  margin: 0;
-  padding-left: calc(var(--heading-tracking) * 0.1em);
+  margin: -0.08em 0 -0.28em;
+  padding: 0.08em 0 0.28em calc(var(--heading-tracking) * 0.1em);
   color: transparent;
   font-family: var(--heading-font);
   font-size: calc(clamp(2.25rem, 9vw, 8rem) * var(--label-size));

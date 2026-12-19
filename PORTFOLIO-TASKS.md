@@ -38,3 +38,11 @@ Work in order. Preserve existing CMS data and the distinct character of each pag
 - [x] NOID immediate film, quiet controls, gradient and return gesture.
 - [x] Contact night-map star density and brightness, progressive texture upgrades, touch sizing and fade.
 - [x] Lint, types, production build and media checks passed. Chrome checked wheel momentum, muted playback, touch controls, two-photo isolation and simulated slow connection selection. Physical mobile hardware and live CMS publishing remain untested.
+
+## ARGO content
+
+- [x] Ground the hub, Mission, six Challenges and four Log entries in the ARGO III, IT1 and IT2 Notion notes.
+- [ ] Replace the Challenge studies and add verified project photos to the Log.
+- [x] Match mobile Log cells to desktop, with titles beside cells and full notes in the lightbox. Reviewed 19 IT1 and 10 IT2 Notion records.
+- [x] Expand all 19 IT1 notes and one IT2 direction entry. Enlarge staggered phone cells and let long notes scroll in the dialog.
+- [x] Align menu shafts to stacked links, apply Clash Display, add horizontal challenge lettering and project the journal onto a scrollable cylinder.

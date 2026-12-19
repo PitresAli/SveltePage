@@ -1,17 +1,49 @@
 "use client";
 
-import { type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigation, usePageReady } from "@/components/navigation";
 import { PageChrome } from "@/components/page-header";
 import { SceneGrade } from "@/components/scene-grade";
 import { type Project, visibleProjects } from "@/lib/content";
+import { useScene } from "@/lib/render/use-scene";
 import { useSettings } from "@/lib/toolbox/settings";
 import { Carousel } from "./carousel";
 import { frameFor, modeFor, type Size } from "./layout";
 import { createScroller } from "./scroller";
 import { RETURNING_KEY, recall, remember, SPOTLIGHT_KEY } from "./session";
 import { DESCRIPTION_FONTS, projectsGrade, projectsSettings, projectsToolbox } from "./settings";
+import { createProjectStarField } from "./star-backdrop";
 import "./projects.css";
+
+const SKY_BACKDROP = "/sky/default-sky-2k.webp";
+
+function parseGlowRgb(color: string | undefined) {
+  if (!color) return "139, 0, 0";
+  const rgba = color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgba) return `${rgba[1]}, ${rgba[2]}, ${rgba[3]}`;
+  const hex = color.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const n = Number.parseInt(hex[1], 16);
+    return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+  }
+  return "139, 0, 0";
+}
+
+function StarBackdrop({ opacity, tx, ty }: { opacity: number; tx: number; ty: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useScene(canvas, createProjectStarField, { maxPixels: 1_500_000 });
+  return (
+    <canvas
+      ref={canvas}
+      className="projects-stage__stars"
+      aria-hidden="true"
+      style={{
+        opacity,
+        transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(1.04)`,
+      }}
+    />
+  );
+}
 
 /** How long to wait for the first cover's clip before showing the page with its still instead. */
 const READY_TIMEOUT_MS = 1500;
@@ -65,8 +97,17 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
   // The first cover waits for the page to be revealed before it opens.
   const [playing, setPlaying] = useState(returning);
   const [shown, setShown] = useState(false);
+  const [pointer, setPointer] = useState(() => ({ x: size.width * 0.45, y: size.height * 0.5 }));
+  const pointerRaf = useRef<number | null>(null);
+  const pendingPointer = useRef(pointer);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const swiped = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (pointerRaf.current !== null) cancelAnimationFrame(pointerRaf.current);
+    };
+  }, []);
 
   const mode = modeFor(size);
   const frame = frameFor(size, mode);
@@ -159,6 +200,13 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
   // project once it has travelled the swipe distance. Dragging on moves another
   // for every six times that, which is about how far apart the covers sit.
   function onPointerMove(event: PointerEvent) {
+    pendingPointer.current = { x: event.clientX, y: event.clientY };
+    if (pointerRaf.current === null) {
+      pointerRaf.current = requestAnimationFrame(() => {
+        pointerRaf.current = null;
+        setPointer(pendingPointer.current);
+      });
+    }
     const start = swipe.current;
     if (!start || start.id !== event.pointerId) return;
     if (event.pointerType === "mouse" && event.buttons === 0) {
@@ -193,21 +241,90 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
     navigate(`/projects/${project.slug}`);
   }
 
-  const { fades, title, description } = settings;
+  const { fades, title, description, stage: stageCfg, texture, backdrop } = settings;
   const current = visibleProjects[titles.spotlight];
   const leaving = titles.leaving && visibleProjects[titles.leaving.index];
+  const spotlightGlowRgb = parseGlowRgb(current?.glowColor);
+  const lift = Math.max(0, Math.min(0.25, stageCfg.bgLift));
+  const bgBase = `rgb(${Math.round(lift * 235)}, ${Math.round(lift * 235)}, ${Math.round(lift * 255)})`;
+  const normX = size.width > 0 ? pointer.x / size.width - 0.5 : 0;
+  const normY = size.height > 0 ? pointer.y / size.height - 0.5 : 0;
+  const washTx = -normX * texture.parallax * 0.65;
+  const washTy = (-normY * 0.45 + (titles.spotlight - 1) * 0.28) * texture.parallax;
+  const stageStyle = {
+    "--bg-base": bgBase,
+    "--spotlight-glow-rgb": spotlightGlowRgb,
+    "--spotlight-glow-solid": `rgb(${spotlightGlowRgb})`,
+    "--focus-x-pct": `${arc.focusX * 100}%`,
+    "--focus-y-pct": `${arc.focusY * 100}%`,
+    "--room-wash": stageCfg.roomWash,
+    "--wash-spread": stageCfg.washSpread,
+    "--title-light": stageCfg.titleLight,
+    "--title-tint": `${stageCfg.titleTint * 100}%`,
+    "--floor-pool": stageCfg.floorPool,
+    "--grain-opacity": texture.grain,
+    "--grain-scale": 1 + texture.grainSize * 0.015,
+    "--cursor-x": `${pointer.x}px`,
+    "--cursor-y": `${pointer.y}px`,
+    "--cursor-light": texture.cursorLight,
+    "--cursor-radius": `${texture.cursorRadius}px`,
+    "--wash-tx": `${washTx.toFixed(1)}px`,
+    "--wash-ty": `${washTy.toFixed(1)}px`,
+  } as CSSProperties;
 
   return (
     <div
       ref={stage}
       className="projects__stage"
       data-mode={mode}
+      style={stageStyle}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
       onClickCapture={onClickCapture}
     >
+      <svg className="projects-stage__defs" aria-hidden="true">
+        <defs>
+          <filter id="projects-stage-grain" x="-20%" y="-20%" width="140%" height="140%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency={Math.max(0.18, 0.78 / Math.max(0.5, texture.grainSize))}
+              numOctaves={2}
+              seed={7}
+              stitchTiles="stitch"
+            />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+        </defs>
+      </svg>
+
+      {backdrop.skyboxEnabled && (
+        <div
+          className="projects-stage__sky"
+          aria-hidden="true"
+          style={{
+            backgroundImage: `url(${SKY_BACKDROP})`,
+            opacity: backdrop.skyboxOpacity,
+            filter: `blur(${backdrop.skyboxBlur}px) brightness(${backdrop.skyboxBrightness})`,
+          }}
+        />
+      )}
+
+      {backdrop.starsEnabled && (
+        <StarBackdrop
+          opacity={backdrop.starsOpacity}
+          tx={-normX * texture.parallax * 0.9}
+          ty={(-normY * 0.6 + (titles.spotlight - 1) * 0.4) * texture.parallax}
+        />
+      )}
+
+      <div className="projects-stage__wash" aria-hidden="true" />
+      <div className="projects-stage__title-light" aria-hidden="true" />
+      <div className="projects-stage__floor" aria-hidden="true" />
+      <div className="projects-stage__cursor" aria-hidden="true" />
+      <div className="projects-stage__grain" aria-hidden="true" />
+
       <div
         className="projects__frame"
         style={{
@@ -229,6 +346,7 @@ function Stage({ size, onReady }: { size: Size; onReady(): void }) {
           onSelect={scroller.goTo}
           onOpen={open}
           onLoaded={show}
+          spotlightGlowRgb={spotlightGlowRgb}
         />
 
         <div className="projects__fade" data-edge="top" />

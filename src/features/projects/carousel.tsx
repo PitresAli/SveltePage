@@ -49,6 +49,7 @@ export function Carousel({
   onSelect,
   onOpen,
   onLoaded,
+  spotlightGlowRgb,
 }: {
   projects: readonly Project[];
   spotlight: number;
@@ -63,22 +64,32 @@ export function Carousel({
   onOpen(project: Project): void;
   /** The cover that was in the spotlight when the page opened can be drawn. */
   onLoaded(): void;
+  spotlightGlowRgb: string;
 }) {
   const settings = useSettings(projectsSettings);
   const { hasTouch } = useDevice();
-  const { covers, glow, motion, playback } = settings;
+  const { covers, glow, motion, playback, physics } = settings;
   const arc = settings[mode];
   const widescreen = mode === "widescreen";
 
-  /** The slot `distance` steps from the spotlight: position on the arc, tilt along it, and stacking. */
+  /** The slot `distance` steps from the spotlight: position on the arc, tilt along it, stacking and light falloff. */
   function slot(distance: number): CSSProperties {
     const angle = angleFor(distance, arc);
     const { x, y } = positionFor(angle, frame.layout, arc, mode);
     const fit = widescreen ? 1 : Math.min(1, frame.layout.width / 550, frame.layout.height / 1080);
     const scale = fit * (distance === 0 ? arc.spotlightScale : 1);
+    const absDist = Math.abs(distance);
+    const brightness = distance === 0 ? 1 : Math.max(0.14, 1 - Math.min(1, absDist * 0.22) * physics.arcFalloff);
+    const saturation = distance === 0 ? 1 : Math.max(0.15, 1 - Math.min(1, absDist * 0.28) * physics.arcFalloff);
+    const blur = distance === 0 ? 0 : Math.min(8, Math.max(0, absDist - 0.15) * physics.arcBlur);
+    const filter =
+      distance === 0 || (physics.arcFalloff === 0 && blur === 0)
+        ? undefined
+        : `brightness(${brightness.toFixed(3)}) saturate(${saturation.toFixed(3)})${blur > 0.05 ? ` blur(${blur.toFixed(2)}px)` : ""}`;
     return {
       transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) translate(-50%, -50%) rotate(${arc.rotation - angle}deg) scale(${scale})`,
       zIndex: distance === 0 ? 100 : Math.round(50 - Math.abs(angle)),
+      filter,
     };
   }
 
@@ -106,6 +117,8 @@ export function Carousel({
         "--glow-opacity": glow.opacity,
         "--glow-blur": `${glow.blur}px`,
         "--glow-reach": `${glow.reach}px`,
+        "--spotlight-glow-rgb": spotlightGlowRgb,
+        "--disc-sheen": physics.discSheen,
         "--arrow-size": `${arrowSize}px`,
         "--arrow-position": `${arc.arrows * 100}%`,
       }}
@@ -138,6 +151,7 @@ export function Carousel({
           startOpen={startOpen && index === spotlight}
           spinnable={widescreen}
           style={slot(index - spotlight)}
+          neighborRim={Math.abs(index - spotlight) === 1 ? physics.arcRimLight : 0}
           onSelect={() => (index === spotlight ? onOpen(project) : onSelect(index))}
           onLoaded={index === spotlight ? onLoaded : undefined}
         />

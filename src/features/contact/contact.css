@@ -109,6 +109,8 @@
   transform: translate(var(--pull), -50%);
   font-size: calc(min(11cqw, var(--row) * 0.72) * var(--font-scale));
   line-height: 1;
+  padding-bottom: 0.28em;
+  margin-bottom: -0.28em;
   white-space: nowrap;
   /* One top-to-bottom gradient across the whole stage, seen through the letters. */
   background: linear-gradient(

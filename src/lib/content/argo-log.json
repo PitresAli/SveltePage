@@ -1,28 +1,164 @@
 {
   "items": [
     {
-      "id": "2026-04-24-scroll-behavior",
-      "title": "Scroll behavior refined",
-      "date": "2026-04-24",
+      "id": "2026-11-12-it2-camera-plan",
+      "title": "LAPPER",
+      "date": "2026-11-12",
       "image": "/images/gallery/gallery_4_thumb.webp",
       "images": [],
-      "body": "The page no longer fights the scroll. The hero holds its frame while the copy and the four ortho views flow beneath it, so the whole build reads top to bottom without leaving the water.\n\nNext on the bench: a build log, so this page can keep a memory of its own changes."
+      "body": "The idea for IT2 is an ROV coach. It’s quite niche. In a larger swimming club the trainer can’t focus on every swimmer at once. Could we follow one swimmer from underneath and give them feedback on their form after a lap or a session?\n\nWe’re looking at a single camera in the middle of the acrylic tube, pointing up. The first lens we’re considering is 160 degrees. Can one camera keep the swimmer in view? And even if we manage that, can we actually see enough of the stroke to judge it?\n\nThe current layout has four motors. Two vertical ones at the front and back and one horizontal motor on either side. We need to see if we can keep up with a swimmer and whether the side-facing sonar picks up the pool wall.\n\nWe'd like to reuse the tube diameter, O-rings and ballast we already have. The plan is to cut a new length of tube and fit everything in one enclosure. That leaves us with two more questions for a full training session. Does everything stay dry, including the cable entries and sonar modules? And how long can we run before we hit a battery or temperature limit?"
     },
     {
-      "id": "2026-04-21-liquid-glass-hero",
-      "title": "Hero reveal with liquid glass",
-      "date": "2026-04-21",
+      "id": "2026-10-19-luzanky-pool-test",
+      "date": "2026-10-19",
+      "title": "Pool test at Lužánky",
       "image": "/images/gallery/gallery_2_thumb.webp",
       "images": [],
-      "body": "Replaced the flat still with a two-stage reveal — a slow intro drift, then a rewind into the final hero shot. The refraction is drawn in WebGL, so the ROV reads like it is sitting behind a lens, not a screen.\n\n- multi-pass blur in a circular glass mask\n- hover dispersion follows the cursor\n- quality tiers for mobile"
+      "body": "On 19 October 2026, we tested the ROV at Bazén Lužánky in Brno, following the previous test that ended after about a minute. Before the test, we replaced two ESCs, repaired wiring, updated the software for better thruster control, and worked on the enclosure seals. The main issue appeared to be the penetrators: screws were not perpendicular to the washer faces, so the O-rings compressed unevenly. Corrosion on the inner nuts indicated water ingress. The epoxy seemed adequate. the penetrator assembly needs improvement.\n\nDuring the test, the electrical enclosure leaked slightly, while the battery side leaked more. Tissues reduced the electrical enclosure leak, though one may have displaced a large tube O-ring during installation. Water ingress also damaged one of the communication modules, so we used a single module in half-duplex, with about 40% data loss and substantial control delay. The battery was dried on towels but has not yet been inspected, so it should not be powered on.\n\nDespite the leaks and control issues, the ROV reached 5 m and we captured useful photos and video. The test provided the footage needed for the student team's funding materials and confirmed that the epoxy worked, while the penetrator design and assembly need another iteration. We plan to close this iteration and focus on the improved design.\n\nThe test lasted more than 20 minutes."
     },
     {
-      "id": "2026-02-10-ortho-views",
-      "title": "Orthographic views and analysis lightbox",
-      "date": "2026-02-10",
+      "id": "2026-10-02-a-minute-in-the-tank",
+      "date": "2026-10-02",
+      "title": "A minute in the tank",
+      "image": "/images/gallery/gallery_6_thumb.webp",
+      "images": [],
+      "body": "The ROV was submerged with the electronics connected. The thrusters ran and the ROV moved vertically and rotated. Communication had improved after changing the RS485 arrangement, allowing the electronics test to proceed.\n\nThe ROV was still positively buoyant. At around 20% output, the vertical thruster could not produce enough downward thrust to submerge. The output was increased to around 50% during the test. the individual thruster outputs still need tuning, and the efficiency and power draw need further investigation.\n\nBattery level was estimated from voltage and cell parameters. The reason for the high power use had not been established.\n\nAfter about one minute, water entered the electronics enclosure rapidly. The added water made the ROV too heavy and it sank towards the bottom of the tank, so it was pulled out and the test ended. The ESCs were flooded. their condition after the test was not known.\n\nThe thrusters and communication showed progress, but the enclosure seal failed in the integrated test. The cause of the leak needs to be found before another test."
+    },
+    {
+      "id": "2026-09-18-the-third-test",
+      "date": "2026-09-18",
+      "title": "The third test",
+      "image": "/images/gallery/gallery_13_thumb.webp",
+      "images": [],
+      "body": "The third test was meant to test the electronics and communication. The communication did not work reliably, so the test could not be completed as intended.\n\nAt the time, a possible issue was the way the wires were bent. A thruster was also not working. the white wire running from the cap to the thruster was suspected, possibly because of a short. Neither cause had been confirmed.\n\nIf the seal had to be broken to repair the wire, one possible temporary solution was to use an IP68 cable box. Another electronics test was planned after resolving the problems.\n\nWe discussed this run in the 18 September recording.\n\n**2 October**\n\nThe later investigation pointed to simultaneous transmission over the half-duplex RS485 link. The MCU was continuously sending data while the topside computer was also sending requests, causing the received data to become corrupted.\n\nA second pair of RS485 modules was added, with one path used to send and the other to listen. A common ground was connected as well. This improved communication, although unreliable connectors were still suspected of causing some remaining corruption.\n\nThe right thruster malfunction was found out to be a badly soldered phase wire of the thruster cables. the seal block was removed and then the wires resoldered. When sealing rather than epoxy, dichtol was used. Dichtol was also brushed on the other block wire protrusions."
+    },
+    {
+      "id": "2026-09-18-second-wet-test",
+      "date": "2026-09-18",
+      "title": "Second wet test",
+      "image": "/images/gallery/gallery_10_thumb.webp",
+      "images": [],
+      "body": "From the 18 September recording.\n\nWe wanted to see if we could stop the ROV tipping over. This time we put the actual electronics in the tubes and left them disconnected.\n\nBallast holders were made from printed plastic and filled mainly with steel screws. These were attached underneath the vehicle using zip ties, positioning the weight below the center of buoyancy so the ROV would resist tipping.\n\nThe amount of ballast was adjusted through repeated trials. The result was a stable vehicle that was slightly positively buoyant."
+    },
+    {
+      "id": "2026-09-07-moving-the-ballast",
+      "date": "2026-09-07",
+      "title": "Moving the ballast",
+      "image": "/images/gallery/gallery_5_thumb.webp",
+      "images": [],
+      "body": "After the first wet test on 7.9.26, the ballast needed a new location. Putting the weights on top had made the vehicle prone to tipping, as the center of gravity was above the center of buoyancy.\n\nFor the second test, ballast holders were placed underneath the ROV and filled mainly with steel screws. Velcro and zip ties were used to attach them. The electronics were also placed inside, disconnected, so that their actual weight was included while balancing.\n\nAfter a few tries the ROV was stable and just slightly positively buoyant.\n\n**2 October**\n\nDuring the later electronics test, the ballast was not yet perfectly tuned and the ROV was positively buoyant enough that the vertical thruster needed a higher output to submerge it. See Full Wet Test — 2.10.26."
+    },
+    {
+      "id": "2026-09-07-first-wet-test",
+      "date": "2026-09-07",
+      "title": "First wet test",
       "image": "/images/gallery/gallery_3_thumb.webp",
       "images": [],
-      "body": "Four views — top, side, front, back — each opening a radial lightbox with structural analysis. Depth rating, drag, and sensor coverage, written like a field report.\n\n## Open questions\n\n- Should the analysis pages stay, or fold back into a single scroll?\n- Next: a quieter entry animation for the views."
+      "body": "Monday, 13:00. Does it seal? Is it balanced?\n\nWe took the electronics out and left the motors attached for the weight distribution. The only wires left inside were the ones coming through the penetrators.\n\nTo simulate the weight of the electronics inside, screws weighted to match each compartment’s electronics were placed inside.\n\nThe test was conducted by submerging the ROV in the tub, with a metal wire attached for handling. The ROV was submerged and re-emerged several times with no visible leaks, to a maximum depth of 30 cm.\n\nScrews were used as weights and zip-tied to the top of the ROV. In total, 2.7 kg of weights were attached, which caused the ROV to sink.\n\nAn estimated 2.5 kg of weights is assumed to be enough for neutral buoyancy.\n\nThe balance test ended with the ROV being very unstable and prone to tipping. This is a result of putting the weights on top of the ROV, elevating the COG above the COB.\n\nThe next goal is to do another full wet test within 1 week, using a new construction with a weight compartment under the ROV, and to attach all electronics for a full ROV test."
+    },
+    {
+      "id": "2026-08-25-getting-reverse-to-work",
+      "date": "2026-08-25",
+      "title": "Getting reverse to work",
+      "image": "/images/gallery/gallery_7_thumb.webp",
+      "images": [],
+      "body": "We’re using T-Motor AM66A speed controllers left over from an older design. They were meant for the AM480 outrunner and are quite overkill for the smaller motors we have now.\n\nBy default, the ESCs run normal (non-bidirectional) PWM. To change that, you need to flash/configure the firmware. This is done by connecting the ESC to the flight controller and using the appropriate tool for the ESC firmware. in our case, they were running BLHeli32-S.\n\nInitial trials to connect led to errors: failed firmware readings and a complete inability to write/change settings. This was because the ESCs (T-Motor) run a custom BLHeli version.\n\nAfter some effort, the correct BLHeli version was found (link listed in the Software section).\n\nHowever, that still wasn’t enough to set up the ESCs. To actually connect to them, a proprietary configurator (AMLink) had to be acquired.\n\nWe set them to Bidirectional 3D Soft and limited the current to 6 A. The controllers sit apart on a printed ring so there’s some space for heat to dissipate. With the power limited, I’d expect the surrounding water to carry the heat away through the acrylic wall. We haven’t tested that yet."
+    },
+    {
+      "id": "2026-08-24-writing-our-own-controls",
+      "date": "2026-08-24",
+      "title": "Writing our own controls",
+      "image": "/images/gallery/gallery_8_thumb.webp",
+      "images": [],
+      "body": "The flight controller was sending DShot600 while the speed controllers expected PWM. We changed the output to 50 Hz and matched the throttle range on both ends. Neutral is 1500 µs, with 1040 and 1960 µs at the ends. Reversing the servo output didn’t reverse the motor in the ArduSub mixer. Changing the individual motor direction did.\n\nWe planned to use QGroundControl. With all the telemetry it was requesting we couldn’t keep a stable connection over the half-duplex RS485 link.\n\n- MicoAir Configurator: Used to isolate the issue on the flight controller. Verified that the half-duplex hardware works reliably when bandwidth demands are kept minimal.\n\n- Mission Planner: Tested as an alternative GCS. The interface was too outdated and clunky for reliable use, and it ran into similar link saturation issues.\n\n**Hardware Bottleneck**\n\n- Sourcing full-duplex RS-485 transceivers would solve the bandwidth and reliability constraints for standard ground stations.\n\n- Due to temporary procurement and budget delays, replacement boards could not be acquired in time for the current testing window.\n\n**Custom Software Implementation**\n\n- Built a lightweight Python-based control utility to directly handle motor control over the existing half-duplex link.\n\n- Expanded the script to serve as the complete operating software for the first iteration mission, keeping scope intentionally lean:\n\n- Direct motor and thruster mapping.\n\n- Basic estimated battery level status indicator (no active current sensing required yet).\n\n- Zero unnecessary sensor polling or telemetry overhead.\n\n- Python control tool is fully operational, stable, and meets all functional requirements for the upcoming tests.\n\n**2 October**\n\nThe earlier configuration worked under limited traffic, but the integrated electronics test showed that two-way communication was not reliable. The MCU was continuously transmitting while the PC was also sending requests, so the two half-duplex RS485 paths could transmit at the same time and corrupt the data.\n\nA second pair of RS485 modules was added so that one path was used for sending and the other for listening. A common ground was connected as well. Communication improved, although the remaining corruption was suspected to come from unreliable connectors.\n\nThe control app was improved through testing, with more communication statistics and data. Further work is needed on vehicle control and sensor data."
+    },
+    {
+      "id": "2026-07-15-printing-the-parts",
+      "date": "2026-07-15",
+      "title": "Printing the parts",
+      "image": "/images/gallery/gallery_9_thumb.webp",
+      "images": [],
+      "body": "For the outside structure holding everything together we’ll use PETG and print it on the FDM machines.\n\nFor the interior parts any filament should do, as long as it doesn’t slowly warp with the heat.\n\nI’m leaning towards PETG for the caps as well.\n\nPolypropylene would be a good fit here, but we already have PETG on hand in Strojlab. PP also tends to warp and shrink while printing. That’s a problem when the cap has to fit the tube quite precisely.\n\nFor the propellers we’ll use the resin printer. The main reason is the surface finish. I’d like to see how much we can bring down the drag and the current draw."
+    },
+    {
+      "id": "2026-07-04-building-a-thruster",
+      "date": "2026-07-04",
+      "title": "Building a thruster",
+      "image": "/images/gallery/gallery_15_thumb.webp",
+      "images": [],
+      "body": "I designed the thruster around the motor we had. The duct and motor holder are printed in PETG. The propeller is resin printed. Everything is held together with screws.\n\n**The Duct:**\n\nIt connects the assembly to the container and acts as a duct to increase water-flow efficiency.\n\nThere are two versions: one for the vertical direction and one for the horizontal direction. Both have slots that allow position adjustment along the horizontal Z axis for more accurate (in theory) center-of-gravity adjustment.\n\nThe Fork: It connects the motor to the duct. The motor is housed in front of the nozzle. It connects to the duct using two angled spokes.\n\nTwo spokes were chosen to reduce the effective blockage area while maintaining rigidity. After the initial tests, the fork could rotate slightly, offsetting the prop axis by an angle. To solve this, pips/dimples were added to the ends of the spokes to help with alignment. For future iterations, a thin three-spoke design should be considered/evaluated. this may eliminate the angle issue.\n\n**The Propeller:**\n\nThe propeller attaches to the motor.\n\nIt is designed to hold the actual prop and the nozzle. The prop calculations were rough estimates.\n\nThree-prop design: The idea is that you want as much of the duct area as possible to act as a constant actuator. This suggests using many blades. however, because each blade reduces the effectiveness of the flow behind it, a 3+ blade design can become worse. Three blades are generally a good sweet spot.\n\nThe propeller is the only part of the assembly printed using SLA, mainly for higher surface quality. It was printed using an acrylic-like JAMG HE resin. The main difficulty was tuning the printing parameters, which had to be set outside the manufacturer’s recommended values.\n\nFor future iterations, proper software for designing the propeller should be considered, or fluid simulation software.\n\n**Motor:**\n\nThe main issue to solve was routing the cable out of the duct. A hole was made in the duct close to the spoke, but a better design should be considered, such as routing the wires through (or fully attached to) the spoke.\n\n**2 October**\n\nDuring the integrated water test, the thrusters ran and the ROV moved vertically and rotated. The vehicle was still positively buoyant, and at around 20% output the vertical thruster did not produce enough force to submerge it. The output was increased to around 50% during the test.\n\nThe individual thrusters need their outputs tuned. Efficiency and power use also need to be investigated. the battery level was estimated from voltage, so the reason for the high power use was not established."
+    },
+    {
+      "id": "2026-07-01-sealing-the-wires",
+      "date": "2026-07-01",
+      "title": "Sealing the wires",
+      "image": "/images/gallery/gallery_14_thumb.webp",
+      "images": [],
+      "body": "We need to get several wires through the end cap. We can’t turn or mill the parts here, buying from overseas is difficult, and of course we can’t buy anything too expensive.\n\nThe idea is to put a threaded part between the wires and the cap. The wires are potted in epoxy inside this part, the penetrator. An O-ring seals the penetrator against the cap. We can pass several wires of different shapes through the same hole and still take the whole thing off the cap.\n\nI first looked at buying IP68 cable glands.\n\nOne gland takes one cable. We could run all the wires through a short piece of tubing and seal the end of the tubing with epoxy. But at that point, why do we need the gland to seal around the tube at all?\n\nSo the solution idea was to remove the screw seal of the gland and pot the wire in the gland, basically changing the gland to a penetrator.\n\nThe problem then is getting the epoxy to stick to the inside of the gland. The surface needs enough texture for it to bite into. The material itself also matters. If the epoxy comes away from the wall, water has a path straight through.\n\nEpoxy has a hard time sticking to nylon, polypropylene and silicone. Roughening the surface gives it some mechanical grip. I’m still unsure how well that will hold up.\n\nWe also need a thread long enough to get through the cap and leave room for a nut. Most of the glands I found were nylon. Metal ones with the extended thread were around 500 CZK a piece.\n\nThe other option is to print our own penetrators in resin. That gives us exactly the thread length we need. We can scratch up the inside of the print to give the epoxy something to hold on to.\n\nMy concern is the nut. Resin is brittle and we might break the thread just tightening it. A rough calculation on the current Onshape design suggests we have enough material to compress the O-ring. We need to try it.\n\nThe ring also needs a smooth flat surface against the printed cap. We could epoxy a washer to the cap and have the ring sit on that.\n\nThe motor wires don’t reach the penetrator. We’ll have to extend them, splice the wires and seal the splice as well.\n\nThe motor wires have silicone jackets. Epoxy barely sticks to them. One possibility is to replace the jacket over the section we’re sealing.\n\nWater could still work its way along the inside of the jacket. In theory the potted splice gives us another barrier before it reaches the enclosure. We need to test that as well.\n\nPolyurethane is another possibility if we need something more flexible. I haven’t looked into it much yet. For now we’ll print a set of penetrators and try them with epoxy.\n\n**18 September**\n\nDuring the electronics test, one thruster was not working. The white wire running from the cap to the thruster was suspected, possibly because of a short, but this was not confirmed.\n\nIf the wire repair required breaking the existing seal, an IP68 cable gland was considered as a temporary solution for continuing the shallow-water tests. This was a proposed repair, not a tested result."
+    },
+    {
+      "id": "2026-06-20-end-caps-and-o-rings",
+      "date": "2026-06-20",
+      "title": "End caps and O-rings",
+      "image": "/images/gallery/gallery_10_thumb.webp",
+      "images": [],
+      "body": "I drew a simple end cap with two grooves. One O-ring would do the sealing and the second would be a backup. The plan was to print fairly thick PETG caps for the tub tests and use 120 × 5 NBR70 rings. I still haven't figured out how to seal the wires going through the cap.\n\n**7 July**\n\nThe prints can leak through the small gaps between layers. We'll brush the caps with Dichtol, a liquid that seeps into those gaps.\n\nI'm printing the caps face down to get as continuous a surface as possible. The first settings are a 0.1 mm layer height, 3.5 mm walls and 40% gyroid infill. Will that hold up for several test cycles? Or even one?\n\n**11 July**\n\nThe first 120 × 5 O-rings physically wouldn’t fit. I might have misread the numbers when I ordered them. I’ve replaced them with 115 × 5 rings. On a 116 mm groove I’d expect around 20% compression.\n\n**22 July**\n\nWe measured the tube again. It’s oval. We were counting on 123 mm all the way around and got 122 mm across the short axis and 124 mm across the long one.\n\nI changed the groove diameter to 114.6 mm. That puts the estimated compression at around 10% on the long side and 26% on the short side. We’ll have to see how well that seals in the tub.\n\nFor the printed caps, I used these settings: 6 bottom/top layers, 8 side layers, and 30% gyroid infill. I chose them mainly to conserve material, since the required depth range doesn’t demand higher rigidity. The caps were then brushed with Dichtol on the outside five times.\n\n**2 October**\n\nIn the integrated wet test, the electronics enclosure leaked after about a minute in the water. The ingress was rapid enough to make the ROV sink, and the ESCs were flooded.\n\nThe source of the leak was not identified in the recording. The test therefore does not establish whether the end cap, a penetrator, or another part of the enclosure was responsible. The sealing needs to be inspected and tested again."
+    },
+    {
+      "id": "2026-06-15-choosing-the-motors",
+      "date": "2026-06-15",
+      "title": "Choosing the motors",
+      "image": "/images/gallery/gallery_13_thumb.webp",
+      "images": [],
+      "body": "A custom prop is not an issue: we can print it, optimize it, etc. It might not be as good as store-bought ROV props (e.g., BlueRobotics), but it will suffice for the scope.\n\n**Option 1: Waterproof motors**\n\nA localized web search for companies making/selling waterproof motors in CZ came up nil. Nobody makes cheap waterproof motors that fit our general requirements:\n\n6S capable, low KV, small, cheap.\n\nMost results were boat motors, which are too big / the wrong geometry, expensive, and actually too low KV.\n\nMotors that fit our requirements are mostly from marine/ROV specialist sites outside CZ, like BlueRobotics or ApisQueen. The main issue is price: upwards of 200 USD.\n\n**Option 2: Standard motor + custom casing/seal**\n\nMotor selection: we have outrunner motors on hand (6S, 480 KV). We could encase the motor, add a radial seal on the protruding shaft, and mount the prop on the shaft.\n\nThe main issue (after ideation and research) is dynamic sealing of the shaft. Because of the shaft diameter and pressure difference, it is quite challenging and would require prototypes before becoming usable.\n\n**Option 3: Drone Outrunners**\n\nThese are standard drone outrunner motors, but we do not attempt to seal them, instead, we let them flood. The assumption is that the wire insulation prevents short circuits and that the motors can survive freshwater for a long enough period for this iteration’s scope.\n\nThe main drawback is corrosion: many parts will corrode over time, especially the bearings. In addition, the bearing lubrication will be washed out, so the motors have a limited service life. As corrosion and lubrication loss progress, efficiency will drop quickly.\n\n**Option 4: Off-the-shelf thruster**\n\nThe easiest option is an off-the-shelf thruster. Foreign companies like BlueRobotics, ApisQueen, and other no-name brands sell thrusters with rated depth.\n\nFor the scope of this IT (and at least 1–2 more ITs), 25 m is enough (the depth of the Brněnská přehrada). BlueRobotics thrusters go to depths of 300 m, but prices approach 5000 CZK per thruster.\n\nA good, cheaper candidate is the ApisQueen U5, which costs 550 CZK per thruster and can handle 50 m depth. It is rated for freshwater only, which is not an issue. So we decided to acquire 6 of these thrusters. (using all 6 for future ITs)\n\n**4 July**\n\nWe can’t order the thrusters directly from abroad through the faculty. I tried finding them locally and looked at ordering through an intermediary. The earliest estimate was a month. So we’re going with flooded outrunners and printing our own props."
+    },
+    {
+      "id": "2026-06-15-controls-over-a-tether",
+      "date": "2026-06-15",
+      "title": "Controls over a tether",
+      "image": "/images/gallery/gallery_12_thumb.webp",
+      "images": [],
+      "body": "For the first iteration we’re driving the ROV by eye. We have no camera and very few sensors. We can skip the onboard computer and use a flight controller to run the motors and read one pressure sensor. The rest can run on a laptop at the surface.\n\nDue to its popularity, the Matek H743 Slim V4 was chosen as the main MCU for the ROV. It is known to work well in submarine applications, can handle many inputs, includes enough IMUs for precise orientation and acceleration, and is relatively inexpensive.\n\nBecause the MCU is essentially a “dummy” (it won’t have autonomy and will mainly provide I/O capabilities), which matches the scope of IT1, it requires an operator. This would be done using software on land to manually control the ROV’s direction, throttle, etc.\n\nTo communicate with the ROV MCU, we will use a wired connection. Wireless communication remains an open problem with harsh limitations—especially in turbid, carbonated, particle-filled water found in the abyss. Although wireless could be interesting for shallow water (which is the scope of IT1), it does not have a clear future or serve as a good stepping stone for future iterations, since it would significantly change the onboard communications stack.\n\nWired communication has therefore been chosen as the main way of networking with the ROV. For the first IT, we will use the simplest option: an Ethernet cable. Its benefits include:\n\nJust two wires. using the RS485 electrical standard allows a relatively long range (in-scope) of ~50 m due to differential signaling.\n\nLow cost. A relatively long cable can be bought cheaply.\n\nTo connect the Ethernet cable (our tether) from the laptop to the ROV MCU, we will use two modules:\n\nFrom PC to topside tether ending: USB-to-RS485 module\n\nFrom subsea tether ending to MCU: RS485-to-UART module.\n\nGiven the low data requirements for operating the ROV, connection bandwidth was not a concern for this IT."
+    },
+    {
+      "id": "2026-06-15-power-on-board",
+      "date": "2026-06-15",
+      "title": "Power on board",
+      "image": "/images/gallery/gallery_11_thumb.webp",
+      "images": [],
+      "body": "We’ll put the battery inside the enclosure. That saves us running another cable alongside the tether. We already have a 6S 10 Ah LiPo. The initial target is around 30 minutes with one or two thrusters running at a time, mostly below 20% throttle.\n\nThe Matek H743 Slim V4 needs 5 V, so we’d need a separate regulator to bring the battery voltage down from 22.2 V. I picked the Matek HEX-12S distribution board because it can take the battery and ESC telemetry and has room for six speed controllers if we add more motors later.\n\n**1 July**\n\nWe changed the flight controller to a MicoAir H743V2. It can step the voltage down itself, so we can drop the separate regulator.\n\nThen we changed the motors. They're limited to 4S and we have a 6S battery. We could add a buck converter or try limiting the throttle on the ESCs.\n\nThe converter adds another part that can fail and generates heat inside the tube. Limiting the throttle would still leave the motors seeing pulses at the higher battery voltage.\n\nWe decided to just buy a 4S 5.5 Ah LiPo. That keeps the wiring and part count the same."
+    },
+    {
+      "id": "2026-06-15-the-split-ring",
+      "date": "2026-06-15",
+      "title": "The split ring",
+      "image": "/images/gallery/gallery_8_thumb.webp",
+      "images": [],
+      "body": "The three thrusters and acrylic tube would be held together by a single ring split into three parts. The left and right ring pieces would have a sliding pin connection, allowing the thrusters to attach and be adjusted.\n\nThe top ring piece (connecting the vertical thruster) would attach to the rest of ring pieces at the top using one screw. At the bottom, there would be a gap between the ring ends so that, when connected with a screw, the ring can be tightened further.\n\nThe left and right ring pieces would also serve as the thruster connection pieces.\n\nAll printed on FDM."
+    },
+    {
+      "id": "2026-06-15-adjustable-mounts",
+      "date": "2026-06-15",
+      "title": "Adjustable mounts",
+      "image": "/images/gallery/gallery_7_thumb.webp",
+      "images": [],
+      "body": "I made the thruster mounts adjustable along the axis of the main ring. If the weight inside the enclosure is off to one side, we might be able to compensate by sliding the thrusters along it.\n\nUntil we actually put it in the water, this is mostly intuition."
+    },
+    {
+      "id": "2026-06-15-first-layout",
+      "date": "2026-06-15",
+      "title": "First layout",
+      "image": "/images/gallery/gallery_6_thumb.webp",
+      "images": [],
+      "body": "The first layout is one acrylic tube about 250 mm long, with both the battery and electronics inside.\n\n3 thruster configuration: One positioned vertically, and two horizontally facing the same direction.\n\nThis allows for basic minimum movements: Moving forwards and backwards (surge), rotating in the Z axis (yaw), and movement in the Z axis (heave).\n\nFor simplicity I’d put the horizontal thrusters on the sides of the enclosure and the vertical one on top. It might sway a bit and be quite inefficient. For IT1 I mainly want to see if we can control it. This arrangement also makes the frame easy to design and print."
+    },
+    {
+      "id": "2026-06-15-the-acrylic-tubes",
+      "date": "2026-06-15",
+      "title": "The acrylic tubes",
+      "image": "/images/gallery/gallery_5_thumb.webp",
+      "images": [],
+      "body": "We already had 2 m of acrylic tube, 133 mm outside and 123 mm inside. We can make quite a few prototypes out of that. It’s transparent, so we can see a leak or any other issue inside the enclosure. There are also plenty of existing designs for sealing these tubes.\n\nIt’s easy to cut and machine. A cylindrical surface is ideal for sealing with an O-ring. At least that was the idea.\n\n**22 July**\n\nAfter measuring the acrylic tube again, it was found that the profile is oval. This is a significant issue for sealing, reducing the effectiveness of the O-ring.\n\nAfter cutting the tube into two pieces, one developed a crack on the sealing edge with a depth of 17mm. To salvage this tube and avoid cutting a new one, the solution was to drill a 3 mm hole at the end of the crack to stop it from propagating."
     }
   ]
 }

@@ -64,8 +64,47 @@ export function ArgoBuildLog() {
     scene.current = lenses;
     const container = element.parentElement!;
     const buttons = Array.from(container.querySelectorAll<HTMLElement>(".argo-lens"));
+    const captions = Array.from(container.querySelectorAll<HTMLElement>(".argo-caption"));
+    const targets = [...buttons, ...captions];
+    let strips: { target: HTMLElement; top: number; height: number }[] = [];
+    let lastAxis = NaN;
+    let lastRadius = NaN;
+
+    function project(still: boolean) {
+      const height = element.clientHeight;
+      if (!height) return;
+      const axis = height / 2 - container.getBoundingClientRect().top;
+      const bend = still ? 0 : argoSettings.get().log.curvature;
+      const radius = height / (2 * Math.max(.001, bend));
+      if (axis === lastAxis && radius === lastRadius) return;
+      lastAxis = axis;
+      lastRadius = radius;
+      lenses.setDrum(axis, radius, height);
+      // The glass samples the cylinder per pixel. Fit each DOM target to
+      // the same arc endpoints so scrolling and keyboard focus stay native.
+      const arc = (y: number) => radius * Math.sin(Math.max(-Math.PI/2, Math.min(Math.PI/2, y / radius)));
+      for (const strip of strips) {
+        const y = strip.top - axis;
+        if (Math.abs(y + strip.height / 2) > height * .8 + strip.height / 2) {
+          strip.target.style.removeProperty("--arc");
+          continue;
+        }
+        const start = arc(y);
+        const scale = (arc(y + strip.height) - start) / strip.height;
+        strip.target.style.transformOrigin = "center top";
+        strip.target.style.setProperty("--arc", "translateY(" + (start - y) + "px) scaleY(" + scale + ")");
+      }
+    }
+
     const measure = () => {
-      const bounds = element.getBoundingClientRect();
+      for (const target of targets) target.style.removeProperty("--arc");
+      const bounds = container.getBoundingClientRect();
+      element.style.width = bounds.width + "px";
+      strips = targets.map(target => {
+        const rect = target.getBoundingClientRect();
+        return { target, top: rect.top - bounds.top, height: rect.height || 1 };
+      });
+      lastAxis = NaN;
       const cells = buttons.map((button, photoIndex) => {
         const rect = button.getBoundingClientRect();
         return {
@@ -82,8 +121,13 @@ export function ArgoBuildLog() {
     lenses.reveal();
     return {
       ...lenses,
+      frame(tick: Parameters<LensScene["frame"]>[0]) {
+        project(tick.still);
+        lenses.frame(tick);
+      },
       dispose() {
         observer.disconnect();
+        for (const target of targets) target.style.removeProperty("--arc");
         lenses.dispose();
         scene.current = null;
       },
@@ -116,7 +160,7 @@ export function ArgoBuildLog() {
           );
         })}
       </section>
-      {zoom !== null && <Lightbox images={galleries[zoom]} title="Log" index={slide} onIndexChange={select} onClose={() => show(null)} />}
+      {zoom !== null && <Lightbox bodyFont="ClashDisplay" images={galleries[zoom]} title="Log" index={slide} onIndexChange={select} onClose={() => show(null)} />}
     </>
   );
 }

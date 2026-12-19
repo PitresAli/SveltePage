@@ -118,6 +118,39 @@ collections:
         - { name: secondaryDescription, label: Additional description, widget: text, required: false }
         - { name: fullSrc, label: Full-size image, widget: image }
         - { name: src, label: Thumbnail, widget: image, required: false }
+        - name: images
+          label: Extra screenshots
+          widget: list
+          required: false
+          summary: '{{caption}}'
+          hint: Add extra screenshots for this single item (shown as bottom-right thumbnails inside its lightbox).
+          fields:
+          - { name: src, label: Image, widget: image }
+          - { name: caption, label: Caption, widget: text, required: false }
+        - name: links
+          label: Related links
+          widget: list
+          required: false
+          summary: '{{title}} {{url}}'
+          hint: Paste a YouTube video URL (with optional ?t= timestamp) or any website URL.
+          fields:
+          - { name: url, label: URL, widget: string }
+          - { name: title, label: Title override, widget: string, required: false }
+          - { name: subtitle, label: Subtitle override, widget: string, required: false }
+          - { name: thumbnail, label: Thumbnail override, widget: image, required: false }
+        - name: music
+          label: Music clip
+          widget: object
+          required: false
+          collapsed: true
+          hint: Paste a YouTube link with optional start/end timestamps (e.g. 1:12 to 1:45) to play a clip inline.
+          fields:
+          - { name: title, label: Track title, widget: string, required: false }
+          - { name: artist, label: Artist, widget: string, required: false }
+          - { name: url, label: Track URL (YouTube recommended), widget: string, required: false }
+          - { name: cover, label: Album cover override, widget: image, required: false }
+          - { name: start, label: Start time (e.g. 1:12 or 72), widget: string, required: false }
+          - { name: end, label: End time (e.g. 1:45 or 105), widget: string, required: false }
 
   - name: noid
     label: NOID

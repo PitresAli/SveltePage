@@ -3,7 +3,10 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { Inter, Italiana } from "next/font/google";
 import { BackButton } from "./back-button";
+import { LightboxLinks } from "./lightbox-links";
+import { LightboxMusic } from "./lightbox-music";
 import { LoadingLogo } from "./loading-logo";
+import type { LightboxLink, LightboxMusic as LightboxMusicData } from "@/lib/lightbox-media";
 import "./lightbox.css";
 
 const display = Italiana({ subsets: ["latin"], weight: "400", display: "swap" });
@@ -20,6 +23,8 @@ export type LightboxImage = {
   secondaryDescription?: string;
   /** Trusted, already-sanitised HTML (see `renderMarkdownBlock`). */
   bodyHtml?: string;
+  links?: readonly LightboxLink[];
+  music?: LightboxMusicData | null;
 };
 
 type Point = { x: number; y: number };
@@ -48,6 +53,8 @@ export function Lightbox({
   bodyFont = body.style.fontFamily,
   panelWidth = 33,
   mobileStageHeight = 50,
+  links = [],
+  music = null,
 }: {
   images: readonly LightboxImage[];
   index: number;
@@ -61,6 +68,8 @@ export function Lightbox({
   panelWidth?: number;
   /** Image stage height in svh (phones). */
   mobileStageHeight?: number;
+  links?: readonly LightboxLink[];
+  music?: LightboxMusicData | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -76,6 +85,14 @@ export function Lightbox({
   const active = images[index];
   const loading = settled?.src !== active?.src;
   const failed = !loading && settled?.failed === true;
+  const effectiveLinks = active?.links?.length ? active.links : links;
+  const effectiveMusic = active?.music ?? music;
+  const hasScrollText = Boolean(
+    active?.description ||
+      (active?.secondaryDescription && active.secondaryDescription !== active.description) ||
+      active?.bodyHtml ||
+      effectiveLinks.length > 0,
+  );
 
   /** Keep the zoomed image from being dragged off the stage. */
   function constrain(next: View): View {
@@ -214,6 +231,7 @@ export function Lightbox({
     document.body.style.overflow = "hidden";
     document.body.setAttribute("data-lightbox", "");
     element.showModal();
+    element.focus({ preventScroll: true });
     window.addEventListener("resize", resetZoom);
     return () => {
       window.removeEventListener("resize", resetZoom);
@@ -244,6 +262,7 @@ export function Lightbox({
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="lightbox"
       style={{
         "--lightbox-panel-width": `${panelWidth}vw`,
@@ -322,31 +341,37 @@ export function Lightbox({
       <div className="lightbox__panel">
         <h2 className="lightbox__title">{active?.title ?? title}</h2>
         {active?.subtitle && <p className="lightbox__subtitle">{active.subtitle}</p>}
-        {(active?.description || active?.secondaryDescription) && (
-          <div key={index} className="lightbox__text">
-            {active.description && <p>{active.description}</p>}
-            {active.secondaryDescription && active.secondaryDescription !== active.description && (
+        {hasScrollText && (
+          <div key={`${index}:${active?.src ?? ""}`} className="lightbox__text">
+            {active?.description && <p>{active.description}</p>}
+            {active?.secondaryDescription && active.secondaryDescription !== active.description && (
               <p className="lightbox__secondary">{active.secondaryDescription}</p>
             )}
+            {active?.bodyHtml && (
+              <div className="lightbox__rich" dangerouslySetInnerHTML={{ __html: active.bodyHtml }} />
+            )}
+            {effectiveLinks.length > 0 && <LightboxLinks links={effectiveLinks} />}
           </div>
         )}
-        {active?.bodyHtml && (
-          <div key={active.src} className="lightbox__text lightbox__rich" dangerouslySetInnerHTML={{ __html: active.bodyHtml }} />
-        )}
-        {images.length > 1 && (
-          <div className="lightbox__thumbnails" aria-label="Choose an image">
-            {images.map((item, i) => (
-              <button
-                key={`${i}:${item.src}`}
-                type="button"
-                aria-label={`Image ${i + 1}`}
-                aria-current={i === index || undefined}
-                onClick={() => select(i)}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- 48px thumbnails of files that may be remote */}
-                <img src={item.thumbnail ?? item.src} alt="" loading="lazy" />
-              </button>
-            ))}
+        {(effectiveMusic || images.length > 1) && (
+          <div className="lightbox__footer">
+            {effectiveMusic && <LightboxMusic music={effectiveMusic} />}
+            {images.length > 1 && (
+              <div className="lightbox__thumbnails" aria-label="Choose an image">
+                {images.map((item, i) => (
+                  <button
+                    key={`${i}:${item.src}`}
+                    type="button"
+                    aria-label={`Image ${i + 1}`}
+                    aria-current={i === index || undefined}
+                    onClick={() => select(i)}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 48px thumbnails of files that may be remote */}
+                    <img src={item.thumbnail ?? item.src} alt="" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
